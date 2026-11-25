@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expense Ledger</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4;
+  --surface: #ffffff;
+  --surface-2: #f0f0ee;
+  --border: #e2e2de;
+  --text: #191919;
+  --text-2: #666666;
+  --accent: #257de0;
+  --accent-ink: #ffffff;
+  --s-expense: #257de0;
+  --s-debt: #f47230;
+  --s-savings: #00b894;
+  --s-invest: #f2a600;
+  --danger: #c62828;
+  --danger-bg: #fdecec;
+  --ok: #1e7d32;
+  --grid: #e6e6e6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121212;
+    --surface: #191919;
+    --surface-2: #232323;
+    --border: #333333;
+    --text: #efefef;
+    --text-2: #9c9c9c;
+    --accent: #338ced;
+    --accent-ink: #ffffff;
+    --s-expense: #338ced;
+    --s-debt: #e76624;
+    --s-savings: #00a888;
+    --s-invest: #d28e05;
+    --danger: #ff8a80;
+    --danger-bg: #3a1d1d;
+    --ok: #6fcf7f;
+    --grid: #2c2c2c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212;
+  --surface: #191919;
+  --surface-2: #232323;
+  --border: #333333;
+  --text: #efefef;
+  --text-2: #9c9c9c;
+  --accent: #338ced;
+  --accent-ink: #ffffff;
+  --s-expense: #338ced;
+  --s-debt: #e76624;
+  --s-savings: #00a888;
+  --s-invest: #d28e05;
+  --danger: #ff8a80;
+  --danger-bg: #3a1d1d;
+  --ok: #6fcf7f;
+  --grid: #2c2c2c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+header { padding: 20px 16px 8px; max-width: 1200px; margin: 0 auto; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+header h1 { font-size: 22px; margin: 0; flex: 1; }
+main { max-width: 1200px; margin: 0 auto; padding: 0 16px 48px; display: grid; gap: 16px; }
+.grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; min-width: 0; }
+.card h2 { font-size: 16px; margin: 0 0 12px; }
+label { display: block; font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
+input, select, textarea, button {
+  font: inherit; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; width: 100%;
+}
+textarea { min-height: 150px; resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+button { width: auto; cursor: pointer; background: var(--surface-2); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.link { background: none; border: none; padding: 2px 6px; color: var(--accent); }
+button.danger { color: var(--danger); }
+.row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 10px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.muted { color: var(--text-2); font-size: 13px; }
+.tabs { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 10px; width: fit-content; max-width: 100%; overflow-x: auto; }
+.tabs button { border: none; background: none; padding: 6px 12px; border-radius: 7px; white-space: nowrap; }
+.tabs button[aria-selected="true"] { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.stat .k { font-size: 13px; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
+.stat .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 12px; }
+.toolbar > div { min-width: 140px; }
+.group { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+.group summary { cursor: pointer; padding: 10px 12px; background: var(--surface-2); display: flex; gap: 10px; align-items: center; list-style: none; }
+.group summary::-webkit-details-marker { display: none; }
+.group summary .name { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group summary .amt { font-variant-numeric: tabular-nums; font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--border); white-space: nowrap; }
+th { font-size: 12px; color: var(--text-2); font-weight: 600; border-top: none; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.outlier td { background: var(--danger-bg); }
+.badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-2); }
+.badge.out { color: var(--danger); border-color: var(--danger); font-weight: 600; }
+.typepill { display: inline-flex; gap: 6px; align-items: center; }
+.chartbox { position: relative; height: 340px; }
+.status { font-size: 13px; color: var(--text-2); min-height: 18px; }
+.empty { padding: 24px; text-align: center; color: var(--text-2); }
+.outlist li { margin-bottom: 6px; }
+.split { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.split h2 { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Expense Ledger</h1>
+  <div class="actions">
+    <button id="exportJson">Back up (JSON)</button>
+    <button id="exportCsv">Export CSV</button>
+    <label class="sr-only" for="importFile">Restore backup</label>
+    <button id="importBtn">Restore…</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <button id="themeBtn" title="Toggle light/dark">◐</button>
+  </div>
+</header>
+
+<main>
+  <!-- Entry -->
+  <div class="grid2">
+    <section class="card">
+      <h2>Paste a receipt</h2>
+      <label for="receiptText">Paste receipt text, or paste / drop a receipt image (screenshot or photo) here</label>
+      <textarea id="receiptText" placeholder="e.g.&#10;TRADER JOE'S #552&#10;11/02/2026 6:41 PM&#10;BANANAS        0.99&#10;OAT MILK       3.49&#10;SUBTOTAL      4.48&#10;TAX           0.00&#10;TOTAL         4.48"></textarea>
+      <div class="actions" style="margin-top:10px">
+        <button class="primary" id="parseBtn">Read receipt → form</button>
+        <button id="imageBtn">Upload image…</button>
+        <input type="file" id="imageFile" accept="image/*" hidden>
+        <span class="status" id="ocrStatus"></span>
+      </div>
+      <p class="muted">Images are read on your device with OCR (first use downloads the OCR engine). Always check the filled-in fields before saving.</p>
+    </section>
+
+    <section class="card">
+      <h2 id="formTitle">Add an entry</h2>
+      <form id="entryForm" autocomplete="off">
+        <div class="row">
+          <div><label for="fType">Type</label>
+            <select id="fType">
+              <option value="expense">Expense</option>
+              <option value="debt">Debt payment</option>
+              <option value="savings">Savings</option>
+              <option value="investment">Investment</option>
+            </select></div>
+          <div><label for="fDate">Date</label><input type="date" id="fDate" required></div>
+          <div><label for="fAmount">Amount</label><input type="number" id="fAmount" step="0.01" min="0" required inputmode="decimal"></div>
+        </div>
+        <div class="row">
+          <div><label for="fVendor">Vendor / payee / account</label><input id="fVendor" list="vendorList" required></div>
+          <div><label for="fCategory">Category</label><input id="fCategory" list="categoryList" required></div>
+        </div>
+        <div class="row">
+          <div><label for="fNote">Note (optional)</label><input id="fNote"></div>
+        </div>
+        <datalist id="vendorList"></datalist>
+        <datalist id="categoryList"></datalist>
+        <div class="actions">
+          <button class="primary" type="submit" id="saveBtn">Save entry</button>
+          <button type="button" id="cancelEdit" hidden>Cancel edit</button>
+          <span class="status" id="formStatus"></span>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- Month summary -->
+  <section>
+    <div class="toolbar">
+      <div><label for="monthPick">Pay month</label><select id="monthPick"></select></div>
+      <div><label for="incomeInput">Monthly pay (optional)</label><input type="number" id="incomeInput" step="0.01" min="0" placeholder="Take-home for this month"></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <!-- Chart -->
+  <section class="card">
+    <div class="split">
+      <h2>History</h2>
+      <div class="tabs" role="tablist" id="chartTabs">
+        <button role="tab" data-mode="monthly" aria-selected="true">Monthly totals</button>
+        <button role="tab" data-mode="cumulative" aria-selected="false">Cumulative</button>
+        <button role="tab" data-mode="table" aria-selected="false">Table</button>
+      </div>
+    </div>
+    <div class="actions" style="margin-bottom:10px" id="seriesToggles"></div>
+    <div class="chartbox" id="chartBox"><canvas id="chart" aria-label="Savings and expenses by month"></canvas></div>
+    <div class="tablewrap" id="chartTable" hidden></div>
+    <p class="muted" id="chartNote"></p>
+  </section>
+
+  <!-- Outliers -->
+  <section class="card">
+    <div class="split">
+      <h2>Unusually expensive debits</h2>
+      <div style="min-width:180px"><label for="sensitivity">Sensitivity</label>
+        <select id="sensitivity">
+          <option value="2.5">High (flags more)</option>
+          <option value="3.5" selected>Normal</option>
+          <option value="5">Low (flags fewer)</option>
+        </select></div>
+    </div>
+    <div id="outliers"></div>
+  </section>
+
+  <!-- Entries -->
+  <section class="card">
+    <div class="toolbar">
+      <div><label>Group by</label>
+        <div class="tabs" role="tablist" id="groupTabs">
+          <button role="tab" data-group="month" aria-selected="true">Month</button>
+          <button role="tab" data-group="vendor" aria-selected="false">Vendor</button>
+          <button role="tab" data-group="category" aria-selected="false">Category</button>
+          <button role="tab" data-group="type" aria-selected="false">Type</button>
+        </div></div>
+      <div><label for="filterMonth">Month</label><select id="filterMonth"></select></div>
+      <div><label for="filterType">Type</label>
+        <select id="filterType"><option value="">All types</option><option value="expense">Expense</option><option value="debt">Debt payment</option><option value="savings">Savings</option><option value="investment">Investment</option></select></div>
+      <div style="flex:1"><label for="search">Search</label><input id="search" placeholder="Vendor, category, note…"></div>
+    </div>
+    <div id="groups"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+(() => {
+  const STORE = 'expense-ledger-v1';
+  const TYPES = {
+    expense:    { label: 'Expenses',      one: 'Expense',      css: '--s-expense' },
+    debt:       { label: 'Debt payments', one: 'Debt payment', css: '--s-debt' },
+    savings:    { label: 'Savings',       one: 'Savings',      css: '--s-savings' },
+    investment: { label: 'Investments',   one: 'Investment',   css: '--s-invest' },
+  };
+  const TYPE_KEYS = Object.keys(TYPES);
+
+  // ---------- storage ----------
+  function load() {
+    try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.entries)) return d; } catch (e) {}
+    return { entries: [], income: {} };
+  }
+  let db = load();
+  if (!db.income) db.income = {};
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(db)); }
+    catch (e) { flash('formStatus', 'Could not save to browser storage — use "Back up" to keep your data.'); }
+  }
+
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const monthKey = d => d.slice(0, 7);
+  const monthLabel = k => { const [y, m] = k.split('-'); return new Date(+y, +m - 1, 1).toLocaleString(undefined, { month: 'short', year: 'numeric' }); };
+  const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  function flash(id, msg) { const el = $(id); el.textContent = msg; clearTimeout(el._t); el._t = setTimeout(() => el.textContent = '', 4000); }
+
+  // ---------- receipt parsing ----------
+  const CATEGORY_HINTS = [
+    ['Groceries', /grocer|market|trader joe|whole foods|safeway|kroger|aldi|lidl|costco|publix|wegmans|tesco|sainsbury|food lion|heb\b|sprouts/i],
+    ['Dining', /restaurant|cafe|café|coffee|starbucks|pizza|burger|grill|bar\b|bistro|diner|taco|sushi|mcdonald|chipotle|subway|kitchen|bakery|doordash|uber eats|grubhub/i],
+    ['Transport', /shell|chevron|exxon|bp\b|mobil|gas|fuel|uber|lyft|parking|transit|metro|toll|airline|airways/i],
+    ['Utilities', /electric|power|water|utility|internet|comcast|xfinity|verizon|at&t|t-mobile|spectrum|energy/i],
+    ['Housing', /rent|landlord|property|hoa|mortgage/i],
+    ['Health', /pharmacy|cvs|walgreens|rite aid|clinic|dental|doctor|hospital|medical|optical/i],
+    ['Shopping', /amazon|target|walmart|best buy|ikea|home depot|lowe'?s|store|shop|mall/i],
+    ['Entertainment', /netflix|spotify|hulu|cinema|theater|theatre|steam|playstation|xbox|disney/i],
+  ];
+  function guessCategory(vendor, text) {
+    const known = db.entries.find(e => e.vendor.toLowerCase() === vendor.toLowerCase());
+    if (known) return known.category;
+    for (const [cat, re] of CATEGORY_HINTS) if (re.test(vendor) || re.test(text.slice(0, 400))) return cat;
+    return '';
+  }
+  const MONTHS = { jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12 };
+  function parseDate(text) {
+    const pad = n => String(n).padStart(2, '0');
+    const fix = y => (y < 100 ? 2000 + y : y);
+    let m = text.match(/\b(20\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/);
+    if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+    m = text.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/);
+    if (m) {
+      let a = +m[1], b = +m[2], y = fix(+m[3]);
+      let mo = a, d = b;               // assume US M/D/Y …
+      if (a > 12 && b <= 12) { mo = b; d = a; } // … unless clearly D/M/Y
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${pad(mo)}-${pad(d)}`;
+    }
+    m = text.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{2,4})\b/);
+    if (m && MONTHS[m[1].slice(0, 3).toLowerCase()]) return `${fix(+m[3])}-${pad(MONTHS[m[1].slice(0, 3).toLowerCase()])}-${pad(+m[2])}`;
+    m = text.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{2,4})\b/);
+    if (m && MONTHS[m[2].slice(0, 3).toLowerCase()]) return `${fix(+m[3])}-${pad(MONTHS[m[2].slice(0, 3).toLowerCase()])}-${pad(+m[1])}`;
+    return null;
+  }
+  const AMT = /(?:[$£€]\s?)?(-?\d{1,3}(?:[,\s]\d{3})*(?:[.,]\d{2})|-?\d+[.,]\d{2})\b/g;
+  const toNum = s => {
+    s = s.replace(/\s/g, '');
+    if (/,\d{2}$/.test(s) && !/\.\d{2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    return parseFloat(s.replace(/,/g, ''));
+  };
+  function amountsIn(line) { return [...line.matchAll(AMT)].map(m => toNum(m[1])).filter(n => !isNaN(n)); }
+  function parseReceipt(text) {
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    // total: prefer "grand total"/"total"/"amount due"/"balance" lines (not subtotal / tax / savings)
+    let total = null;
+    const pri = [/grand\s*total/i, /amount\s*(due|paid|charged)|total\s*(due|paid|charged)|balance\s*due/i, /^\s*total\b|\btotal\b/i];
+    for (const re of pri) {
+      for (let i = lines.length - 1; i >= 0 && total == null; i--) {
+        const l = lines[i];
+        if (!re.test(l) || /sub\s*-?\s*total|tax|saving|discount|items?\b.*total|tip\s*suggest/i.test(l)) continue;
+        const a = amountsIn(l).length ? amountsIn(l) : amountsIn(lines[i + 1] || '');
+        if (a.length) total = a[a.length - 1];
+      }
+      if (total != null) break;
+    }
+    if (total == null) {
+      const all = lines.flatMap(l => /change|cash\s*tend|tendered/i.test(l) ? [] : amountsIn(l));
+      if (all.length) total = Math.max(...all);
+    }
+    // vendor: first line that looks like a name
+    const vendorLine = lines.find(l => /[A-Za-z]{2,}/.test(l) && !/receipt|invoice|welcome|thank|^tel|phone|www\.|http|@|^\d|order\s*#|store\s*#?\d|date|time|cashier|server|table/i.test(l) && amountsIn(l).length === 0);
+    let vendor = vendorLine ? vendorLine.replace(/[#*]+\s*\d*\s*$/, '').replace(/\s{2,}/g, ' ').trim() : '';
+    if (vendor === vendor.toUpperCase()) vendor = vendor.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace(/'S\b/g, "'s");
+    const date = parseDate(text);
+    // type hint
+    let type = 'expense';
+    if (/loan|credit card payment|card payment|mortgage|student loan|principal|interest|minimum payment|statement balance/i.test(text)) type = 'debt';
+    else if (/brokerage|ira\b|401\(?k|roth|shares|etf|index fund|vanguard|fidelity|schwab|robinhood/i.test(text)) type = 'investment';
+    else if (/savings|deposit to sav|transfer to sav/i.test(text) && !/you saved|savings today|your savings/i.test(text)) type = 'savings';
+    return { vendor, date, total, type, category: guessCategory(vendor, text) };
+  }
+
+  // ---------- OCR (lazy) ----------
+  let tesseractLoading = null;
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve();
+    if (!tesseractLoading) tesseractLoading = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      s.onload = res; s.onerror = () => { tesseractLoading = null; rej(new Error('Could not load OCR engine (offline?)')); };
+      document.head.appendChild(s);
+    });
+    return tesseractLoading;
+  }
+  async function ocrImage(file) {
+    const st = $('ocrStatus');
+    try {
+      st.textContent = 'Loading OCR engine…';
+      await loadTesseract();
+      const { data } = await Tesseract.recognize(file, 'eng', {
+        logger: m => { if (m.status) st.textContent = m.status + (m.progress ? ` ${Math.round(m.progress * 100)}%` : ''); }
+      });
+      $('receiptText').value = data.text;
+      st.textContent = 'Text read from image — check it, then the form was filled.';
+      fillFromReceipt();
+    } catch (e) { st.textContent = e.message || 'OCR failed.'; }
+  }
+  function firstImage(items) { for (const it of items || []) if (it.type && it.type.startsWith('image/')) return it.getAsFile ? it.getAsFile() : it; return null; }
+  $('receiptText').addEventListener('paste', e => {
+    const img = firstImage(e.clipboardData && e.clipboardData.items);
+    if (img) { e.preventDefault(); ocrImage(img); }
+    else setTimeout(fillFromReceipt, 0);
+  });
+  $('receiptText').addEventListener('dragover', e => e.preventDefault());
+  $('receiptText').addEventListener('drop', e => {
+    const img = firstImage(e.dataTransfer && e.dataTransfer.files);
+    if (img) { e.preventDefault(); ocrImage(img); }
+  });
+  $('imageBtn').onclick = () => $('imageFile').click();
+  $('imageFile').onchange = e => { if (e.target.files[0]) ocrImage(e.target.files[0]); e.target.value = ''; };
+
+  function fillFromReceipt() {
+    const text = $('receiptText').value;
+    if (!text.trim()) return;
+    const r = parseReceipt(text);
+    $('fType').value = r.type;
+    if (r.date) $('fDate').value = r.date;
+    if (r.total != null) $('fAmount').value = r.total.toFixed(2);
+    if (r.vendor) $('fVendor').value = r.vendor;
+    if (r.category) $('fCategory').value = r.category;
+    const missing = [!r.vendor && 'vendor', !r.date && 'date', r.total == null && 'total', !r.category && 'category'].filter(Boolean);
+    flash('formStatus', missing.length ? `Filled what I could — please add: ${missing.join(', ')}.` : 'Form filled from receipt — review and save.');
+    (missing.length ? $({ vendor: 'fVendor', date: 'fDate', total: 'fAmount', category: 'fCategory' }[missing[0]]) : $('saveBtn')).focus();
+  }
+  $('parseBtn').onclick = fillFromReceipt;
+
+  // ---------- form ----------
+  let editingId = null;
+  $('fDate').value = today();
+  $('fVendor').addEventListener('change', () => {
+    if ($('fCategory').value) return;
+    const k = db.entries.find(e => e.vendor.toLowerCase() === $('fVendor').value.trim().toLowerCase());
+    if (k) { $('fCategory').value = k.category; $('fType').value = k.type; }
+  });
+  $('entryForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const entry = {
+      id: editingId || uid(),
+      type: $('fType').value,
+      date: $('fDate').value,
+      amount: Math.round(parseFloat($('fAmount').value) * 100) / 100,
+      vendor: $('fVendor').value.trim(),
+      category: $('fCategory').value.trim(),
+      note: $('fNote').value.trim(),
+    };
+    if (!entry.date || !(entry.amount > 0) || !entry.vendor || !entry.category) return;
+    if (editingId) db.entries = db.entries.map(x => x.id === editingId ? entry : x);
+    else db.entries.push(entry);
+    save();
+    flash('formStatus', editingId ? 'Entry updated.' : `Saved ${fmt(entry.amount)} at ${entry.vendor}.`);
+    resetForm();
+    $('receiptText').value = '';
+    if (state.month !== monthKey(entry.date)) state.month = monthKey(entry.date);
+    render();
+  });
+  function resetForm() {
+    editingId = null;
+    $('entryForm').reset(); $('fDate').value = today();
+    $('formTitle').textContent = 'Add an entry'; $('saveBtn').textContent = 'Save entry'; $('cancelEdit').hidden = true;
+  }
+  $('cancelEdit').onclick = resetForm;
+  function editEntry(id) {
+    const x = db.entries.find(e => e.id === id); if (!x) return;
+    editingId = id;
+    $('fType').value = x.type; $('fDate').value = x.date; $('fAmount').value = x.amount.toFixed(2);
+    $('fVendor').value = x.vendor; $('fCategory').value = x.category; $('fNote').value = x.note || '';
+    $('formTitle').textContent = 'Edit entry'; $('saveBtn').textContent = 'Update entry'; $('cancelEdit').hidden = false;
+    $('entryForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('fAmount').focus();
+  }
+  function deleteEntry(id) {
+    const x = db.entries.find(e => e.id === id); if (!x) return;
+    if (!confirm(`Delete ${fmt(x.amount)} at ${x.vendor} on ${x.date}?`)) return;
+    db.entries = db.entries.filter(e => e.id !== id); save(); render();
+  }
+
+  // ---------- outliers ----------
+  // Robust z-score (median / MAD) within each category of the same type; falls back to the type as a whole
+  // when a category has too few entries. Savings & investments aren't treated as "debits to worry about".
+  function median(a) { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; }
+  function computeOutliers() {
+    const k = parseFloat($('sensitivity').value);
+    const flagged = new Map();
+    const debits = db.entries.filter(e => e.type === 'expense' || e.type === 'debt');
+    const byKey = {};
+    for (const e of debits) (byKey[e.type + '|' + e.category.toLowerCase()] ||= []).push(e);
+    const byType = {};
+    for (const e of debits) (byType[e.type] ||= []).push(e);
+    function test(pool, e, scope) {
+      const amts = pool.map(x => x.amount);
+      const med = median(amts);
+      const mad = median(amts.map(a => Math.abs(a - med))) * 1.4826 || med * 0.25 || 1;
+      const z = (e.amount - med) / mad;
+      if (z > k && e.amount > med * 1.5) return { z, med, scope };
+      return null;
+    }
+    for (const e of debits) {
+      const cat = byKey[e.type + '|' + e.category.toLowerCase()];
+      let hit = null;
+      if (cat.length >= 5) hit = test(cat, e, `typical ${e.category}`);
+      else if (byType[e.type].length >= 8) hit = test(byType[e.type], e, `typical ${TYPES[e.type].one.toLowerCase()}`);
+      if (hit) flagged.set(e.id, hit);
+    }
+    return flagged;
+  }
+
+  // ---------- state & render ----------
+  const state = { month: null, group: 'month', chartMode: 'monthly', hidden: new Set() };
+  try { const p = JSON.parse(localStorage.getItem(STORE + '-ui')); if (p) { state.group = p.group || 'month'; state.chartMode = p.chartMode || 'monthly'; state.hidden = new Set(p.hidden || []); } } catch (e) {}
+  const saveUi = () => { try { localStorage.setItem(STORE + '-ui', JSON.stringify({ group: state.group, chartMode: state.chartMode, hidden: [...state.hidden] })); } catch (e) {} };
+
+  function months() {
+    const set = new Set(db.entries.map(e => monthKey(e.date)));
+    set.add(monthKey(today()));
+    return [...set].sort().reverse();
+  }
+  function totalsFor(entries) {
+    const t = { expense: 0, debt: 0, savings: 0, investment: 0 };
+    for (const e of entries) t[e.type] += e.amount;
+    return t;
+  }
+
+  function renderSelectors() {
+    const ms = months();
+    if (!state.month || !ms.includes(state.month)) state.month = ms[0];
+    $('monthPick').innerHTML = ms.map(m => `<option value="${m}" ${m === state.month ? 'selected' : ''}>${monthLabel(m)}</option>`).join('');
+    const fm = $('filterMonth').value;
+    $('filterMonth').innerHTML = '<option value="">All months</option>' + ms.map(m => `<option value="${m}">${monthLabel(m)}</option>`).join('');
+    $('filterMonth').value = ms.includes(fm) ? fm : '';
+    $('incomeInput').value = db.income[state.month] ?? '';
+    const uniq = k => [...new Set(db.entries.map(e => e[k]))].sort((a, b) => a.localeCompare(b));
+    $('vendorList').innerHTML = uniq('vendor').map(v => `<option value="${esc(v)}">`).join('');
+    const cats = new Set([...uniq('category'), ...CATEGORY_HINTS.map(c => c[0]), 'Credit card', 'Student loan', 'Car loan', 'Emergency fund', 'Retirement', 'Brokerage']);
+    $('categoryList').innerHTML = [...cats].sort().map(v => `<option value="${esc(v)}">`).join('');
+  }
+
+  function renderStats(outliers) {
+    const es = db.entries.filter(e => monthKey(e.date) === state.month);
+    const t = totalsFor(es);
+    const out = t.expense + t.debt + t.savings + t.investment;
+    const inc = parseFloat(db.income[state.month]);
+    const nOut = es.filter(e => outliers.has(e.id)).length;
+    let html = TYPE_KEYS.map(k => `<div class="stat"><div class="k"><span class="dot" style="background:var(${TYPES[k].css})"></span>${TYPES[k].label}</div><div class="v">${fmt(t[k])}</div></div>`).join('');
+    html += `<div class="stat"><div class="k">Total outflow</div><div class="v">${fmt(out)}</div></div>`;
+    if (inc > 0) {
+      const left = inc - out;
+      const rate = ((t.savings + t.investment) / inc) * 100;
+      html += `<div class="stat"><div class="k">Left of pay</div><div class="v" style="color:${left < 0 ? 'var(--danger)' : 'var(--ok)'}">${fmt(left)}</div></div>`;
+      html += `<div class="stat"><div class="k">Saved + invested</div><div class="v">${rate.toFixed(1)}%</div></div>`;
+    }
+    if (nOut) html += `<div class="stat"><div class="k" style="color:var(--danger)">⚠ Outliers</div><div class="v">${nOut}</div></div>`;
+    $('stats').innerHTML = html;
+  }
+
+  let chart = null;
+  function renderChart() {
+    for (const b of $('chartTabs').children) b.setAttribute('aria-selected', b.dataset.mode === state.chartMode);
+    $('seriesToggles').innerHTML = TYPE_KEYS.map(k => `<label style="display:inline-flex;gap:6px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" data-k="${k}" ${state.hidden.has(k) ? '' : 'checked'} style="width:auto"><span class="dot" style="background:var(${TYPES[k].css})"></span>${TYPES[k].label}</label>`).join('');
+    const ms = [...new Set(db.entries.map(e => monthKey(e.date)))].sort();
+    const isTable = state.chartMode === 'table';
+    $('chartBox').hidden = isTable; $('chartTable').hidden = !isTable;
+    if (!ms.length) {
+      $('chartNote').textContent = 'Add entries to see your history.';
+      if (chart) { chart.destroy(); chart = null; }
+      $('chartTable').innerHTML = '';
+      return;
+    }
+    // fill gaps so empty months show as zero
+    const all = []; { let [y, m] = ms[0].split('-').map(Number); const [ey, em] = ms[ms.length - 1].split('-').map(Number); while (y < ey || (y === ey && m <= em)) { all.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } } }
+    const per = all.map(m => totalsFor(db.entries.filter(e => monthKey(e.date) === m)));
+    const cumulative = state.chartMode === 'cumulative';
+    const series = TYPE_KEYS.filter(k => !state.hidden.has(k)).map(k => {
+      let run = 0;
+      const data = per.map(t => cumulative ? (run += t[k]) : t[k]);
+      return { k, data };
+    });
+    $('chartNote').textContent = cumulative
+      ? 'Running totals since your first entry — the savings and investments lines show what you have put away over time.'
+      : 'Totals per pay month.';
+    if (isTable) {
+      $('chartTable').innerHTML = `<table><thead><tr><th>Month</th>${TYPE_KEYS.map(k => `<th class="num">${TYPES[k].label}</th>`).join('')}<th class="num">Saved + invested (cumulative)</th></tr></thead><tbody>${
+        (() => { let run = 0; return all.map((m, i) => { run += per[i].savings + per[i].investment; return `<tr><td>${monthLabel(m)}</td>${TYPE_KEYS.map(k => `<td class="num">${fmt(per[i][k])}</td>`).join('')}<td class="num">${fmt(run)}</td></tr>`; }).reverse().join(''); })()
+      }</tbody></table>`;
+      return;
+    }
+    if (!window.Chart) { $('chartNote').textContent = 'Chart library could not load (offline?). The Table tab still works.'; return; }
+    const text2 = cssVar('--text-2'), grid = cssVar('--grid'), surface = cssVar('--surface'), text = cssVar('--text');
+    const datasets = series.map(s => {
+      const c = cssVar(TYPES[s.k].css);
+      return cumulative
+        ? { label: TYPES[s.k].label, data: s.data, borderColor: c, backgroundColor: c, borderWidth: 2, pointRadius: all.length > 24 ? 0 : 4, pointHoverRadius: 6, pointBorderColor: surface, pointBorderWidth: 2, tension: 0.2 }
+        : { label: TYPES[s.k].label, data: s.data, backgroundColor: c, borderColor: surface, borderWidth: 0, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 28, categoryPercentage: 0.7, barPercentage: 0.92 };
+    });
+    if (chart) chart.destroy();
+    chart = new Chart($('chart'), {
+      type: cumulative ? 'line' : 'bar',
+      data: { labels: all.map(monthLabel), datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false }, // the series checkboxes above the chart act as the legend
+          tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y)}` } },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: text2 }, border: { color: grid } },
+          y: { beginAtZero: true, grid: { color: grid }, border: { display: false }, ticks: { color: text2, callback: v => '$' + Number(v).toLocaleString() } },
+        },
+      },
+    });
+  }
+
+  function renderOutliers(outliers) {
+    const list = db.entries.filter(e => outliers.has(e.id)).sort((a, b) => b.date.localeCompare(a.date));
+    const debits = db.entries.filter(e => e.type === 'expense' || e.type === 'debt').length;
+    if (!list.length) {
+      $('outliers').innerHTML = `<p class="muted">${debits < 8 ? 'Outlier detection starts once you have about 8 expense/debt entries (or 5 in one category).' : 'Nothing unusual — no debits stand out from your typical spending.'}</p>`;
+      return;
+    }
+    $('outliers').innerHTML = `<ul class="outlist">${list.map(e => { const o = outliers.get(e.id); return `<li><strong>${fmt(e.amount)}</strong> at ${esc(e.vendor)} on ${e.date} <span class="badge">${esc(e.category)}</span> — <span style="color:var(--danger)">${(e.amount / o.med).toFixed(1)}× the ${esc(o.scope)} (${fmt(o.med)})</span></li>`; }).join('')}</ul>`;
+  }
+
+  function renderGroups(outliers) {
+    for (const b of $('groupTabs').children) b.setAttribute('aria-selected', b.dataset.group === state.group);
+    const fm = $('filterMonth').value, ft = $('filterType').value, q = $('search').value.trim().toLowerCase();
+    const list = db.entries.filter(e =>
+      (!fm || monthKey(e.date) === fm) && (!ft || e.type === ft) &&
+      (!q || [e.vendor, e.category, e.note].some(s => (s || '').toLowerCase().includes(q)))
+    ).sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
+    if (!list.length) { $('groups').innerHTML = `<div class="empty">${db.entries.length ? 'No entries match these filters.' : 'No entries yet — paste a receipt or add one manually above.'}</div>`; return; }
+    const keyOf = { month: e => monthKey(e.date), vendor: e => e.vendor, category: e => e.category, type: e => e.type }[state.group];
+    const labelOf = { month: monthLabel, vendor: k => k, category: k => k, type: k => TYPES[k].label }[state.group];
+    const groups = new Map();
+    for (const e of list) { const k = keyOf(e); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
+    let keys = [...groups.keys()];
+    if (state.group === 'month') keys.sort().reverse();
+    else keys.sort((a, b) => groups.get(b).reduce((s, e) => s + e.amount, 0) - groups.get(a).reduce((s, e) => s + e.amount, 0));
+    const grand = list.reduce((s, e) => s + e.amount, 0);
+    $('groups').innerHTML = keys.map((k, i) => {
+      const es = groups.get(k), t = totalsFor(es), sum = es.reduce((s, e) => s + e.amount, 0);
+      const nOut = es.filter(e => outliers.has(e.id)).length;
+      const breakdown = TYPE_KEYS.filter(x => t[x]).map(x => `<span class="typepill muted"><span class="dot" style="background:var(${TYPES[x].css})"></span>${fmt(t[x])}</span>`).join(' ');
+      const rows = es.map(e => `<tr class="${outliers.has(e.id) ? 'outlier' : ''}">
+        <td>${e.date}</td><td>${esc(e.vendor)}</td><td>${esc(e.category)}</td>
+        <td><span class="typepill"><span class="dot" style="background:var(${TYPES[e.type].css})"></span>${TYPES[e.type].one}</span></td>
+        <td class="num">${fmt(e.amount)} ${outliers.has(e.id) ? '<span class="badge out" title="Unusually expensive">⚠ outlier</span>' : ''}</td>
+        <td class="muted">${esc(e.note)}</td>
+        <td><button class="link" data-edit="${e.id}">Edit</button><button class="link danger" data-del="${e.id}">Delete</button></td></tr>`).join('');
+      return `<details class="group" ${i < 3 ? 'open' : ''}><summary><span class="name">${esc(labelOf(k))}</span>
+        ${nOut ? `<span class="badge out">⚠ ${nOut}</span>` : ''}<span class="muted">${es.length} item${es.length > 1 ? 's' : ''}</span>
+${state.group !== 'type' ? breakdown : ''}<span class="amt">${fmt(sum)}</span></summary>
+        <div class="tablewrap"><table><thead><tr><th>Date</th><th>Vendor</th><th>Category</th><th>Type</th><th class="num">Amount</th><th>Note</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+    }).join('') + `<p class="muted" style="text-align:right">${list.length} entries · ${fmt(grand)} total</p>`;
+  }
+
+  function render() {
+    const outliers = computeOutliers();
+    renderSelectors(); renderStats(outliers); renderChart(); renderOutliers(outliers); renderGroups(outliers);
+  }
+
+  // ---------- events ----------
+  $('monthPick').onchange = e => { state.month = e.target.value; render(); };
+  $('incomeInput').onchange = e => { const v = parseFloat(e.target.value); if (v > 0) db.income[state.month] = v; else delete db.income[state.month]; save(); render(); };
+  $('chartTabs').onclick = e => { const m = e.target.closest('button')?.dataset.mode; if (m) { state.chartMode = m; saveUi(); renderChart(); } };
+  $('seriesToggles').onchange = e => { const k = e.target.dataset.k; if (!k) return; e.target.checked ? state.hidden.delete(k) : state.hidden.add(k); saveUi(); renderChart(); };
+  $('groupTabs').onclick = e => { const g = e.target.closest('button')?.dataset.group; if (g) { state.group = g; saveUi(); render(); } };
+  ['filterMonth', 'filterType', 'sensitivity'].forEach(id => $(id).onchange = render);
+  $('search').oninput = () => renderGroups(computeOutliers());
+  $('groups').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.edit) editEntry(b.dataset.edit);
+    if (b.dataset.del) deleteEntry(b.dataset.del);
+  };
+
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('exportJson').onclick = () => download(`expense-ledger-${today()}.json`, JSON.stringify(db, null, 2), 'application/json');
+  $('exportCsv').onclick = () => {
+    const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
+    const rows = [['date', 'type', 'vendor', 'category', 'amount', 'note'], ...[...db.entries].sort((a, b) => a.date.localeCompare(b.date)).map(e => [e.date, TYPES[e.type].one, e.vendor, e.category, e.amount.toFixed(2), e.note])];
+    download(`expense-ledger-${today()}.csv`, rows.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
+  };
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d || !Array.isArray(d.entries)) throw new Error();
+      const valid = d.entries.filter(x => x && TYPES[x.type] && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.amount > 0 && x.vendor && x.category);
+      const replace = confirm(`Backup has ${valid.length} entries.\n\nOK = replace current data\nCancel = merge with current data`);
+      if (replace) db = { entries: valid, income: d.income || {} };
+      else {
+        const ids = new Set(db.entries.map(x => x.id));
+        db.entries.push(...valid.filter(x => !ids.has(x.id)));
+        db.income = { ...(d.income || {}), ...db.income };
+      }
+      save(); render();
+    } catch (err) { alert('That file is not a valid Expense Ledger backup.'); }
+  };
+  $('themeBtn').onclick = () => {
+    const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = cur === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(STORE + '-theme', document.documentElement.dataset.theme); } catch (e) {}
+    renderChart();
+  };
+  try { const t = localStorage.getItem(STORE + '-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderChart);
+
+  render();
+})();
+</script>
+</body>
+</html>
