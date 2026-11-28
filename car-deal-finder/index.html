@@ -1,0 +1,331 @@
+<title>Texas Triangle Car Finder</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column of numbered steps (set up → search → value → score), like a buyer's worksheet. */
+:root{
+  --bg:#f3f5f2; --panel:#ffffff; --fg:#17201b; --muted:#5a665f; --line:#d5ddd7;
+  --accent:#1d6b48; --accent-ink:#ffffff; --accent-soft:#e1efe7;
+  --great:#1d6b48; --good:#3f7f2a; --fair:#9a6a00; --high:#b3402f;
+  --great-bg:#dcefe4; --good-bg:#e6f0da; --fair-bg:#f6ecd2; --high-bg:#f7e0dc;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111613; --panel:#19201c; --fg:#e4ebe6; --muted:#9aa8a0; --line:#2c3731;
+  --accent:#4fb383; --accent-ink:#0c1410; --accent-soft:#1d3127;
+  --great:#5cc492; --good:#9ccc6a; --fair:#e0b44c; --high:#f08a78;
+  --great-bg:#16301f; --good-bg:#1f2e17; --fair-bg:#33290f; --high-bg:#3a1c17; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111613; --panel:#19201c; --fg:#e4ebe6; --muted:#9aa8a0; --line:#2c3731;
+  --accent:#4fb383; --accent-ink:#0c1410; --accent-soft:#1d3127;
+  --great:#5cc492; --good:#9ccc6a; --fair:#e0b44c; --high:#f08a78;
+  --great-bg:#16301f; --good-bg:#1f2e17; --fair-bg:#33290f; --high-bg:#3a1c17; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header h1{font:700 2.1rem/1.05 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+header p{margin:6px 0 0;color:var(--muted);max-width:62ch}
+.sign{display:inline-flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.sign span{font:600 .78rem/1 var(--display);letter-spacing:.08em;text-transform:uppercase;background:var(--accent);color:var(--accent-ink);padding:6px 8px;border-radius:4px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+h2{font:700 1.35rem/1.1 var(--display);margin:0;display:flex;gap:10px;align-items:baseline}
+h2 .n{font:500 .85rem var(--mono);color:var(--accent)}
+.hint{color:var(--muted);font-size:.9rem;margin:0;max-width:70ch}
+label{font-size:.8rem;color:var(--muted);display:flex;flex-direction:column;gap:3px;min-width:0}
+input,select,textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;width:100%;min-width:0}
+textarea{font:13px/1.45 var(--mono);min-height:110px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{font:600 .95rem var(--body);border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);padding:8px 12px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button.x{background:transparent;border-color:var(--line);color:var(--muted);padding:6px 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.model{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) auto;gap:8px;align-items:end;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+@media (max-width:700px){.model{grid-template-columns:repeat(2,minmax(0,1fr))}.model .x{grid-column:span 2}}
+.metros{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.metro{border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.metro .top{display:flex;gap:8px;align-items:center;font-weight:600}
+.metro .top input{width:auto}
+.metro small{font:12px var(--mono);color:var(--muted)}
+.results{display:flex;flex-direction:column;gap:14px}
+.rcard{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.rcard h3{margin:0;font:700 1.15rem var(--display)}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px}
+.links a,.val a{display:flex;justify-content:space-between;gap:8px;text-decoration:none;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:.92rem;background:var(--bg)}
+.links a b{font-weight:600}
+.links a span,.val a span{font:12px var(--mono);color:var(--muted);white-space:nowrap}
+.links a:hover,.val a:hover{border-color:var(--accent)}
+.val{display:flex;gap:6px;flex-wrap:wrap}
+.val a{flex:1 1 150px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:720px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:600 .72rem var(--body);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);background:var(--bg)}
+td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+td a{color:var(--accent)}
+.chip{display:inline-block;font:600 .75rem var(--body);padding:3px 8px;border-radius:999px;letter-spacing:.03em}
+.c-great{color:var(--great);background:var(--great-bg)}.c-good{color:var(--good);background:var(--good-bg)}
+.c-fair{color:var(--fair);background:var(--fair-bg)}.c-high{color:var(--high);background:var(--high-bg)}
+.c-none{color:var(--muted);background:var(--bg)}
+.scale{display:flex;gap:6px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+pre.prompt{white-space:pre-wrap;font:12.5px/1.5 var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;margin:0;max-height:240px;overflow:auto}
+code{font:12.5px var(--mono);overflow-wrap:anywhere}
+.toast{font-size:.85rem;color:var(--accent);min-height:1.2em}
+footer{color:var(--muted);font-size:.82rem;max-width:75ch}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header>
+  <h1>Texas Triangle Car Finder</h1>
+  <p>Build dealer-only searches on AutoTempest and AutoTrader across Austin, Houston, Dallas–Fort Worth and San Antonio, pull fair-value numbers from Kelley Blue Book, J.D. Power and Consumer Reports, then score each listing against them.</p>
+  <div class="sign"><span>I-35</span><span>I-10</span><span>I-45</span><span>US-290</span></div>
+</header>
+
+<section id="s-models">
+  <h2><span class="n">1</span>Models you want</h2>
+  <p class="hint">The three rows below are examples. Change them or add your own. Leave a field blank to skip that filter.</p>
+  <div id="models"></div>
+  <div class="row"><button class="ghost" id="addModel" type="button">Add a model</button></div>
+</section>
+
+<section id="s-metros">
+  <h2><span class="n">2</span>Where to look</h2>
+  <p class="hint">Each metro gets its own search centered on its downtown ZIP. Austin to Dallas is about 195 miles, so one Austin search at 200 miles also covers all four metros if you prefer a single sweep.</p>
+  <div class="metros" id="metros"></div>
+  <label style="max-width:320px">Dealers only
+    <select id="dealerOnly"><option value="1" selected>Yes — licensed dealers only</option><option value="0">No — include private sellers</option></select>
+  </label>
+</section>
+
+<section id="s-results">
+  <h2><span class="n">3</span>Searches and fair-value lookups</h2>
+  <p class="hint">Tap a search to open it. AutoTrader's dealer filter is set in the link. On AutoTempest, set Seller to Dealer on the results page if private listings show up. Valuation pages ask for trim, mileage, options and ZIP, so use the listing's details there.</p>
+  <div class="results" id="results"></div>
+</section>
+
+<section id="s-score">
+  <h2><span class="n">4</span>Score the listings</h2>
+  <p class="hint">Add listings by hand or paste CSV rows (one per line): <code>year,make,model,trim,miles,price,kbb,jdpower,cr,dealer,city,url</code>. Fair value is the average of whichever of the three benchmarks you fill in. Use KBB's Fair Purchase Price, J.D. Power's Clean Retail, and Consumer Reports' estimated price for the same trim and miles.</p>
+  <div class="scale">
+    <span class="chip c-great">Great deal</span> 5%+ under fair value
+    <span class="chip c-good">Good</span> 0–5% under
+    <span class="chip c-fair">Fair</span> up to 5% over
+    <span class="chip c-high">High</span> more than 5% over
+  </div>
+  <div class="grid3">
+    <label>Sales tax (Texas motor vehicle) %<input id="tax" type="number" step="0.01" value="6.25"></label>
+    <label>Dealer doc fee $<input id="doc" type="number" step="1" value="225"></label>
+    <label>Title, registration, inspection $<input id="ttl" type="number" step="1" value="120"></label>
+  </div>
+  <textarea id="csv" aria-label="Paste listings as CSV">2022,Toyota,RAV4 Hybrid,XLE,31200,31495,32150,31800,,Example Toyota of Round Rock,Round Rock,https://www.autotrader.com/
+2021,Honda,CR-V Hybrid,EX,44800,27990,26400,26900,,Example Honda Katy,Katy,https://www.autotempest.com/
+2023,Mazda,CX-5,2.5 S Preferred,18900,25750,27300,,27000,Example Mazda Plano,Plano,https://www.autotrader.com/</textarea>
+  <div class="row">
+    <button id="importCsv" type="button">Score pasted rows</button>
+    <button class="ghost" id="addRow" type="button">Add a blank row</button>
+    <button class="x" id="clearRows" type="button">Clear table</button>
+    <button class="ghost" id="copyCsv" type="button">Copy table as CSV</button>
+  </div>
+  <p class="hint">The rows loaded at first are examples, not real listings.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Score</th><th>Vehicle</th><th>Miles</th><th>Price</th><th>KBB</th><th>J.D. Power</th><th>CR</th><th>Fair value</th><th>vs fair</th><th>Out the door</th><th>Dealer</th><th>License check</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <div class="toast" id="toast" role="status"></div>
+</section>
+
+<section id="s-chrome">
+  <h2><span class="n">5</span>Let Claude in Chrome do the legwork</h2>
+  <p class="hint">Claude in Chrome on your phone can open these searches, read the listings and look up values. Copy this prompt into Claude in Chrome, then paste its CSV reply into step 4. The prompt updates as you change steps 1 and 2.</p>
+  <pre class="prompt" id="prompt"></pre>
+  <div class="row"><button id="copyPrompt" type="button">Copy prompt</button></div>
+</section>
+
+<footer>Links are built from each site's public search URL format. If a site changes its format, the search still opens and you can adjust filters there. Valuations depend on trim, options, condition and ZIP, so treat the score as a screen, not a final price. Texas dealers hold a General Distinguishing Number (GDN) from the Texas DMV; the license check link searches for it. Your models, metros and listings are saved in this browser only.</footer>
+</div>
+
+<script>
+const METROS=[
+  {id:"atx",name:"Austin",zip:"78701",slug:"austin-tx",radius:50,on:true},
+  {id:"hou",name:"Houston",zip:"77002",slug:"houston-tx",radius:50,on:true},
+  {id:"dal",name:"Dallas",zip:"75201",slug:"dallas-tx",radius:50,on:true},
+  {id:"ftw",name:"Fort Worth",zip:"76102",slug:"fort-worth-tx",radius:25,on:true},
+  {id:"sat",name:"San Antonio",zip:"78205",slug:"san-antonio-tx",radius:50,on:true},
+  {id:"all",name:"Austin wide sweep",zip:"78701",slug:"austin-tx",radius:200,on:false},
+];
+const RADII=[10,25,50,75,100,200,300,500];
+const EXAMPLE_MODELS=[
+  {make:"Toyota",model:"RAV4 Hybrid",minYear:2021,maxYear:2024,maxMiles:50000,maxPrice:34000},
+  {make:"Honda",model:"CR-V Hybrid",minYear:2020,maxYear:2024,maxMiles:60000,maxPrice:32000},
+  {make:"Mazda",model:"CX-5",minYear:2021,maxYear:2024,maxMiles:45000,maxPrice:29000},
+];
+const store={get(k,d){try{const v=localStorage.getItem("ttcf:"+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("ttcf:"+k,JSON.stringify(v))}catch(e){}}};
+let models=store.get("models",EXAMPLE_MODELS);
+let metros=store.get("metros",METROS);
+let rows=store.get("rows",null);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const slug=s=>String(s||"").trim().toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const money=n=>n==null||isNaN(n)?"—":"$"+Math.round(n).toLocaleString("en-US");
+const num=v=>{const n=parseFloat(String(v??"").replace(/[$,\s]/g,""));return isNaN(n)?null:n};
+
+function qs(o){return Object.entries(o).filter(([,v])=>v!==""&&v!=null).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&")}
+function autotempest(m,mt){
+  return "https://www.autotempest.com/results?"+qs({make:slug(m.make),model:slug(m.model),zip:mt.zip,radius:mt.radius,minyear:m.minYear,maxyear:m.maxYear,maxprice:m.maxPrice,maxmiles:m.maxMiles});
+}
+function autotrader(m,mt){
+  const dealer=$("dealerOnly").value==="1";
+  return "https://www.autotrader.com/cars-for-sale/used-cars/"+slug(m.make)+"/"+slug(m.model)+"/"+mt.slug+"?"+qs({zip:mt.zip,searchRadius:mt.radius,startYear:m.minYear,endYear:m.maxYear,maxPrice:m.maxPrice,mileage:m.maxMiles,sellerType:dealer?"d":""});
+}
+function valuations(m,year){
+  const mk=slug(m.make),md=slug(m.model);
+  return [
+    ["Kelley Blue Book",`https://www.kbb.com/${mk}/${md}/${year}/`],
+    ["J.D. Power",`https://www.jdpower.com/cars/${year}/${mk}/${md}`],
+    ["Consumer Reports",`https://www.consumerreports.org/cars/${mk}/${md}/${year}/`],
+  ];
+}
+
+function renderModels(){
+  $("models").innerHTML=models.map((m,i)=>`<div class="model">
+    <label>Make<input id="mk${i}" data-i="${i}" data-k="make" value="${esc(m.make)}"></label>
+    <label>Model<input id="md${i}" data-i="${i}" data-k="model" value="${esc(m.model)}"></label>
+    <label>Year from<input id="y1${i}" data-i="${i}" data-k="minYear" type="number" inputmode="numeric" value="${esc(m.minYear)}"></label>
+    <label>Year to<input id="y2${i}" data-i="${i}" data-k="maxYear" type="number" inputmode="numeric" value="${esc(m.maxYear)}"></label>
+    <label>Max miles<input id="mi${i}" data-i="${i}" data-k="maxMiles" type="number" inputmode="numeric" value="${esc(m.maxMiles)}"></label>
+    <label>Max price $<input id="mp${i}" data-i="${i}" data-k="maxPrice" type="number" inputmode="numeric" value="${esc(m.maxPrice)}"></label>
+    <button class="x" type="button" data-del="${i}" aria-label="Remove ${esc(m.make)} ${esc(m.model)}">Remove</button>
+  </div>`).join("");
+}
+function renderMetros(){
+  $("metros").innerHTML=metros.map((mt,i)=>`<div class="metro">
+    <label class="top" style="flex-direction:row;color:var(--fg);font-size:1rem"><input type="checkbox" id="mo${i}" data-mi="${i}" ${mt.on?"checked":""}> ${esc(mt.name)}</label>
+    <small>ZIP ${esc(mt.zip)}</small>
+    <label>Radius<select id="mr${i}" data-mr="${i}">${RADII.map(r=>`<option ${r==mt.radius?"selected":""} value="${r}">${r} miles</option>`).join("")}</select></label>
+  </div>`).join("");
+}
+function renderResults(){
+  const on=metros.filter(m=>m.on);
+  const ms=models.filter(m=>m.make&&m.model);
+  if(!ms.length||!on.length){$("results").innerHTML=`<p class="hint">Add at least one model and pick at least one metro.</p>`;renderPrompt();return}
+  $("results").innerHTML=ms.map(m=>{
+    const yrs=[];const a=num(m.minYear),b=num(m.maxYear);
+    if(a&&b&&b>=a&&b-a<8)for(let y=a;y<=b;y++)yrs.push(y);else yrs.push(b||a||new Date().getFullYear()-2);
+    return `<div class="rcard"><h3>${esc(m.make)} ${esc(m.model)} <span style="font:400 .85rem var(--mono);color:var(--muted)">${esc(m.minYear||"any")}–${esc(m.maxYear||"any")}${m.maxMiles?" · ≤"+Number(m.maxMiles).toLocaleString()+" mi":""}${m.maxPrice?" · ≤"+money(num(m.maxPrice)):""}</span></h3>
+      <div class="links">${on.map(mt=>`
+        <a href="${esc(autotempest(m,mt))}" target="_blank" rel="noopener"><b>AutoTempest · ${esc(mt.name)}</b><span>${mt.radius} mi</span></a>
+        <a href="${esc(autotrader(m,mt))}" target="_blank" rel="noopener"><b>AutoTrader · ${esc(mt.name)}</b><span>${mt.radius} mi</span></a>`).join("")}</div>
+      ${yrs.map(y=>`<div class="val">${valuations(m,y).map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${n}<span>${y}</span></a>`).join("")}</div>`).join("")}
+    </div>`}).join("");
+  renderPrompt();
+}
+
+function score(r){
+  const bs=[num(r.kbb),num(r.jdpower),num(r.cr)].filter(v=>v);
+  const fair=bs.length?bs.reduce((a,b)=>a+b,0)/bs.length:null;
+  const price=num(r.price);
+  const pct=fair&&price?(price-fair)/fair*100:null;
+  let cls="none",label="Needs value";
+  if(pct!=null){if(pct<=-5){cls="great";label="Great deal"}else if(pct<=0){cls="good";label="Good"}else if(pct<=5){cls="fair";label="Fair"}else{cls="high";label="High"}}
+  const tax=num($("tax").value)||0,doc=num($("doc").value)||0,ttl=num($("ttl").value)||0;
+  const otd=price?(price+doc)*(1+tax/100)+ttl:null;
+  return {fair,pct,cls,label,otd,n:bs.length};
+}
+const COLS=["year","make","model","trim","miles","price","kbb","jdpower","cr","dealer","city","url"];
+function renderRows(){
+  const scored=rows.map((r,i)=>({r,i,s:score(r)})).sort((a,b)=>(a.s.pct??999)-(b.s.pct??999));
+  $("rows").innerHTML=scored.length?scored.map(({r,i,s})=>{
+    const lic="https://www.google.com/search?q="+encodeURIComponent(`"${r.dealer||""}" ${r.city||""} Texas dealer GDN license site:txdmv.gov OR "${r.dealer||""}" GDN`);
+    const veh=`${esc(r.year)} ${esc(r.make)} ${esc(r.model)} ${esc(r.trim)}`;
+    const cell=(k,w)=>`<input id="c${i}${k}" data-ri="${i}" data-rk="${k}" value="${esc(r[k])}" style="width:${w}ch;padding:4px 6px;font:13px var(--mono);text-align:right" inputmode="numeric" aria-label="${k}">`;
+    return `<tr>
+      <td><span class="chip c-${s.cls}">${s.label}</span></td>
+      <td>${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener">${veh}</a>`:veh}</td>
+      <td class="num">${num(r.miles)!=null?num(r.miles).toLocaleString():"—"}</td>
+      <td class="num">${cell("price",9)}</td>
+      <td class="num">${cell("kbb",9)}</td><td class="num">${cell("jdpower",9)}</td><td class="num">${cell("cr",9)}</td>
+      <td class="num">${money(s.fair)}${s.n?`<br><span style="font-size:11px;color:var(--muted)">${s.n} source${s.n>1?"s":""}</span>`:""}</td>
+      <td class="num">${s.pct==null?"—":(s.pct>0?"+":"")+s.pct.toFixed(1)+"%"}<br><span style="font-size:11px;color:var(--muted)">${s.fair&&num(r.price)?(num(r.price)-s.fair>0?"+":"−")+money(Math.abs(num(r.price)-s.fair)):""}</span></td>
+      <td class="num">${money(s.otd)}</td>
+      <td>${esc(r.dealer)}<br><span style="font-size:12px;color:var(--muted)">${esc(r.city)}</span></td>
+      <td>${r.dealer?`<a href="${esc(lic)}" target="_blank" rel="noopener">Check GDN</a>`:"—"}</td>
+      <td><button class="x" type="button" data-rdel="${i}" aria-label="Remove row">✕</button></td></tr>`}).join("")
+    :`<tr><td colspan="13" style="color:var(--muted);white-space:normal">No listings yet. Paste CSV rows above or add a blank row.</td></tr>`;
+  store.set("rows",rows);
+}
+function parseCsvLine(line){
+  const out=[];let cur="",q=false;
+  for(let i=0;i<line.length;i++){const c=line[i];
+    if(q){if(c=='"'&&line[i+1]=='"'){cur+='"';i++}else if(c=='"')q=false;else cur+=c}
+    else if(c=='"')q=true;else if(c==","){out.push(cur);cur=""}else cur+=c}
+  out.push(cur);return out.map(s=>s.trim());
+}
+function importCsv(text){
+  let added=0;
+  text.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^year\s*,/i.test(l)&&!l.startsWith("```")).forEach(l=>{
+    const f=parseCsvLine(l);if(f.length<6)return;
+    const r={};COLS.forEach((k,j)=>r[k]=f[j]||"");rows.push(r);added++});
+  return added;
+}
+function toast(t){$("toast").textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").textContent="",3500)}
+async function copy(text,ok){
+  try{await navigator.clipboard.writeText(text);toast(ok)}
+  catch(e){const ta=$("csv");ta.value=text;ta.focus();ta.select();toast("Copy was blocked. The text is selected in the box above, so copy it from there.")}
+}
+
+function renderPrompt(){
+  const on=metros.filter(m=>m.on),ms=models.filter(m=>m.make&&m.model);
+  const lines=[];
+  ms.forEach(m=>on.forEach(mt=>{lines.push(`- ${autotrader(m,mt)}`);lines.push(`- ${autotempest(m,mt)}`)}));
+  $("prompt").textContent=
+`Find competitively priced used cars from licensed Texas dealers for me. Only read pages; don't contact dealers, fill in forms or sign in.
+
+1. Open each search below and collect dealer listings (skip private sellers) that match: ${ms.map(m=>`${m.make} ${m.model} ${m.minYear||""}–${m.maxYear||""}${m.maxMiles?`, under ${m.maxMiles} miles`:""}${m.maxPrice?`, under $${m.maxPrice}`:""}`).join("; ")}.
+${lines.join("\n")}
+
+2. For the 5 lowest-priced listings per model, look up fair value for that exact year, trim and mileage at ZIP 78701:
+   - Kelley Blue Book "Fair Purchase Price" (kbb.com)
+   - J.D. Power "Clean Retail" (jdpower.com/cars)
+   - Consumer Reports estimated price, if visible without signing in
+   Leave a value blank if you can't get it.
+
+3. Reply with only CSV, no header, one listing per line, in this column order:
+year,make,model,trim,miles,price,kbb,jdpower,cr,dealer,city,url
+Numbers without $ or commas. Quote any field that contains a comma.`;
+}
+
+function saveAll(){store.set("models",models);store.set("metros",metros)}
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.k!=null){models[+t.dataset.i][t.dataset.k]=t.value;saveAll();renderResults()}
+  if(t.dataset.rk!=null){rows[+t.dataset.ri][t.dataset.rk]=t.value;clearTimeout(renderRows.t);renderRows.t=setTimeout(()=>{const id=t.id;renderRows();const el=$(id);if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}},700)}
+  if(["tax","doc","ttl"].includes(t.id))renderRows();
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.mi!=null){metros[+t.dataset.mi].on=t.checked;saveAll();renderResults()}
+  if(t.dataset.mr!=null){metros[+t.dataset.mr].radius=+t.value;saveAll();renderResults()}
+  if(t.id==="dealerOnly")renderResults();
+});
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.del!=null){models.splice(+t.dataset.del,1);saveAll();renderModels();renderResults()}
+  if(t.dataset.rdel!=null){rows.splice(+t.dataset.rdel,1);renderRows()}
+  if(t.id==="addModel"){models.push({make:"",model:"",minYear:"",maxYear:"",maxMiles:"",maxPrice:""});saveAll();renderModels();renderResults()}
+  if(t.id==="importCsv"){const n=importCsv($("csv").value);renderRows();toast(n?`Added ${n} listing${n>1?"s":""}.`:"No rows found. Each line needs at least year, make, model, trim, miles and price.");if(n)$("csv").value=""}
+  if(t.id==="addRow"){rows.push(Object.fromEntries(COLS.map(k=>[k,""])));renderRows()}
+  if(t.id==="clearRows"){if(t.dataset.armed){rows=[];renderRows();t.textContent="Clear table";delete t.dataset.armed;toast("Table cleared.")}else{t.dataset.armed=1;t.textContent="Tap again to clear";setTimeout(()=>{t.textContent="Clear table";delete t.dataset.armed},3000)}}
+  if(t.id==="copyCsv")copy(rows.map(r=>COLS.map(k=>/[",]/.test(r[k]||"")?`"${String(r[k]).replace(/"/g,'""')}"`:(r[k]||"")).join(",")).join("\n"),"Table copied as CSV.");
+  if(t.id==="copyPrompt")copy($("prompt").textContent,"Prompt copied. Paste it into Claude in Chrome.");
+});
+
+renderModels();renderMetros();renderResults();
+if(rows===null){rows=[];importCsv($("csv").value);$("csv").value=""}
+renderRows();
+</script>
