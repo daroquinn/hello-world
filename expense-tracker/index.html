@@ -187,9 +187,27 @@ tr.outlier td { background: var(--danger-bg); }
   <section>
     <div class="toolbar">
       <div><label for="monthPick">Pay month</label><select id="monthPick"></select></div>
-      <div><label for="incomeInput">Monthly pay (optional)</label><input type="number" id="incomeInput" step="0.01" min="0" placeholder="Take-home for this month"></div>
     </div>
     <div class="stats" id="stats"></div>
+  </section>
+
+  <!-- Pay history -->
+  <section class="card">
+    <div class="split"><h2>Monthly pay</h2><span class="muted" id="payNow"></span></div>
+    <p class="muted" style="margin-top:0">Enter your take-home pay and the month it starts. For a raise, add a new rate starting the month it takes effect. The earlier rate keeps applying to the months before it. Set an end month for a temporary change, such as a bonus month or unpaid leave.</p>
+    <div class="tablewrap" id="payList"></div>
+    <form id="payForm" autocomplete="off" style="margin-top:12px">
+      <div class="row">
+        <div><label for="payFrom">From month</label><input type="month" id="payFrom" required placeholder="YYYY-MM"></div>
+        <div><label for="payTo">Until month (optional)</label><input type="month" id="payTo" placeholder="YYYY-MM"></div>
+        <div><label for="payAmount">Take-home pay per month</label><input type="number" id="payAmount" step="0.01" min="0" required inputmode="decimal"></div>
+      </div>
+      <div class="actions">
+        <button class="primary" type="submit" id="paySave">Add pay rate</button>
+        <button type="button" id="payCancel" hidden>Cancel edit</button>
+        <span class="status" id="payStatus"></span>
+      </div>
+    </form>
   </section>
 
   <!-- Chart -->
@@ -256,14 +274,14 @@ tr.outlier td { background: var(--danger-bg); }
   // ---------- storage ----------
   function load() {
     try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.entries)) return d; } catch (e) {}
-    return { entries: [], income: {} };
+    return { entries: [], pay: [] };
   }
   let db = load();
-  if (!db.income) db.income = {};
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(db)); }
     catch (e) { flash('formStatus', 'Could not save to browser storage — use "Back up" to keep your data.'); }
   }
+  const persistIncome = () => save();
 
   const $ = id => document.getElementById(id);
   const fmt = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -273,6 +291,27 @@ tr.outlier td { background: var(--danger-bg); }
   const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  // ---------- pay rates ----------
+  // db.pay = [{ id, from: 'YYYY-MM', to: 'YYYY-MM' | '', amount }]. For a month, the rate covering it with the
+  // latest start month wins, so a raise (new open-ended rate) overrides the old one from its start onward,
+  // and a bounded rate (e.g. one bonus month) overrides for just its range.
+  const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+  function normalizePay(d) {
+    if (!Array.isArray(d.pay)) d.pay = [];
+    // older versions stored one pay amount per month in d.income
+    if (d.income && Object.keys(d.income).length && !d.pay.length)
+      d.pay = Object.entries(d.income).filter(([m, v]) => MONTH_RE.test(m) && v > 0).map(([m, v]) => ({ id: m, from: m, to: m, amount: +v }));
+    d.pay = d.pay.filter(r => r && MONTH_RE.test(r.from) && (!r.to || MONTH_RE.test(r.to)) && r.amount > 0);
+    delete d.income;
+    return d;
+  }
+  function payRateFor(m) {
+    let best = null;
+    for (const r of db.pay) if (r.from <= m && (!r.to || r.to >= m) && (!best || r.from > best.from || (r.from === best.from && r.to && !best.to))) best = r;
+    return best;
+  }
+  const payFor = m => { const r = payRateFor(m); return r ? r.amount : 0; };
+
   function flash(id, msg) { const el = $(id); el.textContent = msg; clearTimeout(el._t); el._t = setTimeout(() => el.textContent = '', 4000); }
 
   // ---------- receipt parsing ----------
@@ -505,7 +544,6 @@ tr.outlier td { background: var(--danger-bg); }
     const fm = $('filterMonth').value;
     $('filterMonth').innerHTML = '<option value="">All months</option>' + ms.map(m => `<option value="${m}">${monthLabel(m)}</option>`).join('');
     $('filterMonth').value = ms.includes(fm) ? fm : '';
-    $('incomeInput').value = db.income[state.month] ?? '';
     const uniq = k => [...new Set(db.entries.map(e => e[k]))].sort((a, b) => a.localeCompare(b));
     $('vendorList').innerHTML = uniq('vendor').map(v => `<option value="${esc(v)}">`).join('');
     const cats = new Set([...uniq('category'), ...CATEGORY_HINTS.map(c => c[0]), 'Credit card', 'Student loan', 'Car loan', 'Emergency fund', 'Retirement', 'Brokerage']);
@@ -516,11 +554,12 @@ tr.outlier td { background: var(--danger-bg); }
     const es = db.entries.filter(e => monthKey(e.date) === state.month);
     const t = totalsFor(es);
     const out = t.expense + t.debt + t.savings + t.investment;
-    const inc = parseFloat(db.income[state.month]);
+    const rate0 = payRateFor(state.month), inc = rate0 ? rate0.amount : 0;
     const nOut = es.filter(e => outliers.has(e.id)).length;
     let html = TYPE_KEYS.map(k => `<div class="stat"><div class="k"><span class="dot" style="background:var(${TYPES[k].css})"></span>${TYPES[k].label}</div><div class="v">${fmt(t[k])}</div></div>`).join('');
     html += `<div class="stat"><div class="k">Total outflow</div><div class="v">${fmt(out)}</div></div>`;
     if (inc > 0) {
+      html += `<div class="stat"><div class="k">Pay this month</div><div class="v">${fmt(inc)}</div></div>`;
       const left = inc - out;
       const rate = ((t.savings + t.investment) / inc) * 100;
       html += `<div class="stat"><div class="k">Left of pay</div><div class="v" style="color:${left < 0 ? 'var(--danger)' : 'var(--ok)'}">${fmt(left)}</div></div>`;
@@ -529,6 +568,53 @@ tr.outlier td { background: var(--danger-bg); }
     if (nOut) html += `<div class="stat"><div class="k" style="color:var(--danger)">⚠ Outliers</div><div class="v">${nOut}</div></div>`;
     $('stats').innerHTML = html;
   }
+
+  function renderPay() {
+    const cur = payRateFor(monthKey(today()));
+    $('payNow').textContent = cur ? `Current: ${fmt(cur.amount)} / month` : 'No pay entered yet';
+    const rows = [...db.pay].sort((a, b) => b.from.localeCompare(a.from) || (a.to || '9').localeCompare(b.to || '9'));
+    if (!rows.length) { $('payList').innerHTML = '<p class="muted">Add your pay to see how much is left each month and your savings rate.</p>'; return; }
+    $('payList').innerHTML = `<table><thead><tr><th>From</th><th>Until</th><th class="num">Per month</th><th class="num">Change</th><th></th></tr></thead><tbody>${
+      rows.map(r => {
+        const prev = payRateFor(prevMonth(r.from));
+        const diff = prev && prev !== r ? r.amount - prev.amount : null;
+        return `<tr><td>${monthLabel(r.from)}${r === cur ? ' <span class="badge">current</span>' : ''}</td><td>${r.to ? monthLabel(r.to) : '<span class="muted">ongoing</span>'}</td>
+        <td class="num">${fmt(r.amount)}</td>
+        <td class="num">${diff == null ? '<span class="muted">—</span>' : `<span style="color:${diff < 0 ? 'var(--danger)' : 'var(--ok)'}">${diff >= 0 ? '+' : ''}${fmt(diff)} (${diff >= 0 ? '+' : ''}${(diff / prev.amount * 100).toFixed(1)}%)</span>`}</td>
+        <td><button class="link" data-payedit="${esc(r.id)}">Edit</button><button class="link danger" data-paydel="${esc(r.id)}">Delete</button></td></tr>`;
+      }).join('')}</tbody></table>`;
+  }
+  function prevMonth(m) { let [y, mo] = m.split('-').map(Number); if (--mo < 1) { mo = 12; y--; } return `${y}-${String(mo).padStart(2, '0')}`; }
+  let payEditing = null;
+  function resetPayForm() {
+    payEditing = null; $('payForm').reset(); $('paySave').textContent = 'Add pay rate'; $('payCancel').hidden = true;
+  }
+  $('payForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const from = $('payFrom').value.trim(), to = $('payTo').value.trim(), amount = Math.round(parseFloat($('payAmount').value) * 100) / 100;
+    if (!MONTH_RE.test(from)) return flash('payStatus', 'Enter the start month as YYYY-MM, for example 2026-12.');
+    if (to && !MONTH_RE.test(to)) return flash('payStatus', 'Enter the end month as YYYY-MM, or leave it blank.');
+    if (to && to < from) return flash('payStatus', 'The end month is before the start month.');
+    if (!(amount > 0)) return flash('payStatus', 'Enter your take-home pay for the month.');
+    const dup = db.pay.find(r => r.id !== payEditing && r.from === from && (r.to || '') === to);
+    const rate = { id: payEditing || (dup && dup.id) || uid(), from, to, amount };
+    db.pay = db.pay.filter(r => r.id !== rate.id).concat(rate);
+    persistIncome();
+    flash('payStatus', `${fmt(amount)} / month from ${monthLabel(from)}${to ? ' to ' + monthLabel(to) : ' onward'} saved.`);
+    resetPayForm(); render();
+  });
+  $('payCancel').onclick = resetPayForm;
+  $('payList').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const r = db.pay.find(x => x.id === (b.dataset.payedit || b.dataset.paydel)); if (!r) return;
+    if (b.dataset.payedit) {
+      payEditing = r.id; $('payFrom').value = r.from; $('payTo').value = r.to || ''; $('payAmount').value = r.amount.toFixed(2);
+      $('paySave').textContent = 'Update pay rate'; $('payCancel').hidden = false; $('payAmount').focus();
+    } else {
+      db.pay = db.pay.filter(x => x.id !== r.id); persistIncome(); render();
+      flash('payStatus', `Removed ${fmt(r.amount)} from ${monthLabel(r.from)}.`);
+    }
+  };
 
   let chart = null;
   function renderChart() {
@@ -556,8 +642,8 @@ tr.outlier td { background: var(--danger-bg); }
       ? 'Running totals since your first entry — the savings and investments lines show what you have put away over time.'
       : 'Totals per pay month.';
     if (isTable) {
-      $('chartTable').innerHTML = `<table><thead><tr><th>Month</th>${TYPE_KEYS.map(k => `<th class="num">${TYPES[k].label}</th>`).join('')}<th class="num">Saved + invested (cumulative)</th></tr></thead><tbody>${
-        (() => { let run = 0; return all.map((m, i) => { run += per[i].savings + per[i].investment; return `<tr><td>${monthLabel(m)}</td>${TYPE_KEYS.map(k => `<td class="num">${fmt(per[i][k])}</td>`).join('')}<td class="num">${fmt(run)}</td></tr>`; }).reverse().join(''); })()
+      $('chartTable').innerHTML = `<table><thead><tr><th>Month</th>${TYPE_KEYS.map(k => `<th class="num">${TYPES[k].label}</th>`).join('')}<th class="num">Pay</th><th class="num">Left of pay</th><th class="num">Saved + invested (cumulative)</th></tr></thead><tbody>${
+        (() => { let run = 0; return all.map((m, i) => { run += per[i].savings + per[i].investment; return `<tr><td>${monthLabel(m)}</td>${TYPE_KEYS.map(k => `<td class="num">${fmt(per[i][k])}</td>`).join('')}${(() => { const pay = payFor(m); const left = pay - TYPE_KEYS.reduce((a, k) => a + per[i][k], 0); return pay ? `<td class="num">${fmt(pay)}</td><td class="num" style="color:${left < 0 ? 'var(--danger)' : 'var(--ok)'}">${fmt(left)}</td>` : '<td class="num muted">—</td><td class="num muted">—</td>'; })()}<td class="num">${fmt(run)}</td></tr>`; }).reverse().join(''); })()
       }</tbody></table>`;
       return;
     }
@@ -633,12 +719,11 @@ ${state.group !== 'type' ? breakdown : ''}<span class="amt">${fmt(sum)}</span></
 
   function render() {
     const outliers = computeOutliers();
-    renderSelectors(); renderStats(outliers); renderChart(); renderOutliers(outliers); renderGroups(outliers);
+    renderSelectors(); renderStats(outliers); renderPay(); renderChart(); renderOutliers(outliers); renderGroups(outliers);
   }
 
   // ---------- events ----------
   $('monthPick').onchange = e => { state.month = e.target.value; render(); };
-  $('incomeInput').onchange = e => { const v = parseFloat(e.target.value); if (v > 0) db.income[state.month] = v; else delete db.income[state.month]; save(); render(); };
   $('chartTabs').onclick = e => { const m = e.target.closest('button')?.dataset.mode; if (m) { state.chartMode = m; saveUi(); renderChart(); } };
   $('seriesToggles').onchange = e => { const k = e.target.dataset.k; if (!k) return; e.target.checked ? state.hidden.delete(k) : state.hidden.add(k); saveUi(); renderChart(); };
   $('groupTabs').onclick = e => { const g = e.target.closest('button')?.dataset.group; if (g) { state.group = g; saveUi(); render(); } };
@@ -669,11 +754,12 @@ ${state.group !== 'type' ? breakdown : ''}<span class="amt">${fmt(sum)}</span></
       if (!d || !Array.isArray(d.entries)) throw new Error();
       const valid = d.entries.filter(x => x && TYPES[x.type] && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.amount > 0 && x.vendor && x.category);
       const replace = confirm(`Backup has ${valid.length} entries.\n\nOK = replace current data\nCancel = merge with current data`);
-      if (replace) db = { entries: valid, income: d.income || {} };
+      if (replace) db = normalizePay({ entries: valid, pay: d.pay, income: d.income });
       else {
         const ids = new Set(db.entries.map(x => x.id));
         db.entries.push(...valid.filter(x => !ids.has(x.id)));
-        db.income = { ...(d.income || {}), ...db.income };
+        const incoming = normalizePay({ pay: d.pay, income: d.income }).pay, have = new Set(db.pay.map(r => r.id));
+        db.pay = db.pay.concat(incoming.filter(r => !have.has(r.id)));
       }
       save(); render();
     } catch (err) { alert('That file is not a valid Expense Ledger backup.'); }
@@ -687,6 +773,7 @@ ${state.group !== 'type' ? breakdown : ''}<span class="amt">${fmt(sum)}</span></
   try { const t = localStorage.getItem(STORE + '-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderChart);
 
+  normalizePay(db);
   render();
 })();
 </script>
