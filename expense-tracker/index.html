@@ -119,6 +119,7 @@ tr.outlier td { background: var(--danger-bg); }
 .outlist li { margin-bottom: 6px; }
 .split { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .split h2 { margin: 0; }
+.stat .sub { font-size: 12px; color: var(--text-2); margin-top: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
 </head>
@@ -170,8 +171,20 @@ tr.outlier td { background: var(--danger-bg); }
           <div><label for="fCategory">Category</label><input id="fCategory" list="categoryList" required></div>
         </div>
         <div class="row">
+          <div id="methodWrap"><label for="fMethod">Paid with</label>
+            <select id="fMethod">
+              <option value="credit">Credit card</option>
+              <option value="debit" selected>Debit card / bank</option>
+              <option value="cash">Cash</option>
+            </select></div>
+          <div id="debtKindWrap" hidden><label for="fDebtKind">This payment is for</label>
+            <select id="fDebtKind">
+              <option value="card">A credit card bill</option>
+              <option value="loan" selected>A loan or other debt</option>
+            </select></div>
           <div><label for="fNote">Note (optional)</label><input id="fNote"></div>
         </div>
+        <p class="muted" id="methodHint" style="margin:0 0 10px"></p>
         <datalist id="vendorList"></datalist>
         <datalist id="categoryList"></datalist>
         <div class="actions">
@@ -270,6 +283,11 @@ tr.outlier td { background: var(--danger-bg); }
     investment: { label: 'Investments',   one: 'Investment',   css: '--s-invest' },
   };
   const TYPE_KEYS = Object.keys(TYPES);
+  const METHODS = { credit: 'Credit', debit: 'Debit', cash: 'Cash' };
+  // Purchases count when they're made, whatever the payment method. Paying a credit card bill only settles
+  // purchases already counted, so card-bill payments are tracked but never added to spending totals again.
+  const isCardBill = e => e.type === 'debt' && e.debtKind === 'card';
+  const methodOf = e => METHODS[e.method] ? e.method : 'debit';
 
   // ---------- storage ----------
   function load() {
@@ -385,7 +403,12 @@ tr.outlier td { background: var(--danger-bg); }
     if (/loan|credit card payment|card payment|mortgage|student loan|principal|interest|minimum payment|statement balance/i.test(text)) type = 'debt';
     else if (/brokerage|ira\b|401\(?k|roth|shares|etf|index fund|vanguard|fidelity|schwab|robinhood/i.test(text)) type = 'investment';
     else if (/savings|deposit to sav|transfer to sav/i.test(text) && !/you saved|savings today|your savings/i.test(text)) type = 'savings';
-    return { vendor, date, total, type, category: guessCategory(vendor, text) };
+    let method = null;
+    if (/\bdebit\b|interac|\beftpos\b/i.test(text)) method = 'debit';
+    else if (/\b(visa|mastercard|master card|amex|american express|discover|credit)\b/i.test(text)) method = 'credit';
+    else if (/\bcash\b|tendered|change due/i.test(text)) method = 'cash';
+    const debtKind = type === 'debt' && /credit card|card payment|card balance|statement balance/i.test(text) ? 'card' : null;
+    return { vendor, date, total, type, method, debtKind, category: guessCategory(vendor, text) };
   }
 
   // ---------- OCR (lazy) ----------
@@ -432,6 +455,9 @@ tr.outlier td { background: var(--danger-bg); }
     if (!text.trim()) return;
     const r = parseReceipt(text);
     $('fType').value = r.type;
+    if (r.method) $('fMethod').value = r.method;
+    if (r.debtKind) $('fDebtKind').value = r.debtKind;
+    syncTypeFields();
     if (r.date) $('fDate').value = r.date;
     if (r.total != null) $('fAmount').value = r.total.toFixed(2);
     if (r.vendor) $('fVendor').value = r.vendor;
@@ -445,10 +471,28 @@ tr.outlier td { background: var(--danger-bg); }
   // ---------- form ----------
   let editingId = null;
   $('fDate').value = today();
+  function syncTypeFields() {
+    const t = $('fType').value;
+    $('methodWrap').hidden = t !== 'expense';
+    $('debtKindWrap').hidden = t !== 'debt';
+    $('methodHint').textContent =
+      t === 'debt' && $('fDebtKind').value === 'card' ? 'Credit card bill payments are recorded but not added to your totals, because the purchases were already counted when you made them.' :
+      t === 'expense' && $('fMethod').value === 'credit' ? 'Counted as spending now. When you later pay the card bill, enter it as a debt payment for a credit card bill so it is not counted twice.' : '';
+  }
+  ['fType', 'fMethod', 'fDebtKind'].forEach(id => $(id).addEventListener('change', syncTypeFields));
+  ['fCategory', 'fVendor'].forEach(id => $(id).addEventListener('change', () => {
+    if ($('fType').value === 'debt' && /credit card|card payment|visa|mastercard|amex|american express|discover/i.test($('fCategory').value + ' ' + $('fVendor').value)) { $('fDebtKind').value = 'card'; syncTypeFields(); }
+  }));
+  syncTypeFields();
   $('fVendor').addEventListener('change', () => {
     if ($('fCategory').value) return;
     const k = db.entries.find(e => e.vendor.toLowerCase() === $('fVendor').value.trim().toLowerCase());
-    if (k) { $('fCategory').value = k.category; $('fType').value = k.type; }
+    if (k) {
+      $('fCategory').value = k.category; $('fType').value = k.type;
+      if (k.type === 'expense') $('fMethod').value = methodOf(k);
+      if (k.type === 'debt') $('fDebtKind').value = k.debtKind === 'card' ? 'card' : 'loan';
+      syncTypeFields();
+    }
   });
   $('entryForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -461,6 +505,8 @@ tr.outlier td { background: var(--danger-bg); }
       category: $('fCategory').value.trim(),
       note: $('fNote').value.trim(),
     };
+    if (entry.type === 'expense') entry.method = $('fMethod').value;
+    if (entry.type === 'debt') entry.debtKind = $('fDebtKind').value;
     if (!entry.date || !(entry.amount > 0) || !entry.vendor || !entry.category) return;
     if (editingId) db.entries = db.entries.map(x => x.id === editingId ? entry : x);
     else db.entries.push(entry);
@@ -468,12 +514,12 @@ tr.outlier td { background: var(--danger-bg); }
     flash('formStatus', editingId ? 'Entry updated.' : `Saved ${fmt(entry.amount)} at ${entry.vendor}.`);
     resetForm();
     $('receiptText').value = '';
-    if (state.month !== monthKey(entry.date)) state.month = monthKey(entry.date);
+    if (state.month !== 'all') state.month = monthKey(entry.date);
     render();
   });
   function resetForm() {
     editingId = null;
-    $('entryForm').reset(); $('fDate').value = today();
+    $('entryForm').reset(); $('fDate').value = today(); syncTypeFields();
     $('formTitle').textContent = 'Add an entry'; $('saveBtn').textContent = 'Save entry'; $('cancelEdit').hidden = true;
   }
   $('cancelEdit').onclick = resetForm;
@@ -482,6 +528,7 @@ tr.outlier td { background: var(--danger-bg); }
     editingId = id;
     $('fType').value = x.type; $('fDate').value = x.date; $('fAmount').value = x.amount.toFixed(2);
     $('fVendor').value = x.vendor; $('fCategory').value = x.category; $('fNote').value = x.note || '';
+    $('fMethod').value = methodOf(x); $('fDebtKind').value = x.debtKind === 'card' ? 'card' : 'loan'; syncTypeFields();
     $('formTitle').textContent = 'Edit entry'; $('saveBtn').textContent = 'Update entry'; $('cancelEdit').hidden = false;
     $('entryForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('fAmount').focus();
   }
@@ -498,7 +545,7 @@ tr.outlier td { background: var(--danger-bg); }
   function computeOutliers() {
     const k = parseFloat($('sensitivity').value);
     const flagged = new Map();
-    const debits = db.entries.filter(e => e.type === 'expense' || e.type === 'debt');
+    const debits = db.entries.filter(e => e.type === 'expense' || (e.type === 'debt' && !isCardBill(e)));
     const byKey = {};
     for (const e of debits) (byKey[e.type + '|' + e.category.toLowerCase()] ||= []).push(e);
     const byType = {};
@@ -532,15 +579,31 @@ tr.outlier td { background: var(--danger-bg); }
     return [...set].sort().reverse();
   }
   function totalsFor(entries) {
-    const t = { expense: 0, debt: 0, savings: 0, investment: 0 };
-    for (const e of entries) t[e.type] += e.amount;
+    const t = { expense: 0, debt: 0, savings: 0, investment: 0, cardBills: 0, credit: 0, debit: 0, cash: 0 };
+    for (const e of entries) {
+      if (isCardBill(e)) { t.cardBills += e.amount; continue; }
+      t[e.type] += e.amount;
+      if (e.type === 'expense') t[methodOf(e)] += e.amount;
+    }
+    t.out = t.expense + t.debt + t.savings + t.investment;
     return t;
+  }
+  const counted = e => isCardBill(e) ? 0 : e.amount;
+  function monthRange(a, b) {
+    const out = []; let [y, m] = a.split('-').map(Number); const [ey, em] = b.split('-').map(Number);
+    while (y < ey || (y === ey && m <= em)) { out.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } }
+    return out;
+  }
+  function historyMonths() {
+    const ms = [...new Set(db.entries.map(e => monthKey(e.date)))].sort();
+    return ms.length ? monthRange(ms[0], ms[ms.length - 1]) : [];
   }
 
   function renderSelectors() {
     const ms = months();
-    if (!state.month || !ms.includes(state.month)) state.month = ms[0];
-    $('monthPick').innerHTML = ms.map(m => `<option value="${m}" ${m === state.month ? 'selected' : ''}>${monthLabel(m)}</option>`).join('');
+    if (!state.month || (state.month !== 'all' && !ms.includes(state.month))) state.month = ms[0];
+    $('monthPick').innerHTML = `<option value="all" ${state.month === 'all' ? 'selected' : ''}>All time (cumulative)</option>` +
+      ms.map(m => `<option value="${m}" ${m === state.month ? 'selected' : ''}>${monthLabel(m)}</option>`).join('');
     const fm = $('filterMonth').value;
     $('filterMonth').innerHTML = '<option value="">All months</option>' + ms.map(m => `<option value="${m}">${monthLabel(m)}</option>`).join('');
     $('filterMonth').value = ms.includes(fm) ? fm : '';
@@ -551,21 +614,41 @@ tr.outlier td { background: var(--danger-bg); }
   }
 
   function renderStats(outliers) {
-    const es = db.entries.filter(e => monthKey(e.date) === state.month);
+    const all = state.month === 'all';
+    const span = all ? historyMonths() : [state.month];
+    const inSpan = new Set(span);
+    const es = db.entries.filter(e => inSpan.has(monthKey(e.date)));
     const t = totalsFor(es);
-    const out = t.expense + t.debt + t.savings + t.investment;
-    const rate0 = payRateFor(state.month), inc = rate0 ? rate0.amount : 0;
+    const inc = span.reduce((s, m) => s + payFor(m), 0);
+    const paidMonths = span.filter(m => payFor(m) > 0).length;
     const nOut = es.filter(e => outliers.has(e.id)).length;
-    let html = TYPE_KEYS.map(k => `<div class="stat"><div class="k"><span class="dot" style="background:var(${TYPES[k].css})"></span>${TYPES[k].label}</div><div class="v">${fmt(t[k])}</div></div>`).join('');
-    html += `<div class="stat"><div class="k">Total outflow</div><div class="v">${fmt(out)}</div></div>`;
+    // tracked card balance: credit purchases minus card-bill payments, up to the end of the selected period
+    const end = span[span.length - 1] || state.month;
+    const upto = totalsFor(db.entries.filter(e => monthKey(e.date) <= end));
+    const cardBal = upto.credit - upto.cardBills;
+    const pct = v => inc > 0 ? (v / inc * 100).toFixed(1) + '%' : '—';
+    const stat = (k, v, sub = '', style = '', cls = '') => `<div class="stat ${cls}"><div class="k">${k}</div><div class="v" ${style}>${v}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
+    const dot = k => `<span class="dot" style="background:var(${TYPES[k].css})"></span>`;
+    const pay = [t.credit && `${fmt(t.credit)} credit`, t.debit && `${fmt(t.debit)} debit`, t.cash && `${fmt(t.cash)} cash`].filter(Boolean).join(' · ');
+    let html = '';
+    if (all) html += stat('Period', span.length ? `${span.length} month${span.length > 1 ? 's' : ''}` : '—', span.length ? `${monthLabel(span[0])} – ${monthLabel(end)}` : 'No entries yet');
+    html += stat(dot('expense') + TYPES.expense.label, fmt(t.expense), pay);
+    html += stat(dot('debt') + TYPES.debt.label, fmt(t.debt), t.cardBills ? `+ ${fmt(t.cardBills)} card bills (not counted again)` : 'Loans and other debt');
+    html += stat(dot('savings') + TYPES.savings.label, fmt(t.savings), inc > 0 ? `${pct(t.savings)} of pay` : '');
+    html += stat(dot('investment') + TYPES.investment.label, fmt(t.investment), inc > 0 ? `${pct(t.investment)} of pay` : '');
+    html += stat('Total outflow', fmt(t.out), 'Each purchase counted once');
     if (inc > 0) {
-      html += `<div class="stat"><div class="k">Pay this month</div><div class="v">${fmt(inc)}</div></div>`;
-      const left = inc - out;
-      const rate = ((t.savings + t.investment) / inc) * 100;
-      html += `<div class="stat"><div class="k">Left of pay</div><div class="v" style="color:${left < 0 ? 'var(--danger)' : 'var(--ok)'}">${fmt(left)}</div></div>`;
-      html += `<div class="stat"><div class="k">Saved + invested</div><div class="v">${rate.toFixed(1)}%</div></div>`;
+      const left = inc - t.out;
+      html += stat(all ? 'Total pay' : 'Pay this month', fmt(inc), all && paidMonths < span.length ? `Pay entered for ${paidMonths} of ${span.length} months` : '');
+      html += stat(all ? 'Cumulative cash flow' : 'Left of pay', fmt(left),
+        all ? `Average ${fmt(left / span.length)} per month` : (left < 0 ? 'Spent more than you earned' : ''),
+        `style="color:${left < 0 ? 'var(--danger)' : 'var(--ok)'}"`);
+      html += stat('Saved + invested', pct(t.savings + t.investment), `${pct(t.savings)} saved · ${pct(t.investment)} invested`);
     }
-    if (nOut) html += `<div class="stat"><div class="k" style="color:var(--danger)">⚠ Outliers</div><div class="v">${nOut}</div></div>`;
+    if (upto.credit || upto.cardBills) html += stat('Card balance (tracked)', fmt(cardBal),
+      cardBal > 0.005 ? `Credit purchases not yet paid off, as of ${monthLabel(end)}` : cardBal < -0.005 ? 'Card payments exceed purchases entered here' : 'All tracked credit purchases paid off',
+      cardBal < -0.005 ? 'style="color:var(--text-2)"' : '');
+    if (nOut) html += stat('<span style="color:var(--danger)">⚠ Outliers</span>', String(nOut));
     $('stats').innerHTML = html;
   }
 
@@ -630,7 +713,7 @@ tr.outlier td { background: var(--danger-bg); }
       return;
     }
     // fill gaps so empty months show as zero
-    const all = []; { let [y, m] = ms[0].split('-').map(Number); const [ey, em] = ms[ms.length - 1].split('-').map(Number); while (y < ey || (y === ey && m <= em)) { all.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } } }
+    const all = monthRange(ms[0], ms[ms.length - 1]);
     const per = all.map(m => totalsFor(db.entries.filter(e => monthKey(e.date) === m)));
     const cumulative = state.chartMode === 'cumulative';
     const series = TYPE_KEYS.filter(k => !state.hidden.has(k)).map(k => {
@@ -640,10 +723,10 @@ tr.outlier td { background: var(--danger-bg); }
     });
     $('chartNote').textContent = cumulative
       ? 'Running totals since your first entry — the savings and investments lines show what you have put away over time.'
-      : 'Totals per pay month.';
+      : 'Totals per pay month. Credit card bill payments are left out because those purchases are already counted as expenses.';
     if (isTable) {
-      $('chartTable').innerHTML = `<table><thead><tr><th>Month</th>${TYPE_KEYS.map(k => `<th class="num">${TYPES[k].label}</th>`).join('')}<th class="num">Pay</th><th class="num">Left of pay</th><th class="num">Saved + invested (cumulative)</th></tr></thead><tbody>${
-        (() => { let run = 0; return all.map((m, i) => { run += per[i].savings + per[i].investment; return `<tr><td>${monthLabel(m)}</td>${TYPE_KEYS.map(k => `<td class="num">${fmt(per[i][k])}</td>`).join('')}${(() => { const pay = payFor(m); const left = pay - TYPE_KEYS.reduce((a, k) => a + per[i][k], 0); return pay ? `<td class="num">${fmt(pay)}</td><td class="num" style="color:${left < 0 ? 'var(--danger)' : 'var(--ok)'}">${fmt(left)}</td>` : '<td class="num muted">—</td><td class="num muted">—</td>'; })()}<td class="num">${fmt(run)}</td></tr>`; }).reverse().join(''); })()
+      $('chartTable').innerHTML = `<table><thead><tr><th>Month</th>${TYPE_KEYS.map(k => `<th class="num">${TYPES[k].label}</th>`).join('')}<th class="num">Pay</th><th class="num">Left of pay</th><th class="num">Cash flow (cumulative)</th><th class="num">Saved + invested (cumulative)</th></tr></thead><tbody>${
+        (() => { let run = 0, flow = 0; return all.map((m, i) => { run += per[i].savings + per[i].investment; flow += payFor(m) - per[i].out; return `<tr><td>${monthLabel(m)}</td>${TYPE_KEYS.map(k => `<td class="num">${fmt(per[i][k])}</td>`).join('')}${(() => { const pay = payFor(m); const left = pay - TYPE_KEYS.reduce((a, k) => a + per[i][k], 0); return pay ? `<td class="num">${fmt(pay)}</td><td class="num" style="color:${left < 0 ? 'var(--danger)' : 'var(--ok)'}">${fmt(left)}</td>` : '<td class="num muted">—</td><td class="num muted">—</td>'; })()}<td class="num" style="color:${flow < 0 ? 'var(--danger)' : 'var(--ok)'}">${fmt(flow)}</td><td class="num">${fmt(run)}</td></tr>`; }).reverse().join(''); })()
       }</tbody></table>`;
       return;
     }
@@ -698,23 +781,24 @@ tr.outlier td { background: var(--danger-bg); }
     for (const e of list) { const k = keyOf(e); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(e); }
     let keys = [...groups.keys()];
     if (state.group === 'month') keys.sort().reverse();
-    else keys.sort((a, b) => groups.get(b).reduce((s, e) => s + e.amount, 0) - groups.get(a).reduce((s, e) => s + e.amount, 0));
-    const grand = list.reduce((s, e) => s + e.amount, 0);
+    else keys.sort((a, b) => groups.get(b).reduce((s, e) => s + counted(e), 0) - groups.get(a).reduce((s, e) => s + counted(e), 0));
+    const grand = list.reduce((s, e) => s + counted(e), 0);
     $('groups').innerHTML = keys.map((k, i) => {
-      const es = groups.get(k), t = totalsFor(es), sum = es.reduce((s, e) => s + e.amount, 0);
+      const es = groups.get(k), t = totalsFor(es), sum = t.out;
       const nOut = es.filter(e => outliers.has(e.id)).length;
-      const breakdown = TYPE_KEYS.filter(x => t[x]).map(x => `<span class="typepill muted"><span class="dot" style="background:var(${TYPES[x].css})"></span>${fmt(t[x])}</span>`).join(' ');
+      const breakdown = TYPE_KEYS.filter(x => t[x]).map(x => `<span class="typepill muted"><span class="dot" style="background:var(${TYPES[x].css})"></span>${fmt(t[x])}</span>`).join(' ')
+        + (t.cardBills ? ` <span class="muted" title="Credit card bill payments, not counted again">(+${fmt(t.cardBills)} card bills)</span>` : '');
       const rows = es.map(e => `<tr class="${outliers.has(e.id) ? 'outlier' : ''}">
         <td>${e.date}</td><td>${esc(e.vendor)}</td><td>${esc(e.category)}</td>
-        <td><span class="typepill"><span class="dot" style="background:var(${TYPES[e.type].css})"></span>${TYPES[e.type].one}</span></td>
-        <td class="num">${fmt(e.amount)} ${outliers.has(e.id) ? '<span class="badge out" title="Unusually expensive">⚠ outlier</span>' : ''}</td>
+        <td><span class="typepill"><span class="dot" style="background:var(${TYPES[e.type].css})"></span>${TYPES[e.type].one}${e.type === 'expense' ? ` <span class="badge">${METHODS[methodOf(e)]}</span>` : ''}${isCardBill(e) ? ' <span class="badge">Card bill</span>' : ''}</span></td>
+        <td class="num">${isCardBill(e) ? `<span class="muted" title="Paying off purchases already counted">${fmt(e.amount)}</span>` : fmt(e.amount)} ${outliers.has(e.id) ? '<span class="badge out" title="Unusually expensive">⚠ outlier</span>' : ''}</td>
         <td class="muted">${esc(e.note)}</td>
         <td><button class="link" data-edit="${e.id}">Edit</button><button class="link danger" data-del="${e.id}">Delete</button></td></tr>`).join('');
       return `<details class="group" ${i < 3 ? 'open' : ''}><summary><span class="name">${esc(labelOf(k))}</span>
         ${nOut ? `<span class="badge out">⚠ ${nOut}</span>` : ''}<span class="muted">${es.length} item${es.length > 1 ? 's' : ''}</span>
 ${state.group !== 'type' ? breakdown : ''}<span class="amt">${fmt(sum)}</span></summary>
         <div class="tablewrap"><table><thead><tr><th>Date</th><th>Vendor</th><th>Category</th><th>Type</th><th class="num">Amount</th><th>Note</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
-    }).join('') + `<p class="muted" style="text-align:right">${list.length} entries · ${fmt(grand)} total</p>`;
+    }).join('') + `<p class="muted" style="text-align:right">${list.length} entries · ${fmt(grand)} total (card bill payments not counted again)</p>`;
   }
 
   function render() {
@@ -743,7 +827,7 @@ ${state.group !== 'type' ? breakdown : ''}<span class="amt">${fmt(sum)}</span></
   $('exportJson').onclick = () => download(`expense-ledger-${today()}.json`, JSON.stringify(db, null, 2), 'application/json');
   $('exportCsv').onclick = () => {
     const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
-    const rows = [['date', 'type', 'vendor', 'category', 'amount', 'note'], ...[...db.entries].sort((a, b) => a.date.localeCompare(b.date)).map(e => [e.date, TYPES[e.type].one, e.vendor, e.category, e.amount.toFixed(2), e.note])];
+    const rows = [['date', 'type', 'paid with / pays', 'vendor', 'category', 'amount', 'counted in totals', 'note'], ...[...db.entries].sort((a, b) => a.date.localeCompare(b.date)).map(e => [e.date, TYPES[e.type].one, e.type === 'expense' ? METHODS[methodOf(e)] : isCardBill(e) ? 'Credit card bill' : e.type === 'debt' ? 'Loan / other debt' : '', e.vendor, e.category, e.amount.toFixed(2), isCardBill(e) ? 'no' : 'yes', e.note])];
     download(`expense-ledger-${today()}.csv`, rows.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
   };
   $('importBtn').onclick = () => $('importFile').click();
