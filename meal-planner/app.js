@@ -285,14 +285,30 @@
   const canRememberFolder = 'showDirectoryPicker' in window && window.self === window.top;
   let folderNeedsPermission = false;
 
-  async function listPdfs(dir, prefix = '') {
+  // Folders to leave alone: hidden folders, and the system folders Windows puts on
+  // USB drives and drive roots, which the browser usually isn't allowed to read.
+  const SKIP_DIRS = /^(\.|\$|system volume information$|recycler$|found\.\d+$)/i;
+
+  // List recipe files in a folder and its subfolders. A subfolder that can't be read
+  // is noted in `skipped` and the scan carries on; only the chosen folder itself failing is fatal.
+  async function listPdfs(dir, prefix = '', skipped = [], skippedDirs = []) {
     const out = [];
     for await (const [name, h] of dir.entries()) {
       if (name.startsWith('.')) continue;
       if (h.kind === 'file' && (/\.pdf$/i.test(name) || IMAGE_RE.test(name))) out.push({ handle: h, path: prefix + name });
-      else if (h.kind === 'directory') out.push(...(await listPdfs(h, prefix + name + '/')));
+      else if (h.kind === 'directory' && !SKIP_DIRS.test(name)) {
+        try { out.push(...(await listPdfs(h, prefix + name + '/', skipped, skippedDirs))); }
+        catch (e) { skippedDirs.push(prefix + name + '/'); skipped.push(`${prefix + name}/ (${e.name === 'NotAllowedError' ? 'access not allowed' : 'couldn\'t be read'})`); }
+      }
     }
     return out;
+  }
+
+  // Explain a folder error in plain terms (removable drives get unplugged or change letter).
+  function folderProblem(name, e) {
+    if (e && e.name === 'NotFoundError') return `Couldn't find ${esc(name)}. If it's on a USB or external drive, plug the drive in (it needs the same drive letter as before) and click <em>Check for new recipes</em>. Otherwise click <em>Change folder</em> and choose it again.`;
+    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) return `Vivaldi isn't allowed to read ${esc(name)}. Click <em>Reconnect folder</em> or <em>Change folder</em> and allow access.`;
+    return `Couldn't read ${esc(name)}${e && e.message ? ` (${esc(e.message)})` : ''}. Click <em>Change folder</em> and choose it again.`;
   }
 
   // Mark recipes whose PDF is no longer in the folder (or clear the mark if it's back).
@@ -317,20 +333,29 @@
     if (folderNeedsPermission) return;
     $('#uploadStatus').textContent = `Checking ${h.name} for new recipes…`;
     let entries;
-    try { entries = await listPdfs(h); } catch (e) {
-      $('#uploadStatus').innerHTML = `<span class="warn">Couldn't read ${esc(h.name)}. It may have been moved or deleted. Choose the folder again.</span>`;
+    const skipped = [], skippedDirs = [];
+    try { entries = await listPdfs(h, '', skipped, skippedDirs); } catch (e) {
+      console.error(e);
+      $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(h.name, e)}</span>`;
       return;
     }
-    await flagMissing(h.name, new Set(entries.map((e) => e.path)));
     const known = new Set(state.recipes.filter((r) => r.sourceFolder === h.name && !r.missing).map((r) => r.sourcePath));
     const items = [];
+    const unreadable = new Set();
     for (const e of entries) {
       if (known.has(e.path)) continue;
-      items.push({ file: await e.handle.getFile(), path: e.path, folder: h.name });
+      // One file that can't be opened (locked, damaged, or blocked by the browser) shouldn't stop the rest.
+      try { items.push({ file: await e.handle.getFile(), path: e.path, folder: h.name }); }
+      catch (err) { console.error(e.path, err); unreadable.add(e.path); skipped.push(`${e.path} (${err.name === 'NotAllowedError' ? 'access not allowed' : 'couldn\'t be opened'})`); }
     }
+    // Recipes in skipped subfolders aren't marked missing: the files may still be there.
+    const found = new Set(entries.map((e) => e.path));
+    for (const r of state.recipes) if (r.sourceFolder === h.name && skippedDirs.some((d) => (r.sourcePath || '').startsWith(d))) found.add(r.sourcePath);
+    await flagMissing(h.name, found);
     await importFiles(items, { fromFolder: h.name });
     const missing = state.recipes.filter((r) => r.sourceFolder === h.name && r.missing).length;
     if (missing) $('#uploadStatus').insertAdjacentHTML('beforeend', ` <span class="warn">${missing} recipe${missing === 1 ? '' : 's'} no longer in the folder (marked on the cards).</span>`);
+    if (skipped.length) $('#uploadStatus').insertAdjacentHTML('beforeend', ` <span class="warn">Skipped ${skipped.length} item${skipped.length === 1 ? '' : 's'} the browser couldn't read: ${esc(skipped.slice(0, 5).join('; '))}${skipped.length > 5 ? ` and ${skipped.length - 5} more` : ''}.</span>`);
   }
 
   function renderFolderBar() {
@@ -638,17 +663,28 @@
     e.target.value = '';
   });
   $('#pickFolder').addEventListener('click', async () => {
+    let h;
     try {
-      const h = await window.showDirectoryPicker({ id: 'recipes', mode: 'read' });
-      state.folder = h;
-      try { await S.setKV('folderHandle', h); } catch (err) { /* can't remember it; still scan now */ }
-      folderNeedsPermission = false;
-      await scanFolder(true);
+      // No remembered start location: an old one on a drive that's gone can make the picker fail.
+      h = await window.showDirectoryPicker({ mode: 'read' });
     } catch (err) {
-      if (err.name !== 'AbortError') $('#uploadStatus').innerHTML = `<span class="warn">Couldn't open that folder: ${esc(err.message)}</span>`;
+      if (err.name === 'AbortError') return; // you closed the picker
+      console.error(err);
+      $('#uploadStatus').innerHTML = `<span class="warn">Vivaldi couldn't open the folder picker (${esc(err.message)}). Click <em>Choose recipes folder</em> again. If you chose a whole drive such as E:, try a folder on it instead. Browsers may refuse access to the top level of a drive.</span>`;
+      return;
+    }
+    state.folder = h;
+    try { await S.setKV('folderHandle', h); } catch (err) { /* can't remember it; still scan now */ }
+    folderNeedsPermission = false;
+    try { await scanFolder(true); } catch (err) {
+      console.error(err);
+      $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(h.name, err)}</span>`;
     }
   });
-  $('#scanFolder').addEventListener('click', () => scanFolder(true));
+  $('#scanFolder').addEventListener('click', () => scanFolder(true).catch((err) => {
+    console.error(err);
+    $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(state.folder ? state.folder.name : 'the folder', err)}</span>`;
+  }));
   $('#forgetFolder').addEventListener('click', async () => {
     state.folder = null; folderNeedsPermission = false;
     try { await S.setKV('folderHandle', null); } catch (err) { /* ignore */ }
@@ -837,6 +873,6 @@
     renderSeasonNow();
     renderAll();
     renderFolderBar();
-    if (state.folder) scanFolder(false); // checks right away if the browser still allows it, otherwise shows Reconnect
+    if (state.folder) scanFolder(false).catch((err) => { $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(state.folder.name, err)}</span>`; }); // checks right away if allowed, otherwise shows Reconnect
   })();
 })();
