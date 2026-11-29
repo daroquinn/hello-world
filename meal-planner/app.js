@@ -850,10 +850,20 @@
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
       const vp = page.getViewport({ scale });
-      const c = doc.createElement('canvas');
-      c.width = vp.width; c.height = vp.height;
-      container.appendChild(c);
-      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      // Always draw in this window: the PDF's fonts are loaded here, and another window
+      // can't use them (its text would come out as boxes). For another window, the
+      // finished page is handed over as a picture.
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      if (doc === document) { container.appendChild(c); continue; }
+      const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+      const img = doc.createElement('img');
+      img.alt = `Page ${i}`;
+      img.src = URL.createObjectURL(blob);
+      container.appendChild(img);
     }
   }
 
