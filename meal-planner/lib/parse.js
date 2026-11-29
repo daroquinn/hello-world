@@ -399,10 +399,96 @@
     }
     const text = lines.map((l) => l.text).join('\n');
     // The title shown in the app comes from the file name; the heading found in the PDF is kept for reference.
-    return { title: cleanFilename(filename), pdfTitle: title, servings, ingredients, text };
+    const serve = detectServingTemp(text, cleanFilename(filename) + ' ' + title);
+    return { title: cleanFilename(filename), pdfTitle: title, servings, ingredients, text, author: detectAuthor(lines, filename), temp: serve.temp, tempHow: serve.how };
   }
 
-  const api = { parseRecipe, parseIngredient, buildMatcher, unitInfo, fold, normFractions, cleanFilename };
+  // ---------- author ----------
+  // Looks for a byline near the top: "By X", "Recipe by X", "© X for ...", "Recipe from X",
+  // "Recipe: X", "... BY X" (blogs). Falls back to "By X" in the file name, then a known site.
+  const SITES = [[/kingarthurbaking\.com/, 'King Arthur Baking'], [/177milkstreet\.com/, "Christopher Kimball's Milk Street"], [/cooking\.nytimes\.com/, 'NYT Cooking'], [/seriouseats\.com/, 'Serious Eats'], [/bonappetit\.com/, 'Bon Appétit'], [/epicurious\.com/, 'Epicurious'], [/allrecipes\.com/, 'Allrecipes'], [/budgetbytes\.com/, 'Budget Bytes'], [/smittenkitchen\.com/, 'Smitten Kitchen'], [/radiatefoodvibes\.com/, 'Radiate Food Vibes']];
+  function cleanName(n) {
+    n = n.replace(/\s+/g, ' ').trim()
+      .split(/\s+(?:for|excerpted|with permission|published|from the|in her|in his|via|adapted|photographs?|photos?|updated|edited|serves|yield)\b|[,;:(|]|(?<!\b[A-Z])\.(?=\s|$)|\s[-–—]\s/i)[0]
+      .replace(/^(?:the\s+)?(?:recipe|recipes)\s+(?:by|from)\s+/i, '')
+      .replace(/^by\s+/i, '')
+      .replace(/\s+(?:and|&)\s*$/i, '')
+      .trim();
+    if (!n || n.length < 3 || n.split(' ').length > 7 || /\d{3,}/.test(n)) return null;
+    if (/^(?:hand|the|a|an|our|my|your|this|both|all|these|permission|recipe|excerpted)\b/i.test(n)) return null;
+    if (n === n.toUpperCase()) n = n.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    return n;
+  }
+  const NAME = "[A-Z][\\w'’.-]+(?:\\s+[A-Z][\\w'’.-]+){0,4}(?:\\s+(?:and|&)\\s+[A-Z][\\w'’.-]+(?:\\s+[A-Z][\\w'’.-]+){0,3})?";
+  function detectAuthor(lines, filename) {
+    const allTexts = lines.map((l) => (typeof l === 'string' ? l : l.text).replace(/\s+/g, ' ').trim());
+    // 'block' rules search all the text at once (lines joined by newlines, with the m flag so
+    // ^ still means "start of a line"); a name can then run onto the next line
+    // ("…Calvin Eng and Phoebe / Melnick."). 'line' rules look at one line at a time.
+    const block = allTexts.join('\n');
+    const rules = [
+      [new RegExp(`[Cc]opyright\\s*©?\\s*\\d{4}\\s+[Bb]y\\s+(${NAME})`, 'm'), 'block'],      // Copyright © 2025 by Calvin Eng and Phoebe Melnick
+      [new RegExp(`^(?:©|Ó|\\(c\\))[^©\\n]*?\\b[Bb]y:?\\s+(${NAME})`, 'm'), 'block'],        // © Recipe by Kay Chun, … / © … by: Ifrah F. Ahmed
+      [/^(?:©|Ó|\(c\))\s*([A-Z][^©\n]{2,80})/m, 'block'],                                    // © Hetty Lui McKinnon for ...
+      [new RegExp(`\\b[Rr]ecipes?\\s+(?:and\\s+photos?\\s+)?(?:[Bb]y|[Ff]rom)\\s+(${NAME})`, 'm'), 'block'], // Recipe from Laura Bush
+      [new RegExp(`^[Bb][Yy]\\s+(${NAME})\\s*$`), 'line'],                                   // By Joan Nathan
+      [/^[Rr]ecipe:\s*([A-Z][^,]{2,60})/, 'line'],                                           // Recipe: Sophie Themelis, ...
+      [/\bBY\s+([A-Z][A-Z'’.-]+(?:\s+[A-Z][A-Z'’.-]+){0,4})\b/, 'line'],                      // APRIL 14, 2021 BY RADIATE FOOD VIBES
+    ];
+    for (const [re, src] of rules) {
+      for (const t of src === 'line' ? allTexts : [block]) {
+        const m = t.match(re);
+        if (!m) continue;
+        // "© Recipe excerpted from <book>, Copyright © 2025 by X" -> prefer the "by X" part
+        const byPart = m[1].match(/copyright\s*©?\s*\d{4}\s+by\s+(.+)$/i);
+        const name = cleanName(byPart ? byPart[1] : m[1]);
+        if (name && !/^(?:recipe|excerpted)/i.test(name)) return name;
+      }
+    }
+    const fm = cleanFilename(filename).match(/\bby\s+([A-Z][\w'’.-]+(?:\s+[A-Z][\w'’.-]+){0,3})$/);
+    if (fm) return cleanName(fm[1]);
+    const all = allTexts.join(' ');
+    for (const [re, name] of SITES) if (re.test(all)) return name;
+    return null;
+  }
+
+  // ---------- serving temperature ----------
+  // Returns { temp: 'cold' | 'lukewarm' | 'hot' | null, how: 'stated' | 'guessed' }.
+  // "Stated" means the recipe text says how to serve it; otherwise a few dish words
+  // (soup, curry, stew, cookies…) give a guess. Room temperature counts as lukewarm.
+  const TEMP_RULES = [
+    ['cold', /\bserve[ds]?\s+(?:it\s+|them\s+)?(?:very\s+|well\s+)?(?:cold|chilled|icy)\b/],
+    ['cold', /\b(?:chill|refrigerate)\b[^.]{0,80}\b(?:before|until(?: ready to)?|prior to)\s+serv/],
+    ['cold', /\bchill\s+(?:for\s+)?(?:at least\s+)?\d/],
+    ['cold', /\bserve[ds]?\s+(?:it\s+)?over\s+ice\b|\bover crushed ice\b/],
+    ['cold', /\b(?:cold|chilled)\s+(?:noodles?|soup|salad|dish)\b/],
+    ['lukewarm', /\b(?:at|to)\s+room\s+temperature\b[^.]{0,60}\bserv|\bserv[^.]{0,60}\b(?:at|to)\s+room\s+temperature\b/],
+    ['lukewarm', /\broom[- ]temperature\s+(?:noodle|salad|dish|side)/],
+    ['lukewarm', /\bserve[ds]?\s+(?:it\s+|them\s+)?(?:lukewarm|tepid|barely warm)\b/],
+    ['lukewarm', /\bcool[^.]{0,30},?\s+then\s+serve\b/],
+    ['hot', /\bserve[ds]?\s+(?:it\s+|them\s+)?(?:piping\s+)?(?:hot|warm)\b/],
+    ['hot', /\bwhile\s+(?:still\s+)?(?:hot|warm)\b/],
+    ['hot', /\bserve[ds]?\s+(?:it\s+)?(?:immediately|right away|at once)\b/],
+  ];
+  const TEMP_GUESS = [
+    ['hot', /\b(?:soup|stew|chowder|curry|chili|risotto|khichdi|dal|braise|casserole|gratin|bake|stir[- ]fry|ramen|pho)\b/],
+    ['lukewarm', /\b(?:cookies?|bread|loaf|challah|muffins?|cake|biscuits?|brownies?|scones?)\b/],
+    ['cold', /\b(?:tzatziki|dip|crudit[eé]s?|ice cream|sorbet|smoothie|gazpacho|slaw|pickles?|jelly)\b/],
+  ];
+  function detectServingTemp(text, title) {
+    const t = fold(String(text || '')).replace(/\n/g, ' ');
+    let best = null;
+    for (const [temp, re] of TEMP_RULES) {
+      const m = re.exec(t);
+      if (m && (!best || m.index < best.pos)) best = { temp, pos: m.index };
+    }
+    if (best) return { temp: best.temp, how: 'stated' };
+    const tt = fold(String(title || ''));
+    for (const [temp, re] of TEMP_GUESS) if (re.test(tt)) return { temp, how: 'guessed' };
+    return { temp: null, how: 'none' };
+  }
+
+  const api = { detectAuthor, detectServingTemp, parseRecipe, parseIngredient, buildMatcher, unitInfo, fold, normFractions, cleanFilename };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MP_PARSE = api;
 })(typeof window !== 'undefined' ? window : globalThis);

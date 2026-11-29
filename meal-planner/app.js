@@ -259,7 +259,7 @@
         if (read.why) problems.push(`${f.name}: ${read.why}`);
         if (read.ocr) scanned++;
         const id = uid();
-        const recipe = { id, filename: f.name, size: f.size, addedAt: Date.now(), title: parsed.title, pdfTitle: parsed.pdfTitle, servings: parsed.servings, ingredients: parsed.ingredients, text: parsed.text, ocr: read.ocr };
+        const recipe = { id, filename: f.name, size: f.size, addedAt: Date.now(), title: parsed.title, pdfTitle: parsed.pdfTitle, servings: parsed.servings, ingredients: parsed.ingredients, text: parsed.text, ocr: read.ocr, author: parsed.author || null, temp: parsed.temp || null, tempHow: parsed.tempHow || 'none' };
         if (path) { recipe.sourcePath = path; recipe.sourceFolder = folder; }
         await S.put('files', { id, blob: new Blob([buf], { type: fileType(f) }) });
         await S.put('recipes', recipe);
@@ -391,36 +391,136 @@
       return esc(w.slice(0, lead)) + '<mark>' + esc(w.slice(lead, lead + tok.length)) + '</mark>' + esc(w.slice(lead + tok.length));
     }).join('');
   }
+  // ---------- Recipe facts used for sorting, grouping and filtering ----------
+  const TEMP_LABEL = { hot: 'Hot', lukewarm: 'Lukewarm', cold: 'Cold' };
+  const TEMP_ORDER = ['hot', 'lukewarm', 'cold', null];
+
+  // Rough volume (in cups) of an amount of produce, so items measured in grams,
+  // counts and cups can be compared. Uses the item's own cup conversion where it has one.
+  function produceCups(item, amount) {
+    const c = item.conv || {};
+    if (c.cup) return amount / c.cup;
+    if (item.base === 'ml') return amount / 236.6;
+    const grams = item.base === 'g' ? amount : amount * (c.g ? 1 / c.g : 100);
+    return grams / 120; // about 120 g of chopped produce per cup
+  }
+
+  function recipeFacts(r) {
+    const cost = PL.computeList(state.recipes, [{ recipeId: r.id, scale: 1 }], state.catalog, opts());
+    let all = 0, seasonal = 0;
+    const seasonalNames = new Set();
+    for (const ing of r.ingredients) {
+      if (ing.header || ing.removed) continue;
+      const item = itemFor(ing);
+      if (!item || item.cat !== 'Produce') continue;
+      const conv = PL.convertToBase(ing, item, 1);
+      const cups = produceCups(item, conv.amount || item.dflt || 0);
+      if (!(cups > 0)) continue;
+      all += cups;
+      if (isInSeason(item)) { seasonal += cups; seasonalNames.add(item.name); }
+    }
+    return {
+      price: cost.total,
+      perServing: r.servings ? cost.total / r.servings : null,
+      season: all > 0 ? seasonal / all : null, // share of produce volume that's in season; null = no produce
+      seasonalNames: [...seasonalNames],
+      author: r.author || null,
+      temp: r.temp || null,
+    };
+  }
+
+  const PRICE_BANDS = [[10, 'Under $10'], [20, '$10–$20'], [30, '$20–$30'], [50, '$30–$50'], [Infinity, '$50 and up']];
+  const SEASON_BANDS = [[0.75, 'Mostly in season (75%+)'], [0.5, 'Half or more in season (50–75%)'], [0.25, 'Some in season (25–50%)'], [0, 'Little in season (under 25%)']];
+  function groupKey(by, f) {
+    if (by === 'author') return f.author || 'Unknown author';
+    if (by === 'price') { const i = PRICE_BANDS.findIndex(([max]) => f.price < max); return String(i).padStart(2, '0') + PRICE_BANDS[i][1]; }
+    if (by === 'season') { if (f.season == null) return '99No produce'; const i = SEASON_BANDS.findIndex(([min]) => f.season >= min); return String(i).padStart(2, '0') + SEASON_BANDS[i][1]; }
+    if (by === 'temp') return String(TEMP_ORDER.indexOf(f.temp)) + (TEMP_LABEL[f.temp] || 'Not specified');
+    return '';
+  }
+  const groupLabel = (by, key) => (by === 'author' ? key : key.replace(/^\d+/, ''));
+
+  // Sort/group/filter choices are remembered in this browser.
+  const VIEW_KEYS = ['sortBy', 'groupBy', 'fAuthor', 'fTemp', 'fMaxPrice', 'fSeason'];
+  function saveView() { try { localStorage.setItem('mp-view', JSON.stringify(Object.fromEntries(VIEW_KEYS.map((k) => [k, $('#' + k).value])))); } catch (e) { /* ignore */ } }
+  function loadView() {
+    try { const v = JSON.parse(localStorage.getItem('mp-view') || '{}'); for (const k of VIEW_KEYS) if (v[k] != null && k !== 'fAuthor') $('#' + k).value = v[k]; return v; } catch (e) { return {}; }
+  }
+  let savedAuthor = '';
+
+  function renderAuthorFilter() {
+    const sel = $('#fAuthor');
+    const current = sel.value || savedAuthor;
+    const names = [...new Set(state.recipes.map((r) => r.author).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const hasUnknown = state.recipes.some((r) => !r.author);
+    sel.innerHTML = '<option value="">Any</option>' + names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('') + (hasUnknown ? '<option value="__unknown">Unknown author</option>' : '');
+    sel.value = [...sel.options].some((o) => o.value === current) ? current : '';
+  }
+
+  function recipeCard(r, f, tokens, inPlan) {
+    const ings = r.ingredients.filter((i) => !i.header && !i.removed);
+    const unmatched = ings.filter((i) => !itemFor(i) && i.itemId !== '__none' && !i.free).length;
+    const planned = inPlan.has(r.id);
+    const pct = f.season == null ? null : Math.round(f.season * 100);
+    return `<article class="card ${planned ? 'inplan' : ''}">
+        <h4 data-open="${r.id}">${highlight(r.title, tokens)}</h4>
+        ${f.author ? `<div class="meta">${esc(f.author)}</div>` : ''}
+        <div class="meta"><span class="price" title="Estimated cost of what you'd need to buy for this recipe alone, not counting items you have at home">${money(f.price)}</span>${f.perServing != null ? ` · ${money(f.perServing)}/serving` : ''}${r.servings ? ` · serves ${r.servings}` : ''} · ${ings.length} ingredients</div>
+        <div class="meta">${f.temp ? `<span class="pill ${f.temp}" title="${r.tempHow === 'guessed' ? 'Guessed from the recipe name' : 'From the recipe text'}">${TEMP_LABEL[f.temp]}${r.tempHow === 'guessed' ? '?' : ''}</span> ` : '<span class="pill" title="The recipe doesn\'t say">Temp not specified</span> '}${pct == null ? '<span class="small">no produce</span>' : `<span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span> <span class="small" title="Share of this recipe's produce, by volume, that's in season in Texas now. In season: ${esc(f.seasonalNames.join(', ') || 'none')}">${pct}% in season</span>`}</div>
+        ${unmatched || r.missing || !ings.length || r.ocr ? `<div class="meta">${unmatched ? `<span class="warn">${unmatched} need a store item</span>` : ''}${r.missing ? ` <span class="warn" title="${esc(r.sourceFolder + '/' + r.sourcePath)}">file missing from folder</span>` : ''}${!ings.length ? ' <span class="warn">no ingredients yet</span>' : r.ocr ? ' <span class="small">read from a scan, check it</span>' : ''}</div>` : ''}
+        <div class="actions">
+          ${planned ? `<button class="btn small" data-unplan="${r.id}">✓ In plan, remove</button>` : `<button class="btn small primary" data-plan="${r.id}">Add to plan</button>`}
+          <button class="btn small" data-open="${r.id}">Review</button>
+        </div>
+      </article>`;
+  }
+
   function renderRecipes() {
     const el = $('#recipeList');
+    renderAuthorFilter();
     const tokens = searchTokens();
     const alsoIng = $('#searchIngredients').checked;
     const inPlan = new Set(state.plan.map((p) => p.recipeId));
-    const list = state.recipes
+    const sortBy = $('#sortBy').value, groupBy = $('#groupBy').value;
+    const fAuthor = $('#fAuthor').value, fTemp = $('#fTemp').value, fSeason = +$('#fSeason').value || 0;
+    const maxPrice = $('#fMaxPrice').value === '' ? Infinity : +$('#fMaxPrice').value;
+    if (!state.recipes.length) { el.innerHTML = '<div class="empty">No recipes yet. Upload some PDFs or screenshots to get started.</div>'; $('#recipeCount').textContent = ''; return; }
+
+    const rows = state.recipes
       .filter((r) => {
         if (!tokens.length) return true;
         const words = P.fold(r.title).split(/[^a-z0-9]+/);
         const ingWords = alsoIng ? P.fold(r.ingredients.map((i) => i.raw).join(' ')).split(/[^a-z0-9]+/) : [];
         return tokens.every((t) => words.some((w) => w.startsWith(t)) || ingWords.some((w) => w.startsWith(t)));
       })
-      .sort((a, b) => a.title.localeCompare(b.title));
-    if (!state.recipes.length) { el.innerHTML = '<div class="empty">No recipes yet. Upload some PDFs or screenshots to get started.</div>'; return; }
-    if (!list.length) { el.innerHTML = `<div class="empty">No recipe titles match “${esc($('#search').value)}”.</div>`; return; }
-    el.innerHTML = list.map((r) => {
-      const ings = r.ingredients.filter((i) => !i.header && !i.removed);
-      const unmatched = ings.filter((i) => !itemFor(i) && i.itemId !== '__none' && !i.free).length;
-      const planned = inPlan.has(r.id);
-      const seasonal = [...new Set(ings.map(itemFor).filter(isInSeason).map((it) => it.name))];
-      return `<article class="card ${planned ? 'inplan' : ''}">
-        <h4 data-open="${r.id}">${highlight(r.title, tokens)}</h4>
-        <div class="meta">${r.servings ? `Serves ${r.servings} · ` : ''}${ings.length} ingredients${unmatched ? ` · <span class="warn">${unmatched} need a store item</span>` : ''}${r.missing ? ` · <span class="warn" title="${esc(r.sourceFolder + '/' + r.sourcePath)}">file missing from folder</span>` : ''}${!ings.length ? ' · <span class="warn">no ingredients yet</span>' : r.ocr ? ' · <span class="small">read from a scan, check it</span>' : ''}</div>
-        ${seasonal.length ? `<div class="meta"><span class="season" style="margin-left:0">${seasonal.length} in season</span> <span class="small">${esc(seasonal.join(', '))}</span></div>` : ''}
-        <div class="actions">
-          ${planned ? `<button class="btn small" data-unplan="${r.id}">✓ In plan, remove</button>` : `<button class="btn small primary" data-plan="${r.id}">Add to plan</button>`}
-          <button class="btn small" data-open="${r.id}">Review</button>
-        </div>
-      </article>`;
-    }).join('');
+      .map((r) => ({ r, f: recipeFacts(r) }))
+      .filter(({ f }) => (!fAuthor || (fAuthor === '__unknown' ? !f.author : f.author === fAuthor))
+        && (!fTemp || (fTemp === 'none' ? !f.temp : f.temp === fTemp))
+        && f.price <= maxPrice
+        && (!fSeason || (f.season != null && f.season * 100 >= fSeason)));
+
+    const byTitle = (a, b) => a.r.title.localeCompare(b.r.title);
+    const cmp = {
+      title: byTitle,
+      'price-asc': (a, b) => a.f.price - b.f.price || byTitle(a, b),
+      'price-desc': (a, b) => b.f.price - a.f.price || byTitle(a, b),
+      'serving-asc': (a, b) => (a.f.perServing ?? Infinity) - (b.f.perServing ?? Infinity) || byTitle(a, b),
+      'season-desc': (a, b) => (b.f.season ?? -1) - (a.f.season ?? -1) || byTitle(a, b),
+      author: (a, b) => (a.f.author ? 0 : 1) - (b.f.author ? 0 : 1) || (a.f.author || '').localeCompare(b.f.author || '') || byTitle(a, b),
+      temp: (a, b) => TEMP_ORDER.indexOf(a.f.temp) - TEMP_ORDER.indexOf(b.f.temp) || byTitle(a, b),
+    }[sortBy] || byTitle;
+    rows.sort(cmp);
+
+    const filtered = fAuthor || fTemp || fSeason || maxPrice !== Infinity || tokens.length;
+    $('#recipeCount').textContent = filtered ? `Showing ${rows.length} of ${state.recipes.length} recipes.` : `${rows.length} recipes. Prices are for one batch, not counting what you have at home.`;
+    if (!rows.length) { el.innerHTML = `<div class="empty">No recipes match. ${filtered ? 'Try clearing a filter.' : ''}</div>`; return; }
+
+    if (groupBy === 'none') { el.innerHTML = `<div class="cards">${rows.map(({ r, f }) => recipeCard(r, f, tokens, inPlan)).join('')}</div>`; return; }
+    const groups = new Map();
+    for (const row of rows) { const k = groupKey(groupBy, row.f); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(row); }
+    const keys = [...groups.keys()].sort((a, b) => (groupBy === 'author' ? ((a === 'Unknown author') - (b === 'Unknown author') || a.localeCompare(b)) : a.localeCompare(b)));
+    el.innerHTML = keys.map((k) => `<h3 class="group-head">${esc(groupLabel(groupBy, k))} <span class="small">${groups.get(k).length}</span></h3>
+      <div class="cards">${groups.get(k).map(({ r, f }) => recipeCard(r, f, tokens, inPlan)).join('')}</div>`).join('');
   }
 
   // ---------- Recipe dialog ----------
@@ -436,6 +536,8 @@
     if (!r) return;
     $('#dTitle').value = r.title;
     $('#dServings').value = r.servings || '';
+    $('#dAuthor').value = r.author || '';
+    $('#dTemp').value = r.temp || '';
     $('#dFile').textContent = r.pdfTitle && P.fold(r.pdfTitle) !== P.fold(r.title) ? `File: ${r.filename} · Heading in the file: ${r.pdfTitle}` : `File: ${r.filename}`;
     const rows = r.ingredients.map((ing, idx) => {
       if (ing.removed) return '';
@@ -715,6 +817,12 @@
   // dialog
   $('#dTitle').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); const v = e.target.value.trim(); if (v && v !== r.title) { r.title = v; r.titleEdited = true; } await saveOpen(); });
   $('#dServings').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); r.servings = +e.target.value || null; await saveOpen(); });
+  $('#dAuthor').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); r.author = e.target.value.trim() || null; r.authorEdited = true; await saveOpen(); });
+  $('#dTemp').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); r.temp = e.target.value || null; r.tempHow = r.temp ? 'set' : 'none'; r.tempEdited = true; await saveOpen(); });
+  // Sort, group and filter controls
+  ['sortBy', 'groupBy', 'fAuthor', 'fTemp', 'fSeason'].forEach((id) => $('#' + id).addEventListener('change', () => { if (id === 'fAuthor') savedAuthor = $('#fAuthor').value; saveView(); renderRecipes(); }));
+  $('#fMaxPrice').addEventListener('input', () => { saveView(); renderRecipes(); });
+  $('#clearFilters').addEventListener('click', () => { ['fAuthor', 'fTemp', 'fMaxPrice', 'fSeason'].forEach((id) => { $('#' + id).value = ''; }); savedAuthor = ''; $('#search').value = ''; saveView(); renderRecipes(); });
   $('#dAddLine').addEventListener('click', async () => {
     const v = $('#dNewLine').value.trim(); if (!v) return;
     const r = state.recipes.find((x) => x.id === openId);
@@ -770,6 +878,8 @@
       if (read.lines.length) {
         const parsed = P.parseRecipe(read.lines, r.filename, state.match);
         Object.assign(r, { pdfTitle: parsed.pdfTitle, servings: parsed.servings, ingredients: parsed.ingredients, text: parsed.text, ocr: read.ocr });
+        if (!r.authorEdited) r.author = parsed.author || null;
+        if (!r.tempEdited) { r.temp = parsed.temp || null; r.tempHow = parsed.tempHow || 'none'; }
         if (!r.titleEdited) r.title = parsed.title;
         note.textContent = `Read ${parsed.ingredients.filter((i) => !i.header).length} ingredient lines${read.ocr ? ' with text recognition. Check them against the original' : ''}.`;
         await saveOpen(); renderDialog();
@@ -863,12 +973,21 @@
         }
         await S.setKV('titlesFromFilenames', true);
       }
+      // One-time: fill in author and serving temperature for recipes imported before these existed.
+      for (const r of state.recipes) {
+        if ('author' in r && 'temp' in r) continue;
+        const lines = String(r.text || '').split('\n');
+        if (!('author' in r)) r.author = r.text ? P.detectAuthor(lines, r.filename) : null;
+        if (!('temp' in r)) { const t = P.detectServingTemp(r.text, (r.title || '') + ' ' + (r.pdfTitle || '')); r.temp = t.temp; r.tempHow = t.how; }
+        await S.put('recipes', r);
+      }
     } catch (e) { /* storage blocked; titles stay as they are */ }
     $('#includeOptional').checked = state.includeOptional;
     if (canRememberFolder) { try { state.folder = await S.getKV('folderHandle', null); } catch (e) { state.folder = null; } }
     rebuildCatalog();
     let tab = 'recipes';
     try { tab = localStorage.getItem('mp-tab') || tab; } catch (e) { /* ignore */ }
+    savedAuthor = loadView().fAuthor || '';
     switchTab(tab);
     renderSeasonNow();
     renderAll();

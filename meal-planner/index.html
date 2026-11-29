@@ -42,7 +42,43 @@
         <input type="search" id="search" placeholder="Search recipe titles… (e.g. tofu, pasta, spinach)" autocomplete="off">
         <label class="check"><input type="checkbox" id="searchIngredients"> also search ingredients</label>
       </div>
-      <div id="recipeList" class="cards"></div>
+      <div class="sortbar" role="group" aria-label="Sort, group and filter recipes">
+        <label>Sort by
+          <select id="sortBy">
+            <option value="title">Title (A–Z)</option>
+            <option value="price-asc">Price (low to high)</option>
+            <option value="price-desc">Price (high to low)</option>
+            <option value="serving-asc">Price per serving (low to high)</option>
+            <option value="season-desc">Most in season</option>
+            <option value="author">Author (A–Z)</option>
+            <option value="temp">Serving temperature</option>
+          </select>
+        </label>
+        <label>Group by
+          <select id="groupBy">
+            <option value="none">No grouping</option>
+            <option value="author">Author</option>
+            <option value="price">Price range</option>
+            <option value="season">Seasonality</option>
+            <option value="temp">Serving temperature</option>
+          </select>
+        </label>
+        <label>Author <select id="fAuthor"><option value="">Any</option></select></label>
+        <label>Served
+          <select id="fTemp">
+            <option value="">Any</option><option value="hot">Hot</option><option value="lukewarm">Lukewarm</option><option value="cold">Cold</option><option value="none">Not specified</option>
+          </select>
+        </label>
+        <label>Max price <span class="money-input">$<input id="fMaxPrice" type="number" min="0" step="1" inputmode="decimal" placeholder="any"></span></label>
+        <label>In season
+          <select id="fSeason">
+            <option value="">Any</option><option value="25">25% or more</option><option value="50">50% or more</option><option value="75">75% or more</option>
+          </select>
+        </label>
+        <button id="clearFilters" class="btn ghost small" type="button">Clear</button>
+      </div>
+      <p id="recipeCount" class="hint"></p>
+      <div id="recipeList"></div>
     </section>
 
     <!-- PLAN -->
@@ -129,6 +165,12 @@
     </form>
     <div class="dialog-meta">
       <label>Serves <input id="dServings" type="number" min="1" step="1"></label>
+      <label>Author <input id="dAuthor" class="author-input" placeholder="Unknown"></label>
+      <label>Served
+        <select id="dTemp">
+          <option value="">Not specified</option><option value="hot">Hot</option><option value="lukewarm">Lukewarm / room temp</option><option value="cold">Cold</option>
+        </select>
+      </label>
       <span id="dFile" class="hint"></span>
       <span class="spacer"></span>
       <button id="dViewPdf" class="btn">Show original</button>

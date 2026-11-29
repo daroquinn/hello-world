@@ -21,6 +21,7 @@ const { convertToBase } = require('../lib/planner.js');
     results.push({ file: f, ...r, text: undefined });
     if (json) continue;
     console.log(`\n=== ${r.title}  [serves ${r.servings}]  (${f})`);
+    console.log(`  author: ${r.author}  |  served: ${r.temp || 'not specified'} (${r.tempHow})`);
     for (const ing of r.ingredients) {
       if (ing.header) { console.log(`  ## ${ing.raw}`); continue; }
       const item = match(ing);
