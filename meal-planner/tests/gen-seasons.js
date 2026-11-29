@@ -18,7 +18,7 @@ const MAP = {
   'Gooseberries': ['gooseberries'], 'Grapefruit': ['grapefruit'], 'Grapes': ['grapes'], 'Green Beans': ['green_beans'], 'Green Onions': ['scallions'],
   'Ground Cherries': ['ground_cherries'], 'Horseradish': ['horseradish'], 'Jicama': ['jicama'], 'Kale': ['kale'], 'Kohlrabi': ['kohlrabi'],
   "Lamb's Quarters": ['lambs_quarters'], 'Leeks': ['leeks'], 'Lemons': ['lemon'], 'Lettuce': ['romaine', 'butter_lettuce'],
-  'Loquats': ['loquats'], 'Mandarins': ['mandarins'], 'Melons': ['honeydew'], 'Mint': ['mint'], 'Mushrooms': ['white_mushrooms', 'cremini'],
+  'Loquats': ['loquats'], 'Mandarins': ['mandarins'], 'Melons': ['honeydew'], 'Mint': ['mint'], 'Mushrooms': ['white_mushrooms', 'cremini', 'shiitake', 'oyster_mushrooms', 'enoki', 'portobello'],
   'Mustard Greens': ['mustard_greens'], 'Nectarines': ['nectarines'], 'Nopales': ['nopales'], 'Okra': ['okra'], 'Onions': ['yellow_onion', 'red_onion'],
   'Oranges': ['orange'], 'Oregano': ['oregano_fresh'], 'Parsley': ['parsley'], 'Pawpaw': ['pawpaw'], 'Pea Shoots': ['pea_shoots'],
   'Peaches': ['peaches'], 'Pears': ['pears'], 'Peas': ['snap_peas'], 'Pecans': ['pecans'], 'Peppers': ['bell_pepper', 'green_bell_pepper'],

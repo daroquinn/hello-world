@@ -830,33 +830,103 @@
     await saveOpen(); renderDialog();
   });
   $('#dNewLine').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#dAddLine').click(); } });
-  // Show the original PDF inside the dialog (works even where new windows are blocked).
+  // Show the original file in its own window beside the app, so you can change the
+  // ingredient list while reading it. If the browser blocks new windows (the hosted page
+  // always does), it's shown below the ingredient list instead.
   function resetPdfView() { $('#dPdf').innerHTML = ''; $('#dViewPdf').textContent = 'Show original'; }
+
+  // Draw a stored file into `container` (which may belong to another window's document).
+  async function drawOriginal(f, doc, container, scale = 1.6) {
+    container.innerHTML = '';
+    if (/^image\//.test(f.blob.type)) {
+      const img = doc.createElement('img');
+      img.alt = 'Original screenshot';
+      img.src = URL.createObjectURL(f.blob);
+      container.appendChild(img);
+      return;
+    }
+    const pdfjs = await loadPdfjs();
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await f.blob.arrayBuffer()) }).promise;
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const vp = page.getViewport({ scale });
+      const c = doc.createElement('canvas');
+      c.width = vp.width; c.height = vp.height;
+      container.appendChild(c);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    }
+  }
+
+  function setUpOriginalWindow(win, title) {
+    const d = win.document;
+    d.open();
+    d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Original: ${esc(title)}</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #3b3f42; color: #eceff1; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #202326; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  header b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header button { font: inherit; min-width: 2.2em; padding: 3px 8px; border-radius: 6px; border: 1px solid #5f666b; background: #2d3135; color: inherit; cursor: pointer; }
+  header button:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 1px; }
+  #zoom { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; color: #b8c0c5; }
+  #pages { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; }
+  #pages canvas, #pages img { width: var(--w, 100%); max-width: none; height: auto; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.45); }
+  .msg { padding: 24px; color: #cfd6da; }
+</style></head><body>
+<header><b>${esc(title)}</b><button id="zo" title="Zoom out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button id="zi" title="Zoom in" aria-label="Zoom in">+</button><button id="zf" title="Fit to window">Fit</button></header>
+<div id="pages"><p class="msg">Loading the original…</p></div>
+</body></html>`);
+    d.close();
+    let pct = 100;
+    const apply = () => { d.getElementById('pages').style.setProperty('--w', pct + '%'); d.getElementById('zoom').textContent = pct + '%'; };
+    d.getElementById('zi').onclick = () => { pct = Math.min(300, pct + 20); apply(); };
+    d.getElementById('zo').onclick = () => { pct = Math.max(40, pct - 20); apply(); };
+    d.getElementById('zf').onclick = () => { pct = 100; apply(); };
+    return d.getElementById('pages');
+  }
+
   $('#dViewPdf').addEventListener('click', async () => {
     const box = $('#dPdf');
     if (box.childElementCount) { resetPdfView(); return; }
+    const r = state.recipes.find((x) => x.id === openId);
+    // Open the window straight away, while still handling the click, so pop-up blockers allow it.
+    let win = null;
+    if (window.self === window.top) {
+      const w = Math.max(480, Math.min(860, Math.round(screen.availWidth * 0.45)));
+      const h = Math.max(500, screen.availHeight - 60);
+      const left = Math.max(0, (screen.availLeft || 0) + screen.availWidth - w - 8);
+      try { win = window.open('', 'meal-planner-original', `popup=yes,width=${w},height=${h},left=${left},top=${(screen.availTop || 0) + 8}`); } catch (e) { win = null; }
+    }
     const f = await S.get('files', openId);
-    if (!f) { box.innerHTML = '<p class="hint">The original file isn\'t stored for this recipe. Recipes restored from a backup don\'t include it.</p>'; return; }
-    $('#dViewPdf').textContent = 'Hide original';
-    if (/^image\//.test(f.blob.type)) {
-      const img = document.createElement('img');
-      img.alt = 'Original screenshot';
-      img.src = URL.createObjectURL(f.blob);
-      box.appendChild(img);
+    if (!f) {
+      if (win) win.close();
+      box.innerHTML = '<p class="hint">The original file isn\'t stored for this recipe. Recipes restored from a backup don\'t include it.</p>';
       return;
     }
-    try {
-      const pdfjs = await loadPdfjs();
-      const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.blob.arrayBuffer()) }).promise;
-      for (let i = 1; i <= doc.numPages; i++) {
-        const page = await doc.getPage(i);
-        const vp = page.getViewport({ scale: 1.5 });
-        const c = document.createElement('canvas');
-        c.width = vp.width; c.height = vp.height;
-        box.appendChild(c);
-        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    if (win) {
+      try {
+        const pages = setUpOriginalWindow(win, r ? r.title : 'Recipe');
+        win.focus();
+        await drawOriginal(f, win.document, pages, 2);
+        $('#dNote').textContent = 'The original is open in its own window. Arrange it beside this one to compare while you edit.';
+        return;
+      } catch (e) {
+        console.error(e);
+        if (/pdf|reader|import|fetch/i.test(String(e && e.message))) {
+          try { win.document.getElementById('pages').innerHTML = '<p class="msg">This PDF couldn\'t be displayed. The PDF reader needs an internet connection.</p>'; } catch (e2) { /* window closed */ }
+          return;
+        }
+        try { win.close(); } catch (e2) { /* ignore */ }
       }
-    } catch (e) { box.innerHTML = '<p class="warn">This PDF couldn\'t be displayed. The PDF reader needs an internet connection.</p>'; }
+    }
+    // Fallback: show it below the ingredient list.
+    $('#dViewPdf').textContent = 'Hide original';
+    box.innerHTML = `<p class="hint">${window.self === window.top
+      ? 'Your browser blocked the new window, so the original is shown below. Allow pop-ups for this page to open it in its own window next time.'
+      : 'This hosted page can\'t open new windows, so the original is shown below. The downloaded app opens it in its own window.'}</p><div id="dPdfPages" class="pdf-box"></div>`;
+    try { await drawOriginal(f, document, $('#dPdfPages'), 1.5); }
+    catch (e) { box.insertAdjacentHTML('beforeend', '<p class="warn">This PDF couldn\'t be displayed. The PDF reader needs an internet connection.</p>'); }
   });
   // Read the stored PDF again (e.g. after a parser update, or a scan that failed before).
   let rereadArmed = null;
