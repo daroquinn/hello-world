@@ -29,13 +29,32 @@
 
   // Your price edits sit on top of the built-in catalog. For items sold in several sizes,
   // edits to the first (smallest) size are stored as before; others go in `opts[index]`.
+  // An edit made in the item editor stores the full item (name, words, section, sizes…);
+  // quick price/label edits in the table store just those fields.
   function rebuildCatalog() {
     const pick = (o) => Object.fromEntries(['price', 'label', 'size'].filter((k) => o[k] != null).map((k) => [k, o[k]]));
     state.catalog = CATALOG.concat(state.custom).map((it) => {
+      const custom = state.custom.includes(it);
       const o = state.overrides[it.id];
-      if (!o) return it;
-      const pkgs = (it.pkgs || [it.pkg]).map((p, k) => ({ ...p, ...(k === 0 ? pick(o) : {}), ...pick((o.opts || {})[k] || {}) }));
-      return { ...it, pkg: pkgs[0], ...(it.pkgs ? { pkgs } : {}) };
+      let out = custom ? { ...it, _userAliases: true } : it;
+      if (!o) return out;
+      const pkgs = Array.isArray(o.pkgs) && o.pkgs.length
+        ? [...o.pkgs].sort((a, b) => a.size - b.size)
+        : (it.pkgs || [it.pkg]).map((p, k) => ({ ...p, ...(k === 0 ? pick(o) : {}), ...pick((o.opts || {})[k] || {}) }));
+      out = { ...out, pkg: pkgs[0], pkgs: pkgs.length > 1 ? pkgs : undefined };
+      if (o.name) out.name = o.name;
+      if (Array.isArray(o.aliases)) {
+        // Only the words you added get priority over other items, not the built-in ones you kept.
+        const builtIn = new Set((it.aliases || []).map(P.fold));
+        out.aliases = o.aliases;
+        out._userWords = new Set(o.aliases.map(P.fold).filter((w) => !builtIn.has(w)));
+      }
+      if (o.cat) out.cat = o.cat;
+      if ('note' in o) out.note = o.note || undefined;
+      if ('sold' in o) out.sold = o.sold === 'weight' ? 'weight' : undefined;
+      if ('minBuy' in o) out.minBuy = o.minBuy || undefined;
+      if ('cup' in o) { out.conv = { ...(it.conv || {}) }; if (o.cup > 0) out.conv.cup = o.cup; else delete out.conv.cup; }
+      return out;
     });
     state.match = P.buildMatcher(state.catalog);
   }
@@ -724,7 +743,8 @@
           <td><input class="label-input" data-label="${i.id}" data-size="${k}" value="${esc(p.label)}" aria-label="Package description"></td>
           <td class="num">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" data-size="${k}" value="${p.price.toFixed(2)}" aria-label="Price"></td>
           <td class="num"><a class="heb small" href="${esc(hebLink(i, p))}" target="_blank" rel="noopener">H-E-B ↗</a>
-            ${!k && edited ? `<button class="btn small ghost" data-reset="${i.id}" title="Back to the default price">reset</button>` : ''}
+            ${!k ? `<button class="btn small" data-edititem="${i.id}" title="Edit name, matching words, sizes and more">Edit</button>` : ''}
+            ${!k && edited && !custom ? `<button class="btn small ghost" data-reset="${i.id}" title="Undo all your changes to this item">reset</button>` : ''}
             ${!k && custom ? `<button class="btn small ghost" data-delitem="${i.id}" title="Delete item">delete</button>` : ''}</td>
         </tr>`).join('');
       }).join('')}</tbody></table></div>`;
@@ -774,8 +794,108 @@
     const touched = new Set();
     for (const g of needsGroups()) if (g.key === key) for (const l of g.lines) { l.recipe.ingredients[l.idx].itemId = itemId; touched.add(l.recipe); }
     for (const r of touched) await S.put('recipes', r);
+    // Teach the item this wording so future recipes route to it automatically.
+    if (itemId !== '__none' && $('#needsLearn').checked && key.length > 1) { addAlias(itemId, key); await savePrefs(); }
     renderAll();
   }
+  function addAlias(itemId, word) {
+    const it = itemById(itemId);
+    if (!it || (it.aliases || []).some((a) => P.fold(a) === P.fold(word))) return;
+    const custom = state.custom.find((c) => c.id === itemId);
+    if (custom) custom.aliases = [...(custom.aliases || []), word];
+    else { const o = (state.overrides[itemId] = state.overrides[itemId] || {}); o.aliases = [...(it.aliases || []), word]; }
+    rebuildCatalog();
+  }
+
+  // ---------- Edit an item (Prices & pantry → Edit) ----------
+  let editId = null;
+  const BASE_WORD = { g: 'grams', ml: 'millilitres', each: 'count' };
+  function sizeRowHtml(p = {}) {
+    return `<div class="ie-size">
+      <input data-f="label" value="${esc(p.label || '')}" placeholder="Package, e.g. 16 oz bag" aria-label="Package description">
+      <input data-f="size" type="number" step="any" min="0" value="${p.size != null ? +(+p.size).toFixed(3) : ''}" placeholder="Size" aria-label="Package size">
+      <span class="money-input">$<input data-f="price" type="number" step="0.01" min="0" value="${p.price != null ? (+p.price).toFixed(2) : ''}" placeholder="0.00" aria-label="Price"></span>
+      <input data-f="url" type="url" value="${esc(p.url || '')}" placeholder="H-E-B link (optional)" aria-label="H-E-B product link">
+      <button type="button" class="btn small ghost" data-ie-remove title="Remove this size" aria-label="Remove this size">✕</button>
+    </div>`;
+  }
+  function openItemEditor(id) {
+    const it = itemById(id);
+    if (!it) return;
+    editId = id;
+    const custom = state.custom.some((c) => c.id === id);
+    const f = $('#itemForm');
+    $('#ieTitle').textContent = `Edit ${it.name}`;
+    f.elements.cat.innerHTML = SECTION_ORDER.map((c) => `<option ${c === it.cat ? 'selected' : ''}>${esc(c)}</option>`).join('');
+    f.elements.name.value = it.name;
+    f.elements.aliases.value = (it.aliases || []).join(', ');
+    f.elements.base.value = it.base;
+    f.elements.base.disabled = !custom; // built-in conversions depend on the unit
+    f.elements.base.title = custom ? '' : 'Built-in items keep their unit so recipe amounts still convert';
+    f.elements.cup.value = it.conv && it.conv.cup ? +(+it.conv.cup).toFixed(3) : '';
+    f.elements.weight.checked = it.sold === 'weight';
+    f.elements.minBuy.value = it.minBuy || '';
+    f.elements.note.value = it.note || '';
+    $('#ieUnit').textContent = BASE_WORD[it.base];
+    $('#ieSizes').innerHTML = (it.pkgs || [it.pkg]).map(sizeRowHtml).join('');
+    $('#ieReset').hidden = custom || !state.overrides[id];
+    $('#ieDelete').hidden = !custom;
+    $('#ieMsg').textContent = '';
+    $('#itemDialog').showModal();
+    f.elements.name.focus();
+  }
+  $('#itemForm').elements.base.addEventListener('change', (e) => { $('#ieUnit').textContent = BASE_WORD[e.target.value]; });
+  $('#ieAddSize').addEventListener('click', () => { $('#ieSizes').insertAdjacentHTML('beforeend', sizeRowHtml()); $('#ieSizes').lastElementChild.querySelector('input').focus(); });
+  $('#ieReset').addEventListener('click', async () => {
+    delete state.overrides[editId];
+    rebuildCatalog(); await savePrefs(); renderAll();
+    $('#itemDialog').close();
+  });
+  $('#ieDelete').addEventListener('click', async () => {
+    const btn = $('#ieDelete');
+    if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Click again to delete'; setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Delete item'; }, 4000); return; }
+    btn.dataset.armed = ''; btn.textContent = 'Delete item';
+    state.custom = state.custom.filter((c) => c.id !== editId);
+    delete state.overrides[editId];
+    rebuildCatalog(); await savePrefs(); renderAll();
+    $('#itemDialog').close();
+  });
+  $('#itemForm').addEventListener('submit', async (e) => {
+    if (e.submitter && e.submitter.value === 'cancel') return; // let the dialog close
+    e.preventDefault();
+    const f = e.target.elements;
+    const msg = $('#ieMsg');
+    const name = f.name.value.trim();
+    const words = [...new Set(f.aliases.value.split(/[,\n;]+/).map((w) => w.trim().toLowerCase()).filter(Boolean))];
+    const pkgs = [...$('#ieSizes').children].map((row) => {
+      const v = (k) => row.querySelector(`[data-f="${k}"]`).value.trim();
+      const p = { label: v('label'), size: parseFloat(v('size')), price: parseFloat(v('price')) };
+      if (/^https:\/\/(www\.)?heb\.com\//i.test(v('url'))) p.url = v('url');
+      return p;
+    });
+    if (!name) { msg.innerHTML = '<span class="warn">Give the item a name.</span>'; f.name.focus(); return; }
+    const bad = pkgs.findIndex((p) => !(p.size > 0) || !(p.price >= 0));
+    if (bad >= 0) { msg.innerHTML = `<span class="warn">Package size ${bad + 1} needs a size above 0 and a price.</span>`; return; }
+    pkgs.forEach((p) => { if (!p.label) p.label = `${+p.size.toFixed(2)} ${BASE_WORD[f.base.value]}`; });
+    pkgs.sort((a, b) => a.size - b.size);
+    const aliases = words.length ? words : [name.toLowerCase()];
+    const cup = parseFloat(f.cup.value);
+    const minBuy = parseFloat(f.minBuy.value);
+    const fields = { name, aliases, cat: f.cat.value, note: f.note.value.trim(), sold: f.weight.checked ? 'weight' : 'pkg', minBuy: minBuy > 0 ? minBuy : 0, cup: cup > 0 ? cup : 0 };
+    const custom = state.custom.find((c) => c.id === editId);
+    if (custom) {
+      Object.assign(custom, { name, aliases, cat: fields.cat, base: f.base.value, note: fields.note || undefined, sold: f.weight.checked ? 'weight' : undefined, minBuy: fields.minBuy || undefined, pkg: pkgs[0], pkgs: pkgs.length > 1 ? pkgs : undefined });
+      custom.conv = { ...(custom.conv || {}) }; if (cup > 0) custom.conv.cup = cup; else delete custom.conv.cup;
+      delete state.overrides[editId];
+    } else {
+      state.overrides[editId] = { ...fields, pkgs };
+    }
+    rebuildCatalog(); await savePrefs(); renderAll();
+    // Point out words another item also uses (yours will win, but it's worth knowing).
+    const shared = aliases.map((w) => [w, state.catalog.filter((i) => i.id !== editId && (i.aliases || []).some((a) => P.fold(a) === P.fold(w))).map((i) => i.name)]).filter(([, n]) => n.length);
+    $('#itemDialog').close();
+    $('#dataStatus').innerHTML = `Saved ${esc(name)}.` + (shared.length ? ` <span class="small">Also listed on other items: ${shared.map(([w, n]) => `“${esc(w)}” (${esc(n.join(', '))})`).join('; ')}. Recipe lines with these words will use ${esc(name)}.</span>` : '');
+  });
 
   // ---------- render all ----------
   function renderAll(dialogToo = true) {
@@ -797,10 +917,12 @@
     try { localStorage.setItem('mp-tab', name); } catch (e) { /* ignore */ }
   }
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem]');
+    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove]');
     if (!t) return;
     const d = t.dataset;
     if (d.tab) { e.preventDefault(); switchTab(d.tab); return; }
+    if (d.edititem) { openItemEditor(d.edititem); return; }
+    if (t.hasAttribute('data-ie-remove')) { if ($('#ieSizes').children.length > 1) t.closest('.ie-size').remove(); else $('#ieMsg').innerHTML = '<span class="warn">An item needs at least one package size.</span>'; return; }
     if (d.psort) {
       priceSort = priceSort.key === d.psort ? { key: d.psort, dir: -priceSort.dir } : { key: d.psort, dir: 1 };
       try { localStorage.setItem('mp-price-sort', JSON.stringify(priceSort)); } catch (err) { /* ignore */ }
@@ -844,7 +966,7 @@
       const id = d.price || d.label;
       const k = +(d.size || 0);
       const top = (state.overrides[id] = state.overrides[id] || {});
-      const o = k ? ((top.opts = top.opts || {})[k] = top.opts[k] || {}) : top;
+      const o = Array.isArray(top.pkgs) ? top.pkgs[k] : k ? ((top.opts = top.opts || {})[k] = top.opts[k] || {}) : top;
       const cur = itemById(id);
       if (d.price) { const v = parseFloat(t.value); if (!isNaN(v) && v >= 0) o.price = v; }
       else o.label = t.value.trim() || (cur.pkgs ? cur.pkgs[k] : cur.pkg).label;

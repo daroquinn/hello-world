@@ -180,7 +180,8 @@
       for (const a of item.aliases || []) {
         const al = fold(a);
         const esc = al.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        entries.push({ item, len: al.length, re: new RegExp(`(^|[^a-z])${esc}(e?s)?(?![a-z])`, 'i') });
+        // pri: words you added yourself (edited or custom items) win a tie with built-in words
+        entries.push({ item, len: al.length, pri: item._userAliases || (item._userWords && item._userWords.has(al)) ? 1 : 0, re: new RegExp(`(^|[^a-z])${esc}(e?s)?(?![a-z])`, 'i') });
       }
     }
     function best(text) {
@@ -190,7 +191,7 @@
         const m = e.re.exec(t);
         if (!m) continue;
         const pos = m.index + m[1].length;
-        if (!found || pos < found.pos || (pos === found.pos && e.len > found.len)) found = { pos, len: e.len, item: e.item };
+        if (!found || pos < found.pos || (pos === found.pos && (e.len > found.len || (e.len === found.len && e.pri > found.pri)))) found = { pos, len: e.len, pri: e.pri, item: e.item };
       }
       return found;
     }

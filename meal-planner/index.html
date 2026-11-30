@@ -124,6 +124,7 @@
       <div class="toolbar">
         <input type="search" id="needsSearch" placeholder="Filter ingredients…" autocomplete="off">
         <label class="check"><input type="checkbox" id="needsPlanOnly"> only recipes in my plan</label>
+        <label class="check"><input type="checkbox" id="needsLearn" checked> when I choose a store item, also use it for that wording in future recipes</label>
       </div>
       <div id="needsList"></div>
     </section>
@@ -198,6 +199,40 @@
       <input id="dNewLine" placeholder="Add an ingredient, e.g. 2 cups baby spinach">
       <button id="dAddLine" class="btn">Add</button>
     </div>
+  </dialog>
+
+  <dialog id="itemDialog" aria-labelledby="ieTitle">
+    <form id="itemForm" method="dialog" novalidate>
+      <div class="dialog-head">
+        <h2 id="ieTitle" style="flex:1;margin:0">Edit item</h2>
+        <button class="btn ghost" value="cancel" formnovalidate aria-label="Close">✕</button>
+      </div>
+      <div class="ie-grid">
+        <label>Name <input name="name" required></label>
+        <label>Store section <select name="cat"></select></label>
+        <label class="ie-wide">Words that identify it in recipes
+          <textarea name="aliases" rows="3" placeholder="black pepper, black peppercorns, peppercorns"></textarea>
+          <span class="small">Separate with commas. Any recipe line containing one of these goes to this item. Plurals are matched too. Words you add here win over the built-in list.</span>
+        </label>
+        <label>Measured in <select name="base"><option value="g">grams (weight)</option><option value="ml">millilitres (liquid)</option><option value="each">count (each)</option></select></label>
+        <label>Grams per cup (optional) <input name="cup" type="number" step="any" min="0" placeholder="e.g. 120"></label>
+        <label class="ie-wide check-row"><input type="checkbox" name="weight"> Sold loose by weight: buy just what recipes need, priced per package size below</label>
+        <label>Smallest amount you can buy (optional, in the unit above) <input name="minBuy" type="number" step="any" min="0" placeholder="e.g. 50"></label>
+        <label>Note (optional) <input name="note" placeholder="e.g. Ask at the deli counter"></label>
+      </div>
+      <h3 class="ie-sub">Package sizes</h3>
+      <p class="small" style="margin:0 0 6px">Add a row for each size H-E-B sells; the shopping list buys the cheapest mix. Size is in the unit above (<span id="ieUnit">grams</span>).</p>
+      <div id="ieSizes"></div>
+      <button type="button" class="btn small" id="ieAddSize">Add a size</button>
+      <p id="ieMsg" class="status" aria-live="polite"></p>
+      <div class="toolbar" style="margin-top:8px">
+        <button type="button" class="btn danger" id="ieDelete">Delete item</button>
+        <button type="button" class="btn ghost" id="ieReset">Back to original</button>
+        <span class="spacer"></span>
+        <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+        <button type="submit" class="btn primary" id="ieSave" value="save">Save</button>
+      </div>
+    </form>
   </dialog>
 
   <template id="tplEmpty"><div class="empty"></div></template>
