@@ -781,11 +781,12 @@
     el.innerHTML = `<p class="hint">${groups.length} ingredient${groups.length === 1 ? '' : 's'}, ${groups.reduce((t, g) => t + g.lines.length, 0)} recipe line${groups.reduce((t, g) => t + g.lines.length, 0) === 1 ? '' : 's'}.</p>
       <div class="table-wrap"><table><thead><tr><th>Ingredient</th><th>Where it's used</th><th>Fix</th></tr></thead><tbody>
       ${groups.map((g) => `<tr>
-        <td><span class="iname">${esc(g.name)}</span>${g.lines.length > 1 ? ` <span class="badge">${g.lines.length}</span>` : ''}</td>
+        <td><span class="iname">${esc(g.name)}</span>${g.lines.length > 1 ? ` <span class="badge">${g.lines.length}</span>` : ''}${/[a-z]{2}/i.test(g.name) ? '' : '<div class="small warn">Looks like a misread number or symbol, not an ingredient</div>'}</td>
         <td><ul class="needs-lines">${g.lines.map((l) => `<li><button type="button" data-open="${l.recipe.id}" title="Review this recipe">${esc(l.recipe.title)}</button>: ${esc(l.raw)}</li>`).join('')}</ul></td>
         <td><div class="needs-actions">
           <select data-needs="${esc(g.key)}" aria-label="Store item for ${esc(g.name)}"><option value="">Choose a store item…</option><option value="__none">Not a shopping item</option>${options}</select>
           <button type="button" class="btn small" data-newitem="${esc(g.key)}">Add as new ingredient</button>
+          <button type="button" class="btn small danger" data-needsdel="${esc(g.key)}" title="Remove this line from every recipe it appears in">Delete from recipes</button>
         </div></td>
       </tr>`).join('')}</tbody></table></div>`;
   }
@@ -798,6 +799,32 @@
     if (itemId !== '__none' && $('#needsLearn').checked && key.length > 1) { addAlias(itemId, key); await savePrefs(); }
     renderAll();
   }
+  // Remove every line in a group from its recipes (same as ✕ in Review: the line is hidden,
+  // not destroyed, so Undo can bring it back).
+  let lastDeleted = null;
+  async function deleteNeeds(key) {
+    const g = needsGroups().find((x) => x.key === key);
+    if (!g) return;
+    const touched = new Set();
+    for (const l of g.lines) { l.recipe.ingredients[l.idx].removed = true; touched.add(l.recipe); }
+    for (const r of touched) await S.put('recipes', r);
+    lastDeleted = { name: g.name, lines: g.lines.map((l) => ({ recipeId: l.recipe.id, idx: l.idx })) };
+    renderAll();
+    $('#needsStatus').innerHTML = `Deleted “${esc(g.name)}” from ${g.lines.length} recipe line${g.lines.length === 1 ? '' : 's'} (${esc([...touched].map((r) => r.title).join(', '))}). <button type="button" class="btn small" id="needsUndo">Undo</button>`;
+  }
+  async function undoNeedsDelete() {
+    if (!lastDeleted) return;
+    const touched = new Set();
+    for (const { recipeId, idx } of lastDeleted.lines) {
+      const r = state.recipes.find((x) => x.id === recipeId);
+      if (r && r.ingredients[idx]) { delete r.ingredients[idx].removed; touched.add(r); }
+    }
+    for (const r of touched) await S.put('recipes', r);
+    $('#needsStatus').textContent = `Restored “${lastDeleted.name}”.`;
+    lastDeleted = null;
+    renderAll();
+  }
+
   function addAlias(itemId, word) {
     const it = itemById(itemId);
     if (!it || (it.aliases || []).some((a) => P.fold(a) === P.fold(word))) return;
@@ -917,11 +944,21 @@
     try { localStorage.setItem('mp-tab', name); } catch (e) { /* ignore */ }
   }
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove]');
+    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo');
     if (!t) return;
     const d = t.dataset;
     if (d.tab) { e.preventDefault(); switchTab(d.tab); return; }
     if (d.edititem) { openItemEditor(d.edititem); return; }
+    if (t.id === 'needsUndo') { await undoNeedsDelete(); return; }
+    if (d.needsdel != null) {
+      // Ask for a second click first, like other deletes in the app.
+      if (t.dataset.armed !== '1') {
+        t.dataset.armed = '1'; t.textContent = 'Click again to delete';
+        setTimeout(() => { if (t.isConnected) { t.dataset.armed = ''; t.textContent = 'Delete from recipes'; } }, 4000);
+        return;
+      }
+      await deleteNeeds(d.needsdel); return;
+    }
     if (t.hasAttribute('data-ie-remove')) { if ($('#ieSizes').children.length > 1) t.closest('.ie-size').remove(); else $('#ieMsg').innerHTML = '<span class="warn">An item needs at least one package size.</span>'; return; }
     if (d.psort) {
       priceSort = priceSort.key === d.psort ? { key: d.psort, dir: -priceSort.dir } : { key: d.psort, dir: 1 };
