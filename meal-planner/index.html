@@ -16,6 +16,7 @@
       <button role="tab" data-tab="recipes" class="active">Recipes</button>
       <button role="tab" data-tab="plan">Plan <span class="badge" id="planCount">0</span></button>
       <button role="tab" data-tab="list">Shopping list <span class="badge" id="listTotal">$0</span></button>
+      <button role="tab" data-tab="needs">Needs store item <span class="badge" id="needsCount">0</span></button>
       <button role="tab" data-tab="prices">Prices &amp; pantry</button>
     </nav>
   </header>
@@ -114,6 +115,17 @@
         <textarea id="copyText" rows="8" readonly></textarea>
       </div>
       <div id="shoppingList"></div>
+    </section>
+
+    <!-- NEEDS A STORE ITEM -->
+    <section id="tab-needs" class="tab">
+      <h2>Ingredients without a store item</h2>
+      <p class="hint">These recipe lines didn't match anything in the price list, so they aren't priced or put on the shopping list. Lines that say the same thing are grouped. Choose a store item to fix every line in the group at once, mark it as <em>Not a shopping item</em> (water, or something you never buy), or add it as a new ingredient.</p>
+      <div class="toolbar">
+        <input type="search" id="needsSearch" placeholder="Filter ingredients…" autocomplete="off">
+        <label class="check"><input type="checkbox" id="needsPlanOnly"> only recipes in my plan</label>
+      </div>
+      <div id="needsList"></div>
     </section>
 
     <!-- PRICES & PANTRY -->

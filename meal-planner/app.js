@@ -679,14 +679,39 @@
   }
 
   // ---------- Prices & pantry ----------
+  // Click a column heading to sort by it; click again to reverse. Remembered in this browser.
+  let priceSort = { key: 'section', dir: 1 };
+  try { const v = JSON.parse(localStorage.getItem('mp-price-sort') || 'null'); if (v && v.key) priceSort = v; } catch (e) { /* ignore */ }
+  const PRICE_COLS = [['have', 'Have'], ['item', 'Item'], ['section', 'Section', 'hide-sm'], ['package', 'Package'], ['price', 'Price', 'num']];
+  function priceCompare(key) {
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    const sec = (i) => { const k = SECTION_ORDER.indexOf(i.cat); return k < 0 ? 99 : k; };
+    return {
+      have: (a, b) => (state.pantry.has(b.id) - state.pantry.has(a.id)) || sec(a) - sec(b) || byName(a, b),
+      item: byName,
+      section: (a, b) => sec(a) - sec(b) || byName(a, b),
+      // Package size: weights and volumes (grams ≈ millilitres) smallest first, then counted items.
+      package: (a, b) => ((a.base === 'each') - (b.base === 'each')) || a.pkg.size - b.pkg.size || byName(a, b),
+      price: (a, b) => a.pkg.price - b.pkg.price || byName(a, b),
+    }[key] || ((a, b) => sec(a) - sec(b) || byName(a, b));
+  }
+  function priceHeader() {
+    return PRICE_COLS.map(([key, label, cls]) => {
+      const on = priceSort.key === key;
+      const aria = on ? ` aria-sort="${priceSort.dir > 0 ? 'ascending' : 'descending'}"` : '';
+      const arrow = on ? (priceSort.dir > 0 ? '▲' : '▼') : '↕';
+      return `<th class="${cls || ''}"${aria}><button type="button" class="th-sort" data-psort="${key}" title="Sort by ${label.toLowerCase()}">${label} <span class="arrow" aria-hidden="true">${arrow}</span></button></th>`;
+    }).join('') + '<th></th>';
+  }
+
   function renderPrices() {
     const q = P.fold($('#priceSearch').value);
     const onlyPantry = $('#pantryOnly').checked;
     const onlySeason = $('#seasonOnly').checked;
     const items = state.catalog
       .filter((i) => (!q || P.fold(i.name + ' ' + (i.aliases || []).join(' ')).includes(q)) && (!onlyPantry || state.pantry.has(i.id)) && (!onlySeason || isInSeason(i)))
-      .sort((a, b) => (SECTION_ORDER.indexOf(a.cat) - SECTION_ORDER.indexOf(b.cat)) || a.name.localeCompare(b.name));
-    $('#priceTable').innerHTML = `<div class="table-wrap"><table><thead><tr><th>Have</th><th>Item</th><th class="hide-sm">Section</th><th>Package</th><th class="num">Price</th><th></th></tr></thead><tbody>
+      .sort((a, b) => priceSort.dir * priceCompare(priceSort.key)(a, b));
+    $('#priceTable').innerHTML = `<div class="table-wrap"><table><thead><tr>${priceHeader()}</tr></thead><tbody>
       ${items.map((i) => {
         const custom = state.custom.some((c) => c.id === i.id);
         const edited = !!state.overrides[i.id];
@@ -705,6 +730,53 @@
       }).join('')}</tbody></table></div>`;
   }
 
+  // ---------- Ingredients that still need a store item ----------
+  // A line needs one when nothing in the price list matched it and you haven't marked it
+  // "Not a shopping item" (water and the like are skipped automatically).
+  const needsKey = (ing) => P.fold(ing.name || ing.raw || '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() || P.fold(ing.raw || '');
+  function needsGroups() {
+    const inPlan = new Set(state.plan.map((p) => p.recipeId));
+    const planOnly = $('#needsPlanOnly') && $('#needsPlanOnly').checked;
+    const groups = new Map();
+    for (const r of state.recipes) {
+      if (planOnly && !inPlan.has(r.id)) continue;
+      r.ingredients.forEach((ing, idx) => {
+        if (ing.header || ing.removed || ing.free || ing.itemId === '__none' || itemFor(ing)) return;
+        const key = needsKey(ing);
+        if (!groups.has(key)) groups.set(key, { key, name: (ing.name || ing.raw || '').trim(), lines: [] });
+        groups.get(key).lines.push({ recipe: r, idx, raw: ing.raw });
+      });
+    }
+    return [...groups.values()].sort((a, b) => b.lines.length - a.lines.length || a.name.localeCompare(b.name));
+  }
+  function renderNeeds() {
+    const all = needsGroups();
+    $('#needsCount').textContent = all.length;
+    const q = P.fold($('#needsSearch').value);
+    const groups = q ? all.filter((g) => P.fold(g.name + ' ' + g.lines.map((l) => l.raw + ' ' + l.recipe.title).join(' ')).includes(q)) : all;
+    const el = $('#needsList');
+    if (!all.length) { el.innerHTML = `<div class="empty">${state.recipes.length ? 'Every ingredient has a store item.' : 'No recipes yet.'}</div>`; return; }
+    if (!groups.length) { el.innerHTML = '<div class="empty">Nothing matches that filter.</div>'; return; }
+    const options = [...state.catalog].sort((a, b) => a.name.localeCompare(b.name)).map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join('');
+    el.innerHTML = `<p class="hint">${groups.length} ingredient${groups.length === 1 ? '' : 's'}, ${groups.reduce((t, g) => t + g.lines.length, 0)} recipe line${groups.reduce((t, g) => t + g.lines.length, 0) === 1 ? '' : 's'}.</p>
+      <div class="table-wrap"><table><thead><tr><th>Ingredient</th><th>Where it's used</th><th>Fix</th></tr></thead><tbody>
+      ${groups.map((g) => `<tr>
+        <td><span class="iname">${esc(g.name)}</span>${g.lines.length > 1 ? ` <span class="badge">${g.lines.length}</span>` : ''}</td>
+        <td><ul class="needs-lines">${g.lines.map((l) => `<li><button type="button" data-open="${l.recipe.id}" title="Review this recipe">${esc(l.recipe.title)}</button>: ${esc(l.raw)}</li>`).join('')}</ul></td>
+        <td><div class="needs-actions">
+          <select data-needs="${esc(g.key)}" aria-label="Store item for ${esc(g.name)}"><option value="">Choose a store item…</option><option value="__none">Not a shopping item</option>${options}</select>
+          <button type="button" class="btn small" data-newitem="${esc(g.key)}">Add as new ingredient</button>
+        </div></td>
+      </tr>`).join('')}</tbody></table></div>`;
+  }
+  // Apply a choice to every line in a group.
+  async function fixNeeds(key, itemId) {
+    const touched = new Set();
+    for (const g of needsGroups()) if (g.key === key) for (const l of g.lines) { l.recipe.ingredients[l.idx].itemId = itemId; touched.add(l.recipe); }
+    for (const r of touched) await S.put('recipes', r);
+    renderAll();
+  }
+
   // ---------- render all ----------
   function renderAll(dialogToo = true) {
     $('#planCount').textContent = state.plan.length;
@@ -714,6 +786,7 @@
     renderPlan();
     renderList();
     renderPrices();
+    renderNeeds();
     if (dialogToo && $('#recipeDialog').open) renderDialog();
   }
 
@@ -724,10 +797,31 @@
     try { localStorage.setItem('mp-tab', name); } catch (e) { /* ignore */ }
   }
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm]');
+    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem]');
     if (!t) return;
     const d = t.dataset;
     if (d.tab) { e.preventDefault(); switchTab(d.tab); return; }
+    if (d.psort) {
+      priceSort = priceSort.key === d.psort ? { key: d.psort, dir: -priceSort.dir } : { key: d.psort, dir: 1 };
+      try { localStorage.setItem('mp-price-sort', JSON.stringify(priceSort)); } catch (err) { /* ignore */ }
+      renderPrices();
+      const btn = document.querySelector(`[data-psort="${d.psort}"]`); if (btn) btn.focus();
+      return;
+    }
+    if (d.newitem) {
+      // Start the "Add a new ingredient" form with this name; once added, matching lines pick it up.
+      const g = needsGroups().find((x) => x.key === d.newitem);
+      const name = g ? g.name.replace(/^./, (c) => c.toUpperCase()) : d.newitem;
+      switchTab('prices');
+      const form = $('#addItemForm');
+      form.closest('details').open = true;
+      form.elements.name.value = name;
+      form.elements.aliases.value = d.newitem;
+      form.elements.size.focus();
+      form.scrollIntoView({ block: 'center' });
+      $('#dataStatus').textContent = `Fill in the package and price for “${name}”, then click Add item. Recipe lines saying “${d.newitem}” will use it.`;
+      return;
+    }
     if (d.open) { openRecipe(d.open); return; }
     if (d.plan) { if (!state.plan.some((p) => p.recipeId === d.plan)) state.plan.push({ recipeId: d.plan, scale: 1 }); await savePrefs(); renderAll(); return; }
     if (d.unplan) { state.plan = state.plan.filter((p) => p.recipeId !== d.unplan); await savePrefs(); renderAll(); return; }
@@ -742,6 +836,7 @@
   });
   document.addEventListener('change', async (e) => {
     const t = e.target; const d = t.dataset;
+    if (d.needs != null && t.value) { await fixNeeds(d.needs, t.value); return; }
     if (d.scale) { const p = state.plan.find((x) => x.recipeId === d.scale); p.scale = +t.value; await savePrefs(); renderAll(); return; }
     if (d.got) { t.checked ? state.checked.add(d.got) : state.checked.delete(d.got); await savePrefs(); renderList(); return; }
     if (d.pantry) { t.checked ? state.pantry.add(d.pantry) : state.pantry.delete(d.pantry); await savePrefs(); renderAll(); return; }
@@ -813,6 +908,8 @@
   $('#priceSearch').addEventListener('input', renderPrices);
   $('#pantryOnly').addEventListener('change', renderPrices);
   $('#seasonOnly').addEventListener('change', renderPrices);
+  $('#needsSearch').addEventListener('input', renderNeeds);
+  $('#needsPlanOnly').addEventListener('change', renderNeeds);
   $('#includeOptional').addEventListener('change', async (e) => { state.includeOptional = e.target.checked; await savePrefs(); renderAll(); });
   $('#clearChecked').addEventListener('click', async () => { state.checked.clear(); await savePrefs(); renderList(); });
   // Printing is blocked when the app runs inside another page (e.g. a hosted preview).
