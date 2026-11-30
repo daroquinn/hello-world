@@ -18,7 +18,11 @@ Calendars supported out of the box (edit `config/sources.json`, or use the
 | City of Austin (`austintexas.gov/events?...`) | listing page, any filter combination, first 3 pages |
 | Austin Chronicle (`calendar.austinchronicle.com/austin/EventSearch?...`) | listing page, any filter combination, first 3 pages |
 | Lite + Brite (`liteandbriteatx.com`) | the site root = latest weekly newsletter; a post URL = that post |
-| Anything else | an `.ics` feed, or any page with schema.org Event data |
+| Austin Sister Cities (`austinsistercities.com/events`) | the site's Squarespace event feed |
+| Capital Area Master Naturalists (`camn.org/camn-calendar/`) | the Google Calendar embedded in the page, including repeating events |
+| KUT (`kut.org/tags/kut-events`) | KUT's event-announcement articles; date and time are read from the article text |
+| Community Impact (`communityimpact.com/austin/calendar/`) | schema.org event data on the page |
+| Anything else | an `.ics` feed, a Squarespace events page, a page with an embedded Google Calendar, or any page with schema.org Event data |
 
 `chrome-distiller://…` (Chrome reader-mode) links are fine to paste: the real
 page URL is pulled out of them.

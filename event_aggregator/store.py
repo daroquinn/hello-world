@@ -25,6 +25,10 @@ DEFAULT_SOURCES = [
         # The site root always resolves to the latest weekly newsletter.
         "url": "https://liteandbriteatx.com/",
     },
+    {"name": "Austin Sister Cities", "url": "https://www.austinsistercities.com/events"},
+    {"name": "Capital Area Master Naturalists", "url": "https://camn.org/camn-calendar/"},
+    {"name": "KUT", "url": "https://www.kut.org/tags/kut-events"},
+    {"name": "Community Impact", "url": "https://communityimpact.com/austin/calendar/"},
 ]
 
 CACHE_SECONDS = int(os.environ.get("CACHE_SECONDS", 30 * 60))

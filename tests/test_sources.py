@@ -4,8 +4,8 @@ from urllib.parse import parse_qs, urlparse
 from event_aggregator.gcal import api_body, template_link, to_ics
 from event_aggregator.models import LOCAL_TZ, Event
 from event_aggregator.sources import (
-    normalize_url, parse_austin_gov, parse_chronicle, parse_chronicle_when, parse_ics,
-    parse_jsonld_events, parse_lite_brite,
+    find_when_in_text, google_calendar_feeds, normalize_url, parse_austin_gov, parse_chronicle,
+    parse_chronicle_when, parse_ics, parse_jsonld_events, parse_lite_brite, parse_squarespace_json,
 )
 
 TODAY = date(2026, 11, 30)
@@ -114,7 +114,7 @@ def test_jsonld_and_ics():
 
     ics = ("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Fest\\, big\r\nDTSTART;VALUE=DATE:20261212\r\n"
            "DTEND;VALUE=DATE:20261214\r\nLOCATION:Park\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
-    [f] = parse_ics(ics, "S")
+    [f] = parse_ics(ics, "S", today=TODAY)
     assert f.title == "Fest, big" and f.start == date(2026, 12, 12) and f.end == date(2026, 12, 13)
 
 
@@ -131,4 +131,54 @@ def test_google_calendar_outputs():
     ics = to_ics([timed, allday])
     assert "DTSTART:20261211T020000Z" in ics and "DTSTART;VALUE=DATE:20261205" in ics
     assert "DTEND;VALUE=DATE:20261207" in ics
-    assert [x.title for x in parse_ics(ics, "S")] == ["Show", "Market"]
+    assert sorted(x.title for x in parse_ics(ics, "S", today=TODAY)) == ["Market", "Show"]
+
+
+def test_ics_recurrence_exdate_and_cancellation():
+    ics = "\r\n".join([
+        "BEGIN:VCALENDAR", "VERSION:2.0",
+        "BEGIN:VEVENT", "UID:a", "SUMMARY:Trail Workday",
+        "DTSTART;TZID=America/Chicago:20260904T090000", "DTEND;TZID=America/Chicago:20260904T110000",
+        "RRULE:FREQ=WEEKLY;BYDAY=FR", "EXDATE;TZID=America/Chicago:20261211T090000", "END:VEVENT",
+        "BEGIN:VEVENT", "UID:a", "SUMMARY:Trail Workday", "STATUS:CANCELLED",
+        "RECURRENCE-ID;TZID=America/Chicago:20261218T090000",
+        "DTSTART;TZID=America/Chicago:20261218T090000", "DTEND;TZID=America/Chicago:20261218T110000",
+        "END:VEVENT", "END:VCALENDAR", ""])
+    days = sorted(e.start for e in parse_ics(ics, "S", today=TODAY, horizon_days=30))
+    assert days == [dt(2026, 12, 4, 9), dt(2026, 12, 25, 9)]
+
+
+def test_nested_jsonld_and_all_day_spans():
+    html = """<script type="application/ld+json">{"@type":"CollectionPage","mainEntity":{"@type":"ItemList",
+      "itemListElement":[{"@type":"ListItem","item":{"@type":"Event","name":"Exhibit",
+        "startDate":"2026-11-05T06:00:00.000Z","endDate":"2026-12-03T05:59:59.999Z"}},
+      {"@type":"ListItem","item":{"@type":"Event","name":"Open Mic",
+        "startDate":"2026-11-03T00:30:00Z","endDate":"2026-12-01T02:30:00Z"}}]}}</script>"""
+    exhibit, mic = parse_jsonld_events(html, "S", "https://ex.com/")
+    assert (exhibit.start, exhibit.end) == (date(2026, 11, 5), date(2026, 12, 2))
+    assert (mic.start, mic.end) == (date(2026, 11, 2), date(2026, 11, 30))
+
+
+def test_embedded_google_calendar_feed():
+    html = '<iframe src="https://calendar.google.com/calendar/embed?src=abc%40group.calendar.google.com&#038;ctz=America%2FChicago">'
+    assert google_calendar_feeds(html) == [
+        "https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/public/basic.ics"]
+
+
+def test_squarespace_events():
+    data = {"upcoming": [{"title": "Supper Club", "startDate": 1796515200000, "endDate": 1796526000000,
+                          "fullUrl": "/events/2026/12/supper-club", "excerpt": "<p>Dinner</p>",
+                          "location": {"addressTitle": "Cafe", "addressLine1": "1 Main St", "addressLine2": "Austin, TX"}}],
+            "past": []}
+    [e] = parse_squarespace_json(data, "S", "https://www.austinsistercities.com/events")
+    assert e.title == "Supper Club" and e.url == "https://www.austinsistercities.com/events/2026/12/supper-club"
+    assert e.start == dt(2026, 12, 5, 18) and e.end == dt(2026, 12, 5, 21)
+    assert e.location == "Cafe, 1 Main St, Austin, TX" and e.description == "Dinner"
+
+
+def test_when_from_prose():
+    text = ("The annual Holiday Sing-Along is a free event from 5 to 8 p.m. Saturday, Dec. 5, on Congress "
+            "Avenue. Hosts lead a sing-along at 6 p.m.")
+    assert find_when_in_text("The holiday sing-along is Dec. 5", text, date(2026, 11, 12)) == (
+        dt(2026, 12, 5, 17), dt(2026, 12, 5, 20))
+    assert find_when_in_text("Trivia night, Sept. 30", "Come play.", date(2026, 8, 28)) == (date(2026, 9, 30), None)

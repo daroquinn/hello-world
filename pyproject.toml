@@ -2,7 +2,7 @@
 name = "austin-events-aggregator"
 version = "0.1.0"
 requires-python = ">=3.10"
-dependencies = ["flask>=3.0", "requests>=2.31", "beautifulsoup4>=4.12"]
+dependencies = ["flask>=3.0", "requests>=2.31", "beautifulsoup4>=4.12", "icalendar>=6.0", "recurring-ical-events>=3.0"]
 
 [project.optional-dependencies]
 gcal-api = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.2"]

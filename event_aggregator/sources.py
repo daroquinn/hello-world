@@ -4,8 +4,11 @@ Each source is just a URL. The parser is picked from the URL's host:
 
 * www.austintexas.gov/events ...  -> City of Austin Drupal event listing
 * liteandbriteatx.com/...         -> Lite + Brite newsletter (WordPress)
-* anything else                   -> generic: iCalendar feed, or schema.org
-                                     Event data (JSON-LD) embedded in the page
+* calendar.austinchronicle.com    -> Austin Chronicle event search
+* www.kut.org/tags/...            -> KUT event-announcement articles
+* anything else                   -> generic: an iCalendar feed, a Squarespace
+                                     events page, embedded Google Calendars,
+                                     or schema.org Event data (JSON-LD)
 
 ``chrome-distiller://`` (Chrome reader mode) links are unwrapped to the
 original page URL they point at.
@@ -14,12 +17,12 @@ from __future__ import annotations
 
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from html import unescape
 from typing import Callable
-from urllib.parse import parse_qs, parse_qsl, urlencode, urljoin, urlparse, urlunparse
-from zoneinfo import ZoneInfo
+from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urljoin, urlparse, urlunparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -72,6 +75,8 @@ def detect_kind(url: str) -> str:
         return "lite_brite"
     if host == "calendar.austinchronicle.com":
         return "chronicle"
+    if host.endswith("kut.org") and "/tags/" in urlparse(url).path:
+        return "kut"
     return "generic"
 
 
@@ -83,11 +88,13 @@ def fetch_source(name: str, url: str, fetch: Fetcher = default_fetch, max_pages:
             events = fetch_austin_gov(url, name, fetch, max_pages)
         elif kind == "lite_brite":
             events = fetch_lite_brite(url, name, fetch)
+        elif kind == "kut":
+            events = fetch_kut(url, name, fetch)
         elif kind == "chronicle":
             events = fetch_chronicle(url, name, fetch, max_pages)
         else:
             events = fetch_generic(url, name, fetch)
-        return SourceResult(name, url, events)
+        return SourceResult(name, url, upcoming(events))
     except requests.HTTPError as exc:
         code = exc.response.status_code if exc.response is not None else "?"
         hint = " (the site may block automated requests)" if code in (403, 429, 503) else ""
@@ -387,7 +394,7 @@ def fetch_chronicle(url: str, source: str, fetch: Fetcher, max_pages: int) -> li
     return events
 
 
-# ---------------------------------------------------------------- Generic
+# ---------------------------------------------------------------- schema.org JSON-LD
 
 def _parse_iso(value: str) -> datetime | date | None:
     if not value:
@@ -403,14 +410,35 @@ def _parse_iso(value: str) -> datetime | date | None:
 
 
 def _iter_jsonld(obj):
+    """Yield every dict in a JSON-LD tree (events can be nested anywhere)."""
     if isinstance(obj, list):
         for x in obj:
             yield from _iter_jsonld(x)
     elif isinstance(obj, dict):
         yield obj
-        for key in ("@graph", "itemListElement", "item", "subEvent"):
-            if key in obj:
-                yield from _iter_jsonld(obj[key])
+        for value in obj.values():
+            if isinstance(value, (dict, list)):
+                yield from _iter_jsonld(value)
+
+
+def _normalize_span(start, end):
+    """Midnight-to-midnight (or 23:59) datetimes are really all-day date ranges."""
+    if not isinstance(start, datetime) or end is None:
+        return start, end
+    s_local = start.astimezone(LOCAL_TZ)
+    if isinstance(end, datetime) and end - start > timedelta(hours=24):
+        # A multi-day run ("every Tuesday through Dec. 1") - show it as a date range.
+        return s_local.date(), end.astimezone(LOCAL_TZ).date()
+    if s_local.time() != datetime.min.time():
+        return start, end
+    e_local = end.astimezone(LOCAL_TZ)
+    if e_local.time() == datetime.min.time():
+        last = (e_local - timedelta(days=1)).date()
+    elif (e_local.hour, e_local.minute) == (23, 59):
+        last = e_local.date()
+    else:
+        return start, end
+    return s_local.date(), (last if last > s_local.date() else None)
 
 
 def _location_text(loc) -> str:
@@ -443,10 +471,11 @@ def parse_jsonld_events(html: str, source: str, base_url: str) -> list[Event]:
             start = _parse_iso(str(node.get("startDate", "")))
             if not start or not node.get("name"):
                 continue
+            start, end = _normalize_span(start, _parse_iso(str(node.get("endDate", ""))))
             events.append(Event(
                 title=unescape(str(node["name"])),
                 start=start,
-                end=_parse_iso(str(node.get("endDate", ""))),
+                end=end,
                 url=urljoin(base_url, str(node.get("url", base_url))),
                 location=_location_text(node.get("location")),
                 description=BeautifulSoup(unescape(str(node.get("description", ""))), "html.parser").get_text(" ", strip=True)[:500],
@@ -455,66 +484,151 @@ def parse_jsonld_events(html: str, source: str, base_url: str) -> list[Event]:
     return events
 
 
-def _unfold_ics(text: str) -> list[str]:
-    lines: list[str] = []
-    for raw in text.splitlines():
-        if raw.startswith((" ", "\t")) and lines:
-            lines[-1] += raw[1:]
-        else:
-            lines.append(raw)
-    return lines
+def _to_event_time(value) -> datetime | date:
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=LOCAL_TZ)
+    return value
 
 
-def _ics_unescape(v: str) -> str:
-    return v.replace("\\n", "\n").replace("\\N", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+def parse_ics(text: str, source: str, today: date | None = None, horizon_days: int = 60) -> list[Event]:
+    """Parse an iCalendar feed, expanding recurring events within the horizon."""
+    import icalendar
+    import recurring_ical_events
 
-
-def _ics_dt(params: str, value: str) -> datetime | date:
-    if len(value) == 8:
-        return datetime.strptime(value, "%Y%m%d").date()
-    if value.endswith("Z"):
-        return datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
-    tz = LOCAL_TZ
-    m = re.search(r"TZID=([^;:]+)", params)
-    if m:
-        try:
-            tz = ZoneInfo(m.group(1).strip('"'))
-        except Exception:  # noqa: BLE001
-            pass
-    return datetime.strptime(value, "%Y%m%dT%H%M%S").replace(tzinfo=tz)
-
-
-def parse_ics(text: str, source: str) -> list[Event]:
+    today = today or datetime.now(LOCAL_TZ).date()
+    cal = icalendar.Calendar.from_ical(text)
+    window_start = today - timedelta(days=1)
+    occurrences = recurring_ical_events.of(cal).between(window_start, today + timedelta(days=horizon_days))
     events = []
-    cur: dict | None = None
-    for line in _unfold_ics(text):
-        if line == "BEGIN:VEVENT":
-            cur = {}
-        elif line == "END:VEVENT" and cur is not None:
-            if "SUMMARY" in cur and "DTSTART" in cur:
-                end = cur.get("DTEND")
-                if end is not None and not isinstance(end, datetime):
-                    end = end - timedelta(days=1)  # iCalendar all-day DTEND is exclusive
-                    end = end if end > cur["DTSTART"] else None
-                events.append(Event(
-                    title=cur["SUMMARY"], start=cur["DTSTART"], end=end,
-                    url=cur.get("URL", ""), location=cur.get("LOCATION", ""),
-                    description=cur.get("DESCRIPTION", "")[:500], source=source,
-                ))
-            cur = None
-        elif cur is not None and ":" in line:
-            head, value = line.split(":", 1)
-            name, _, params = head.partition(";")
-            name = name.upper()
-            if name in ("DTSTART", "DTEND"):
-                try:
-                    cur[name] = _ics_dt(params, value)
-                except ValueError:
-                    pass
-            elif name in ("SUMMARY", "LOCATION", "DESCRIPTION", "URL"):
-                cur[name] = _ics_unescape(value)
+    for comp in occurrences:
+        if comp.name != "VEVENT" or str(comp.get("STATUS", "")).upper() == "CANCELLED":
+            continue
+        title = str(comp.get("SUMMARY", "")).strip()
+        if not title or "DTSTART" not in comp:
+            continue
+        start = _to_event_time(comp.decoded("DTSTART"))
+        end = _to_event_time(comp.decoded("DTEND")) if "DTEND" in comp else None
+        if end is not None and not isinstance(end, datetime):
+            end = end - timedelta(days=1)  # iCalendar all-day DTEND is exclusive
+            end = end if end > start else None
+        desc = str(comp.get("DESCRIPTION", ""))
+        if "<" in desc:
+            desc = BeautifulSoup(desc, "html.parser").get_text(" ", strip=True)
+        events.append(Event(
+            title=title, start=start, end=end,
+            url=str(comp.get("URL", "")), location=str(comp.get("LOCATION", "")),
+            description=desc[:500], source=source,
+        ))
     return events
 
+
+# ---------------------------------------------------------------- Embedded Google Calendars
+
+def google_calendar_feeds(html: str) -> list[str]:
+    """Public iCal feed URLs for Google Calendars embedded in a page."""
+    feeds = []
+    for m in re.finditer(r"calendar\.google\.com/calendar/(?:u/\d+/)?embed\?([^\"'\s>]+)", html):
+        query = unescape(m.group(1)).replace("&#038;", "&")
+        for src in parse_qs(query).get("src", []):
+            feed = f"https://calendar.google.com/calendar/ical/{quote(src, safe='')}/public/basic.ics"
+            if feed not in feeds:
+                feeds.append(feed)
+    return feeds
+
+
+# ---------------------------------------------------------------- Squarespace
+
+def _sq_location(loc: dict) -> str:
+    if not isinstance(loc, dict):
+        return ""
+    return _join_unique(*(str(loc.get(k) or "") for k in ("addressTitle", "addressLine1", "addressLine2")))
+
+
+def parse_squarespace_json(data: dict, source: str, base_url: str) -> list[Event]:
+    events = []
+    for item in (data.get("upcoming") or []) + (data.get("items") or []) + (data.get("past") or []):
+        if not item.get("startDate") or not item.get("title"):
+            continue
+        start = datetime.fromtimestamp(int(item["startDate"]) / 1000, LOCAL_TZ)
+        end = datetime.fromtimestamp(int(item["endDate"]) / 1000, LOCAL_TZ) if item.get("endDate") else None
+        start, end = _normalize_span(start, end)
+        desc_html = item.get("excerpt") or item.get("body") or ""
+        desc = BeautifulSoup(desc_html, "html.parser").get_text(" ", strip=True)
+        events.append(Event(
+            title=unescape(item["title"]), start=start, end=end,
+            url=urljoin(base_url, item.get("fullUrl", "")), location=_sq_location(item.get("location")),
+            description=desc[:400], source=source, tags=item.get("categories") or [],
+        ))
+    return events
+
+
+def fetch_squarespace(url: str, source: str, fetch: Fetcher) -> list[Event]:
+    p = urlparse(url)
+    q = [(k, v) for k, v in parse_qsl(p.query) if k != "format"] + [("format", "json")]
+    data = fetch(urlunparse(p._replace(query=urlencode(q)))).json()
+    return parse_squarespace_json(data, source, url)
+
+
+# ---------------------------------------------------------------- KUT (event announcements as articles)
+
+_TIME_WORDS = re.compile(r"\b(\d{1,2}(?::\d{2})?)\s*(?:to|until|–|—)\s*(\d{1,2}(?::\d{2})?\s*[ap]\.m\.)", re.I)
+
+
+def find_when_in_text(title: str, text: str, published: date) -> datetime | date | tuple | None:
+    """Best-effort event date/time from prose like 'from 5 to 8 p.m. Saturday, Dec. 5'."""
+    for chunk in (title, text):
+        m = _DATE.search(chunk)
+        if not m:
+            continue
+        day = _resolve(_month(m.group(1)), int(m.group(2)), m.group(3), published)
+        if day < published - timedelta(days=3):
+            continue
+        prose = _TIME_WORDS.sub(r"\1-\2", text.replace("noon", "12 p.m."))
+        tm = re.search(rf"\b{_TIME}(?:\s*-\s*{_TIME})?", prose, re.I)
+        while tm and not re.search(r"[ap]\.m\.", tm.group(0), re.I):
+            tm = re.compile(rf"\b{_TIME}(?:\s*-\s*{_TIME})?", re.I).search(prose, tm.end())
+        times = _apply_times(day, tm.group(0)) if tm else None
+        return times or (day, None)
+    return None
+
+
+def parse_kut_article(html: str, url: str, source: str) -> Event | None:
+    soup = BeautifulSoup(html, "html.parser")
+    title_el = soup.find("meta", property="og:title")
+    desc_el = soup.find("meta", property="og:description") or soup.find("meta", attrs={"name": "description"})
+    title = (title_el or {}).get("content", "") if title_el else ""
+    desc = desc_el.get("content", "") if desc_el else ""
+    body = soup.select_one(".RichTextArticleBody, .ArticlePage-articleBody, article")
+    body_text = " ".join(body.get_text(" ").split())[:1500] if body else ""
+    m = re.search(r"/(\d{4}-\d{2}-\d{2})/", url)
+    published = date.fromisoformat(m.group(1)) if m else datetime.now(LOCAL_TZ).date()
+    when = find_when_in_text(title, f"{desc} {body_text}", published)
+    if not title or not when:
+        return None
+    start, end = when
+    title = re.sub(rf",?\s*(?:is\s+)?{_MON}\s+\d{{1,2}}\s*$", "", title).strip() or title
+    loc = re.search(r"\b(?:at|on)\s+((?:[A-Z][\w'’&.-]*\s?){1,6})", f"{desc}")
+    return Event(
+        title=title, start=start, end=end, url=url, source=source,
+        location=loc.group(1).strip() if loc else "", description=desc[:400],
+    )
+
+
+def fetch_kut(url: str, source: str, fetch: Fetcher, max_articles: int = 12) -> list[Event]:
+    soup = BeautifulSoup(fetch(url).text, "html.parser")
+    links: list[str] = []
+    for a in soup.select("[class*=Promo] [class*=title] a[href]"):
+        href = urljoin(url, a["href"])
+        if re.search(r"/\d{4}-\d{2}-\d{2}/", href) and href not in links:
+            links.append(href)
+    cutoff = datetime.now(LOCAL_TZ).date() - timedelta(days=90)
+    links = [h for h in links if date.fromisoformat(re.search(r"/(\d{4}-\d{2}-\d{2})/", h).group(1)) >= cutoff]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        pages = list(pool.map(lambda h: (h, fetch(h).text), links[:max_articles]))
+    return [e for h, html in pages if (e := parse_kut_article(html, h, source))]
+
+
+# ---------------------------------------------------------------- Generic
 
 def fetch_generic(url: str, source: str, fetch: Fetcher) -> list[Event]:
     resp = fetch(url)
@@ -522,9 +636,19 @@ def fetch_generic(url: str, source: str, fetch: Fetcher) -> list[Event]:
     text = resp.text
     if "text/calendar" in ctype or text.lstrip().startswith("BEGIN:VCALENDAR"):
         return parse_ics(text, source)
+    if "static1.squarespace.com" in text or "<!-- This is Squarespace. -->" in text:
+        try:
+            events = fetch_squarespace(url, source, fetch)
+            if events:
+                return events
+        except (requests.RequestException, ValueError):
+            pass
     events = parse_jsonld_events(text, source, url)
+    for feed in google_calendar_feeds(text):
+        events.extend(parse_ics(fetch(feed).text, source))
     if not events:
-        raise SourceError("no machine-readable events found on this page (needs an .ics feed or schema.org Event data)")
+        raise SourceError("no machine-readable events found on this page "
+                          "(needs an .ics feed, an embedded Google Calendar, or schema.org Event data)")
     return events
 
 

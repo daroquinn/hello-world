@@ -1,6 +1,8 @@
 flask>=3.0
 requests>=2.31
 beautifulsoup4>=4.12
+icalendar>=6.0
+recurring-ical-events>=3.0
 # Optional: one-click "Add directly" to Google Calendar from the desktop app
 google-api-python-client>=2.100
 google-auth-oauthlib>=1.2
