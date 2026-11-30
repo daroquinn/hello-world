@@ -1,0 +1,20 @@
+[project]
+name = "austin-events-aggregator"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["flask>=3.0", "requests>=2.31", "beautifulsoup4>=4.12"]
+
+[project.optional-dependencies]
+gcal-api = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.2"]
+
+[project.scripts]
+austin-events = "event_aggregator.__main__:main"
+
+[tool.setuptools]
+packages = ["event_aggregator"]
+
+[tool.setuptools.package-data]
+event_aggregator = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
