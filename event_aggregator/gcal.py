@@ -154,7 +154,7 @@ class GoogleCalendarClient:
         else:
             flow = InstalledAppFlow.from_client_secrets_file(str(self.credentials_file), SCOPES)
             creds = flow.run_local_server(port=0)  # opens a browser for Google sign-in
-        self.token_file.write_text(creds.to_json())
+        self.token_file.write_text(creds.to_json(), encoding="utf-8")
         return creds
 
     def insert(self, event: Event) -> str:

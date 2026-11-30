@@ -44,11 +44,11 @@ class Store:
     def sources(self) -> list[dict]:
         if not self.path.exists():
             self.save_sources(DEFAULT_SOURCES)
-        return json.loads(self.path.read_text())
+        return json.loads(self.path.read_text(encoding="utf-8"))
 
     def save_sources(self, sources: list[dict]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(sources, indent=2) + "\n")
+        self.path.write_text(json.dumps(sources, indent=2) + "\n", encoding="utf-8")
         self._cache = None
 
     def add_source(self, name: str, url: str) -> None:

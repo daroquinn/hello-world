@@ -89,10 +89,10 @@ summary{cursor:pointer;color:var(--muted);font-size:13px}
 <main id="list">
 {% for day, evs in days %}
   <section class="dayblock" data-day="{{ day.isoformat() }}">
-  <div class="day">{{ day.strftime('%A, %B %-d') }}</div>
+  <div class="day">{{ day|day }}</div>
   {% for e in evs %}
   <article class="ev" data-ongoing="{{ 1 if e.multi_day else 0 }}" data-src="{{ e.source }}" data-day="{{ day.isoformat() }}" data-text="{{ (e.title ~ ' ' ~ e.location ~ ' ' ~ e.description)|lower }}">
-    <div class="time">{% if e.all_day and e.multi_day %}{% if e.day < today %}Ongoing{% else %}All day{% endif %}<br>thru {{ e.last_day.strftime('%b %-d') }}{% elif e.all_day %}All day{% else %}{{ e.start.strftime('%-I:%M %p') }}{% if e.end %}<br>– {{ e.end.strftime('%-I:%M %p') }}{% endif %}{% endif %}</div>
+    <div class="time">{% if e.all_day and e.multi_day %}{% if e.day < today %}Ongoing{% else %}All day{% endif %}<br>thru {{ e.last_day|short }}{% elif e.all_day %}All day{% else %}{{ e.start|time }}{% if e.end %}<br>– {{ e.end|time }}{% endif %}{% endif %}</div>
     <div>
       <a class="title" href="{{ e.url or '#' }}" target="_blank" rel="noopener">{{ e.title }}</a><span class="src">{{ e.source }}</span>
       {% if e.location %}<div class="meta">📍 {{ e.location }}</div>{% endif %}

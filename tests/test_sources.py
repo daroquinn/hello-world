@@ -182,3 +182,19 @@ def test_when_from_prose():
     assert find_when_in_text("The holiday sing-along is Dec. 5", text, date(2026, 11, 12)) == (
         dt(2026, 12, 5, 17), dt(2026, 12, 5, 20))
     assert find_when_in_text("Trivia night, Sept. 30", "Come play.", date(2026, 8, 28)) == (date(2026, 9, 30), None)
+
+
+def test_page_renders_with_portable_date_formats():
+    from pathlib import Path
+
+    from event_aggregator.render import render_index
+    from event_aggregator.sources import SourceResult
+
+    timed = Event("Show", dt(2030, 12, 10, 20, 5), "S", end=dt(2030, 12, 10, 22))
+    allday = Event("Market", date(2030, 12, 5), "S", end=date(2030, 12, 7))
+    html = render_index([allday, timed], [SourceResult("S", "https://ex.com", [timed, allday])], static=True)
+    assert "8:05 PM" in html and "Tuesday, December 10" in html and "thru Dec 7" in html
+    # "%-d"/"%-I" crash strftime on Windows.
+    pkg = Path(__file__).parent.parent / "event_aggregator"
+    for f in list(pkg.glob("*.py")) + list(pkg.glob("templates/*.html")):
+        assert "%-" not in f.read_text(encoding="utf-8"), f

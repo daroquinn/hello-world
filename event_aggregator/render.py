@@ -17,6 +17,22 @@ _env = Environment(
 )
 
 
+# Portable date formatting: strftime has no portable "no leading zero" flag (Windows lacks it).
+def fmt_time(value: datetime) -> str:
+    return f"{value.hour % 12 or 12}:{value:%M} {value:%p}"
+
+
+def fmt_day(value) -> str:
+    return f"{value:%A, %B} {value.day}"
+
+
+def fmt_short(value) -> str:
+    return f"{value:%b} {value.day}"
+
+
+_env.filters.update(time=fmt_time, day=fmt_day, short=fmt_short)
+
+
 def render_index(events: list[Event], results: list[SourceResult], *, static: bool,
                  api_enabled: bool = False, prefix: str = "") -> str:
     local = []
@@ -25,12 +41,13 @@ def render_index(events: list[Event], results: list[SourceResult], *, static: bo
             e = Event(**{**e.__dict__, "start": e.start.astimezone(LOCAL_TZ),
                          "end": e.end.astimezone(LOCAL_TZ) if e.end else None})
         local.append(e)
-    today = datetime.now(LOCAL_TZ).date()
+    now = datetime.now(LOCAL_TZ)
+    today = now.date()
     # Ongoing multi-day events are listed under today rather than their past start.
     shown = sorted(local, key=lambda e: (max(e.day, today), e.multi_day, e.all_day, e.sort_key))
     days = [(d, list(g)) for d, g in groupby(shown, key=lambda e: max(e.day, today))]
     return _env.get_template("index.html").render(
         events=local, results=results, days=days, today=today, static=static, api_enabled=api_enabled,
         prefix=prefix, gcal_link=template_link,
-        generated=datetime.now(LOCAL_TZ).strftime("%b %-d, %-I:%M %p"),
+        generated=f"{fmt_short(now)}, {fmt_time(now)}",
     )
