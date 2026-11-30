@@ -150,7 +150,7 @@
   add({ id: 'nopales', name: 'Nopales (cactus paddles)', cat: 'Produce', base: 'g', sold: 'weight', pkg: { size: 454, label: 'per lb (cleaned)', price: 2.49 }, conv: { each: 90, cup: 150 }, aliases: ['nopales', 'nopalitos', 'cactus paddles', 'prickly pear'] });
   add({ id: 'jalapeno', name: 'Jalapeños', cat: 'Produce', base: 'each', unitLabel: 'jalapeños', pkg: { size: 1, label: 'each (loose)', price: 0.1 }, conv: { g: 1 / 20 }, aliases: ['jalapenos', 'jalapeno', 'jalapeno pepper', 'jalapeno chile'], perish: 0.6 });
   add({ id: 'poblano', name: 'Poblano peppers', cat: 'Produce', base: 'each', unitLabel: 'poblanos', pkg: { size: 1, label: 'each (loose)', price: 0.45 }, conv: { g: 1 / 120 }, aliases: ['poblanos', 'poblano', 'poblano pepper', 'poblano chile', 'pasilla'], perish: 0.6 });
-  add({ id: 'green_bell_pepper', name: 'Green bell pepper', cat: 'Produce', base: 'each', pkg: { size: 1, label: 'each', price: 0.79 }, conv: { g: 1 / 170 }, aliases: ['green bell pepper', 'green pepper'] });
+  add({ id: 'green_bell_pepper', name: 'Green bell pepper', cat: 'Produce', base: 'each', pkgs: [{ size: 1, label: 'each', price: 0.72, url: 'https://www.heb.com/product-detail/fresh-green-bell-pepper/374700' }, { size: 3, label: '3-count bag', price: 2.15, url: 'https://www.heb.com/product-detail/fresh-green-bell-peppers-3-ct/1943983' }], conv: { g: 1 / 170, cup: 1 / 1.3 }, aliases: ['green bell pepper', 'green bell peppers', 'green pepper', 'green peppers', 'green capsicum'] });
   add({ id: 'sweet_potatoes', name: 'Sweet potatoes', cat: 'Produce', base: 'g', sold: 'weight', pkg: { size: 454, label: 'per lb (loose)', price: 1.28 }, conv: { each: 300, cup: 135 }, aliases: ['sweet potatoes', 'sweet potato', 'yams', 'yam'], perish: 0.4 });
   add({ id: 'turnips', name: 'Turnips', cat: 'Produce', base: 'g', sold: 'weight', pkg: { size: 454, label: 'per lb (loose)', price: 1.48 }, conv: { each: 200, cup: 130 }, aliases: ['turnips', 'turnip', 'turnip greens'], perish: 0.5 });
   add({ id: 'sunchokes', name: 'Sunchokes', cat: 'Produce', base: 'g', sold: 'weight', pkg: { size: 454, label: 'per lb', price: 3.98 }, conv: { cup: 150, each: 50 }, aliases: ['sunchokes', 'sunchoke', 'jerusalem artichokes'], note: 'Not always stocked.' });
@@ -182,6 +182,49 @@
   add({ id: 'canned_tomatoes', name: 'Canned tomatoes', cat: 'Pantry', base: 'each', unitLabel: 'cans', pkg: { size: 1, label: '14.5 oz can', price: 1.08 }, conv: { can: 1, g: 1 / 411, cup: 1 / 1.75 }, aliases: ['canned tomatoes', 'diced tomatoes', 'crushed tomatoes', 'whole peeled tomatoes', 'tomato sauce', 'canned diced tomatoes', 'fire-roasted tomatoes'] });
   add({ id: 'corn_tortillas', name: 'Corn tortillas', cat: 'Refrigerated', base: 'each', unitLabel: 'tortillas', pkg: { size: 30, label: '30 ct pack', price: 2.48 }, aliases: ['corn tortillas', 'corn tortilla'], perish: 0.5 });
   add({ id: 'flour_tortillas', name: 'Flour tortillas', cat: 'Refrigerated', base: 'each', unitLabel: 'tortillas', pkg: { size: 10, label: '10 ct pack', price: 2.48 }, aliases: ['flour tortillas', 'flour tortilla', 'tortillas'], perish: 0.5 });
+
+  // ---------- Added from your H-E-B list (prices and links you supplied) ----------
+  const U = (path) => 'https://www.heb.com/product-detail/' + path;
+  // Pantry & canned
+  add({ id: 'apple_cider', name: 'Apple cider (juice)', cat: 'Pantry', base: 'ml', pkg: { size: 1893, label: '64 oz jug', price: 3.48, url: U('h-e-b-100-juice-spiced-apple-cider-64-oz/1916550') }, aliases: ['apple cider', 'spiced apple cider', 'fresh apple cider', 'sweet apple cider'], perish: 0.4 });
+  add({ id: 'orange_liqueur', name: 'Orange liqueur / orange extract', cat: 'Pantry', base: 'ml', pkg: { size: 59, label: '2 oz bottle (pure orange extract)', price: 4.38, url: U('central-market-pure-orange-extract-2-oz/977793') }, aliases: ['orange liqueur', 'triple sec', 'cointreau', 'grand marnier', 'curacao', 'orange extract', 'pure orange extract'], perish: 0.05, note: 'This is orange extract, which is much stronger than liqueur: use about 1/2 tsp extract per tablespoon of liqueur.' });
+  add({ id: 'pinto_beans', name: 'Pinto beans (dried)', cat: 'Pantry', base: 'g', pkg: { size: 454, label: '1 lb bag', price: 1.24, url: U('h-e-b-pinto-beans-16-oz/125713') }, conv: { cup: 190, can: 100 }, aliases: ['pinto beans', 'dried pinto beans', 'pintos', 'frijoles'], perish: 0.05, note: 'Dried. 1 lb makes about 6 cups cooked; a 15 oz can is about 100 g dried.' });
+  add({ id: 'chipotles_adobo', name: 'Chipotles in adobo', cat: 'Pantry', base: 'g', pkg: { size: 198, label: '7 oz can', price: 1.83, url: U('la-costena-chipotle-peppers-in-adobo-sauce-7-oz/193660') }, conv: { each: 12, tbsp: 16, can: 198 }, aliases: ['chipotles in adobo', 'chipotle peppers in adobo', 'chipotle peppers in adobo sauce', 'chipotle chiles in adobo', 'chipotle in adobo', 'chipotle peppers', 'chipotle chiles', 'chipotle chile', 'chipotles', 'adobo sauce'], perish: 0.3 });
+  add({ id: 'better_than_bouillon', name: 'Better Than Bouillon (vegetable)', cat: 'Pantry', base: 'g', pkg: { size: 227, label: '8 oz jar', price: 5.12, url: U('better-than-bouillon-premium-seasoned-vegetable-base-8-oz/228703') }, conv: { tsp: 6, tbsp: 18 }, aliases: ['better than bouillon', 'vegetable base', 'vegetable bouillon base', 'bouillon base', 'bouillon paste', 'vegetable bouillon'], perish: 0.1 });
+  add({ id: 'panko', name: 'Panko breadcrumbs', cat: 'Pantry', base: 'g', pkg: { size: 227, label: '8 oz canister', price: 1.85, url: U('h-e-b-japanese-style-panko-bread-crumbs-plain-8-oz/1599121') }, conv: { cup: 50 }, aliases: ['panko', 'panko breadcrumbs', 'panko bread crumbs', 'japanese breadcrumbs'], perish: 0.05 });
+  add({ id: 'breadcrumbs', name: 'Italian breadcrumbs', cat: 'Pantry', base: 'g', pkg: { size: 425, label: '15 oz canister', price: 1.27, url: U('hill-country-fare-italian-bread-crumbs-15-oz/1868713') }, conv: { cup: 110 }, aliases: ['italian breadcrumbs', 'italian bread crumbs', 'italian-style breadcrumbs', 'seasoned breadcrumbs', 'dried breadcrumbs', 'dry breadcrumbs', 'breadcrumbs', 'bread crumbs'], perish: 0.05 });
+  add({ id: 'pineapple_chunks', name: 'Pineapple chunks (canned)', cat: 'Canned', base: 'g', pkg: { size: 567, label: '20 oz can', price: 1.59, url: U('hill-country-fare-no-sugar-added-pineapple-chunks-20-oz/126331') }, conv: { cup: 165, can: 567 }, aliases: ['pineapple chunks', 'canned pineapple chunks', 'canned pineapple', 'pineapple tidbits'], perish: 0.1 });
+  add({ id: 'crushed_pineapple', name: 'Crushed pineapple (canned)', cat: 'Canned', base: 'g', pkg: { size: 567, label: '20 oz can', price: 1.59, url: U('hill-country-fare-no-sugar-added-crushed-pineapple-20-oz/127427') }, conv: { cup: 250, can: 567 }, aliases: ['crushed pineapple', 'canned crushed pineapple'], perish: 0.1 });
+  add({ id: 'coconut_milk', name: 'Coconut milk (canned)', cat: 'International', base: 'ml', pkg: { size: 400, label: '13.5 oz can', price: 1.98 }, conv: { can: 400 }, aliases: ['coconut milk', 'full-fat coconut milk', 'light coconut milk', 'coconut cream'], perish: 0.1 });
+
+  // Dressings, vinegars, olives
+  add({ id: 'red_wine_vinegar', name: 'Red wine vinegar', cat: 'Dressings', base: 'ml', pkg: { size: 500, label: '16.9 oz bottle', price: 2.89, url: U('h-e-b-red-wine-vinegar-16-9-oz/1778967') }, aliases: ['red wine vinegar'], perish: 0.05 });
+  add({ id: 'sherry_vinegar', name: 'Sherry vinegar', cat: 'Dressings', base: 'ml', pkg: { size: 370, label: '12.5 oz bottle', price: 6.18, url: U('la-bodega-moscatel-reserve-sherry-vinegar-12-5-oz/6142545') }, aliases: ['sherry vinegar', 'moscatel vinegar'], perish: 0.05 });
+  add({ id: 'kalamata', name: 'Kalamata olives (sliced, with herbs)', cat: 'Dressings', base: 'g', pkg: { size: 269, label: '9.5 oz jar', price: 3.63, url: U('h-e-b-ode-to-olives-sliced-kalamata-olives-with-herbs-9-5-oz/1734229') }, conv: { cup: 135, each: 4 }, aliases: ['kalamata olives', 'kalamata', 'greek olives', 'kalamatas'], perish: 0.2 });
+  add({ id: 'black_olives', name: 'Black olives (pitted)', cat: 'Dressings', base: 'g', pkg: { size: 170, label: '6 oz can', price: 1.5, url: U('h-e-b-ode-to-olives-large-ripe-pitted-black-olives-6-oz/1655278') }, conv: { cup: 135, each: 4, can: 170 }, aliases: ['black olives', 'ripe olives', 'pitted black olives', 'sliced black olives', 'olives'], perish: 0.2 });
+  add({ id: 'capers', name: 'Capers (non-pareil)', cat: 'Dressings', base: 'g', pkgs: [{ size: 64, label: '2.25 oz jar', price: 2.1, url: U('h-e-b-non-pareil-capers-2-25-oz/670859') }, { size: 454, label: '16 oz jar', price: 8.24, url: U('mezzetta-imported-non-pareil-capers-16-oz/177229') }], conv: { tbsp: 9, cup: 140 }, aliases: ['capers', 'caper', 'nonpareil capers', 'non-pareil capers', 'caper berries'], perish: 0.1 });
+
+  // Deli
+  add({ id: 'gruyere', name: 'Gruyère', cat: 'Deli', base: 'g', pkg: { size: 272, label: '~0.6 lb piece', price: 8.99, url: U('ammerlander-german-gruyere-cheese-avg-0-6-lb/2389509') }, conv: { cup: 100 }, aliases: ['gruyere', 'gruyere cheese', 'comte', 'emmental', 'swiss cheese'], perish: 0.5 });
+  add({ id: 'soy_chorizo', name: 'Chorizo (plant-based)', cat: 'Deli', base: 'g', pkg: { size: 312, label: '11 oz pack', price: 2.49, url: U('reynaldo-s-soy-chorizo-11-oz/16929539') }, conv: { cup: 220 }, aliases: ['soy chorizo', 'soyrizo', 'plant-based chorizo', 'vegan chorizo', 'vegetarian chorizo', 'chorizo'], perish: 0.7 });
+  add({ id: 'queso_fresco', name: 'Queso fresco', cat: 'Deli', base: 'g', pkgs: [{ size: 227, label: '8 oz', price: 3.42, url: U('la-vaquita-queso-fresco-8-oz/246012') }, { size: 411, label: '14.5 oz', price: 4.48, url: U('la-vaquita-queso-fresco-14-5-oz/454320') }, { size: 992, label: '35 oz wheel', price: 9.99, url: U('la-vaquita-queso-fresco-wheel-35-oz/2167611') }], conv: { cup: 120 }, aliases: ['queso fresco', 'crumbled queso fresco', 'queso blanco', 'cotija'], perish: 0.8 });
+  add({ id: 'feta', name: 'Feta crumbles', cat: 'Deli', base: 'g', pkg: { size: 170, label: '6 oz tub', price: 3.98, url: U('h-e-b-deli-traditional-feta-cheese-crumbles-6-oz/6058072') }, conv: { cup: 150 }, aliases: ['feta', 'feta cheese', 'crumbled feta', 'feta crumbles'], perish: 0.6 });
+  add({ id: 'chevre', name: 'Chèvre (goat cheese)', cat: 'Deli', base: 'g', pkg: { size: 113, label: '4 oz log', price: 2.97, url: U('h-e-b-deli-original-goat-cheese-log-4-oz/15580515') }, conv: { cup: 230, tbsp: 14 }, aliases: ['chevre', 'goat cheese', 'fresh goat cheese', "goat's cheese", 'soft goat cheese'], perish: 0.7 });
+
+  // Dairy
+  add({ id: 'milk', name: 'Low-fat milk (1%)', cat: 'Dairy & Eggs', base: 'ml', pkg: { size: 1893, label: '1/2 gallon', price: 2.19, url: U('h-e-b-low-fat-1-milk-1-2-gal/314134') }, aliases: ['low-fat milk', 'lowfat milk', 'low fat milk', '1% milk', '2% milk', 'whole milk', 'skim milk', 'milk'] });
+
+  // Beer & wine aisle
+  add({ id: 'white_wine', name: 'White wine (dry)', cat: 'Beer & Wine', base: 'ml', pkg: { size: 750, label: '750 mL bottle', price: 9.0, url: U('schmitt-sohne-riesling-germany-white-wine-750-ml/220871') }, aliases: ['dry white wine', 'white wine', 'riesling', 'sauvignon blanc', 'pinot grigio', 'chardonnay', 'dry vermouth'], perish: 0.3 });
+  add({ id: 'seltzer', name: 'Seltzer water', cat: 'Beer & Wine', base: 'ml', pkg: { size: 1000, label: '1 L bottle', price: 0.98, url: 'https://www.heb.com/search?esc=true&q=seltzer' }, aliases: ['seltzer', 'seltzer water', 'sparkling water', 'club soda', 'soda water', 'carbonated water'], perish: 0.1 });
+  add({ id: 'agave', name: 'Agave syrup', cat: 'Beer & Wine', base: 'g', pkg: { size: 658, label: '23.2 oz bottle', price: 4.99, url: U('herradura-agave-nectar-23-2-oz/1788084/') }, conv: { cup: 330, tbsp: 21, tsp: 7 }, aliases: ['agave syrup', 'agave nectar', 'agave'], perish: 0.05 });
+
+  // Frozen
+  add({ id: 'frozen_green_peppers', name: 'Chopped green peppers (frozen)', cat: 'Frozen', base: 'g', pkg: { size: 283, label: '10 oz bag', price: 1.56, url: U('h-e-b-frozen-chopped-green-peppers-10-oz/126210') }, conv: { cup: 150 }, aliases: ['frozen chopped green peppers', 'frozen green peppers', 'frozen chopped green pepper', 'frozen bell peppers'] });
+  add({ id: 'frozen_pineapple', name: 'Pineapple chunks (frozen)', cat: 'Frozen', base: 'g', pkg: { size: 454, label: '16 oz bag', price: 2.82, url: U('h-e-b-frozen-pineapple-chunks-16-oz/443390') }, conv: { cup: 165 }, aliases: ['frozen pineapple', 'frozen pineapple chunks'] });
+
+  // Produce
+  add({ id: 'pineapple', name: 'Pineapple (fresh)', cat: 'Produce', base: 'each', pkg: { size: 1, label: 'each', price: 4.48, url: U('h-e-b-fresh-premium-pineapple/8630008') }, conv: { g: 1 / 900, cup: 1 / 5.5 }, aliases: ['pineapple', 'fresh pineapple', 'whole pineapple', 'pineapple rings'] });
 
   // ---------- Dairy, eggs & refrigerated ----------
   add({ id: 'greek_yogurt', name: 'Plain Greek yogurt', cat: 'Dairy & Eggs', base: 'g', pkg: { size: 907, label: '32 oz tub', price: 4.98 }, conv: { cup: 245 }, aliases: ['greek yogurt', 'yogurt', 'coconut yogurt', 'plain yogurt', 'full-fat yogurt'], dflt: 120 });
@@ -223,7 +266,7 @@
   add({ id: 'walnuts', name: 'Walnuts', cat: 'Pantry', base: 'g', pkg: { size: 227, label: '8 oz bag', price: 4.98 }, conv: { cup: 120 }, aliases: ['walnuts', 'chopped walnuts'] });
   add({ id: 'pecans', name: 'Pecans', cat: 'Pantry', base: 'g', pkg: { size: 227, label: '8 oz bag', price: 5.98 }, conv: { cup: 110 }, aliases: ['pecans', 'chopped pecans', 'pecan pieces'] });
   add({ id: 'balsamic', name: 'Balsamic vinegar', cat: 'Pantry', base: 'ml', pkg: { size: 500, label: '16.9 oz bottle', price: 3.98 }, aliases: ['balsamic vinegar', 'balsamic'] });
-  add({ id: 'white_vinegar', name: 'White wine vinegar', cat: 'Pantry', base: 'ml', pkg: { size: 473, label: '16 oz bottle', price: 2.28 }, aliases: ['white wine vinegar', 'white vinegar', 'red wine vinegar', 'vinegar'] });
+  add({ id: 'white_vinegar', name: 'White wine vinegar', cat: 'Pantry', base: 'ml', pkg: { size: 473, label: '16 oz bottle', price: 2.28 }, aliases: ['white wine vinegar', 'white vinegar', 'vinegar'] });
   add({ id: 'maple', name: 'Maple syrup', cat: 'Pantry', base: 'ml', pkg: { size: 355, label: '12 oz bottle', price: 6.98 }, aliases: ['maple syrup', 'maple', 'honey'] });
   add({ id: 'cornmeal', name: 'Fine white cornmeal', cat: 'Pantry', base: 'g', pkg: { size: 680, label: '24 oz bag', price: 2.48 }, conv: { cup: 125 }, aliases: ['fine white cornmeal', 'white cornmeal', 'cornmeal', 'polenta', 'grits'] });
   add({ id: 'potato_chips', name: 'Potato chips', cat: 'Snacks', base: 'g', pkg: { size: 227, label: '8 oz bag', price: 3.98 }, conv: { cup: 20 }, aliases: ['potato chips'], perish: 0.2 });
@@ -256,7 +299,7 @@
   spice('turmeric', 'Ground turmeric', ['ground turmeric', 'turmeric'], 9.99, 3);
   spice('garam_masala', 'Garam masala', ['garam masala'], 14.99, 2.5);
   spice('curry_powder', 'Curry powder', ['curry powder'], 12.99, 2.5);
-  spice('cayenne', 'Cayenne / chili powder', ['cayenne', 'cayenne pepper', 'chili powder', 'cayenne or chili powder'], 10.99, 2);
+  spice('cayenne', 'Cayenne / chili powder', ['cayenne', 'cayenne pepper', 'chili powder', 'cayenne or chili powder', 'chipotle powder', 'chipotle chile powder', 'chipotle chili powder', 'ancho chile powder'], 10.99, 2);
   spice('cumin_seeds', 'Cumin seeds', ['cumin seeds', 'cumin seed', 'whole cumin'], 9.99, 2.1);
   spice('ground_cumin', 'Ground cumin', ['ground cumin', 'cumin'], 10.99, 2.3);
   spice('ground_coriander', 'Ground coriander', ['ground coriander', 'coriander powder'], 8.99, 1.8);
@@ -266,6 +309,9 @@
   spice('nutmeg', 'Nutmeg', ['nutmeg', 'ground nutmeg', 'freshly grated nutmeg'], 19.99, 2.2);
   spice('thyme', 'Dried thyme', ['dried thyme', 'thyme'], 14.99, 1);
   spice('dried_oregano', 'Dried oregano', ['dried oregano', 'oregano', 'dried mexican oregano'], 14.99, 1);
+  spice('garlic_powder', 'Garlic powder', ['garlic powder', 'granulated garlic'], 12.8, 3.1, { pkg: { size: 454, label: 'per lb (self-weigh bulk, $0.80/oz)', price: 12.8, url: U('southern-style-spices-bulk-garlic-powder-lb/7971') } });
+  spice('coriander_seed', 'Coriander seed (whole)', ['coriander seeds', 'coriander seed', 'whole coriander', 'whole coriander seeds', 'coriander'], 5.92, 1.8, { pkg: { size: 454, label: 'per lb (self-weigh bulk, $0.37/oz)', price: 5.92, url: U('southern-style-spices-bulk-whole-coriander-seed-lb/7957') } });
+  spice('bay_leaves', 'Bay leaves (whole)', ['bay leaves', 'bay leaf', 'dried bay leaves', 'dried bay leaf', 'whole bay leaves'], 11.0, 0.6, { minBuy: 23, conv: { each: 0.2, leaf: 0.2 }, dflt: 0.4, pkg: { size: 454, label: 'per lb (bulk bag, avg 0.05 lb ≈ $0.55)', price: 11.0, url: U('southern-style-spices-bulk-whole-bay-leaves-avg-0-05-lb/7938') } });
   spice('italian_seasoning', 'Italian seasoning', ['italian seasoning'], 14.99, 1);
   spice('cinnamon', 'Ground cinnamon', ['ground cinnamon', 'cinnamon'], 8.99, 2.6);
   spice('fennel_seeds', 'Fennel seeds', ['fennel seeds', 'fennel seed'], 9.99, 2);
@@ -279,8 +325,11 @@
   add({ id: 'amchur', name: 'Amchur (dried mango powder)', cat: 'Spices', base: 'g', pkg: { size: 100, label: '3.5 oz bag', price: 3.99 }, conv: { tsp: 2.5 }, aliases: ['amchur', 'amchur powder', 'amchoor', 'dried mango powder'], dflt: 2.5, note: 'Rarely at H-E-B. Indian grocer.' });
   add({ id: 'msg', name: 'MSG', cat: 'Spices', base: 'g', pkg: { size: 113, label: '4 oz shaker', price: 2.48 }, conv: { tsp: 4 }, aliases: ['msg', 'accent seasoning'], dflt: 4 });
 
-  const SECTION_PERISH = { Produce: 1, 'Dairy & Eggs': 0.8, Refrigerated: 1, Frozen: 0.3, Pantry: 0.15, International: 0.15, Baking: 0.1, Spices: 0.05, Snacks: 0.2, Other: 0.5 };
-  const SECTION_ORDER = ['Produce', 'Refrigerated', 'Dairy & Eggs', 'Frozen', 'Pantry', 'International', 'Baking', 'Spices', 'Snacks', 'Other'];
+  const SECTION_PERISH = { Produce: 1, Deli: 0.8, 'Dairy & Eggs': 0.8, Refrigerated: 1, Frozen: 0.3, Pantry: 0.15, Canned: 0.1, Dressings: 0.15, International: 0.15, Baking: 0.1, Spices: 0.05, Snacks: 0.2, 'Beer & Wine': 0.2, Other: 0.5 };
+  const SECTION_ORDER = ['Produce', 'Deli', 'Refrigerated', 'Dairy & Eggs', 'Frozen', 'Pantry', 'Canned', 'Dressings', 'International', 'Baking', 'Spices', 'Snacks', 'Beer & Wine', 'Other'];
+
+  // Items sold in several sizes list them in `pkgs`; `pkg` is the smallest (used for display).
+  for (const i of C) if (i.pkgs) { i.pkgs.sort((a, b) => a.size - b.size); i.pkg = i.pkgs[0]; }
 
   const api = { CATALOG: C, SECTION_PERISH, SECTION_ORDER };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

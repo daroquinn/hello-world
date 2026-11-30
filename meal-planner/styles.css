@@ -128,6 +128,7 @@ th { font-size: .78rem; color: var(--muted); font-weight: 600; text-transform: u
 tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 tr.done td { opacity: .5; }
+tr.size-row td { border-top: 0; padding-top: 0; }
 tr.done .iname { text-decoration: line-through; }
 .iname { font-weight: 600; }
 .small { font-size: .8rem; color: var(--muted); }

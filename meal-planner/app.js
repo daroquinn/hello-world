@@ -24,13 +24,18 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-  const hebLink = (name) => `https://www.heb.com/search?q=${encodeURIComponent(name)}`;
+  // Link to the exact product when we have one, otherwise an H-E-B search.
+  const hebLink = (item, pkg) => (pkg && pkg.url) || (item && item.pkg && item.pkg.url) || `https://www.heb.com/search?q=${encodeURIComponent(item ? item.name : '')}`;
 
+  // Your price edits sit on top of the built-in catalog. For items sold in several sizes,
+  // edits to the first (smallest) size are stored as before; others go in `opts[index]`.
   function rebuildCatalog() {
+    const pick = (o) => Object.fromEntries(['price', 'label', 'size'].filter((k) => o[k] != null).map((k) => [k, o[k]]));
     state.catalog = CATALOG.concat(state.custom).map((it) => {
       const o = state.overrides[it.id];
       if (!o) return it;
-      return { ...it, pkg: { ...it.pkg, ...o } };
+      const pkgs = (it.pkgs || [it.pkg]).map((p, k) => ({ ...p, ...(k === 0 ? pick(o) : {}), ...pick((o.opts || {})[k] || {}) }));
+      return { ...it, pkg: pkgs[0], ...(it.pkgs ? { pkgs } : {}) };
     });
     state.match = P.buildMatcher(state.catalog);
   }
@@ -626,8 +631,9 @@
   function buyLabel(l) {
     if (l.have) return '<span class="ok">have at home</span>';
     if (l.item.sold === 'weight') return `${esc(PL.fmtAmount(l.buyUnits, l.item))} <span class="small">(${esc(l.item.pkg.label)})</span>`;
-    return `${l.packages} × ${esc(l.item.pkg.label)}`;
+    return esc(partsText(l));
   }
+  const partsText = (l) => (l.parts && l.parts.length ? l.parts : [{ n: l.packages, pkg: l.item.pkg }]).map((p) => `${p.n} × ${p.pkg.label}`).join(' + ');
   function renderList() {
     const el = $('#shoppingList');
     if (!state.plan.length) { el.innerHTML = '<div class="empty">Add recipes to your plan to build a shopping list.</div>'; return; }
@@ -648,7 +654,7 @@
           <td>${buyLabel(l)}</td>
           <td class="num">${l.have ? '' : money(l.cost)}</td>
           <td class="num hide-sm">${l.leftover > 0 && l.item.sold !== 'weight' ? esc(PL.fmtAmount(l.leftover, l.item)) : ''}</td>
-          <td class="num"><a class="heb small" href="${hebLink(l.item.name)}" target="_blank" rel="noopener">H-E-B ↗</a><br>
+          <td class="num"><a class="heb small" href="${esc(hebLink(l.item, l.parts && l.parts[0] && l.parts[0].pkg))}" target="_blank" rel="noopener">H-E-B ↗</a><br>
             <button class="btn small ghost" data-have="${l.item.id}">${l.have ? 'Need it' : 'Have it'}</button></td>
         </tr>`;
       }
@@ -665,7 +671,7 @@
     let sec = null;
     for (const l of res.lines.filter((x) => !x.have)) {
       if (l.item.cat !== sec) { sec = l.item.cat; lines.push('', sec.toUpperCase()); }
-      const buy = l.item.sold === 'weight' ? PL.fmtAmount(l.buyUnits, l.item) : `${l.packages} × ${l.item.pkg.label}`;
+      const buy = l.item.sold === 'weight' ? PL.fmtAmount(l.buyUnits, l.item) : partsText(l);
       lines.push(`[ ] ${l.item.name} (${buy}), ~${money(l.cost)}`);
     }
     for (const u of res.unmatched) lines.push(`[ ] ${u.raw} (unpriced)`);
@@ -684,16 +690,18 @@
       ${items.map((i) => {
         const custom = state.custom.some((c) => c.id === i.id);
         const edited = !!state.overrides[i.id];
-        return `<tr>
-          <td><input type="checkbox" data-pantry="${i.id}" ${state.pantry.has(i.id) ? 'checked' : ''} aria-label="I have this at home"></td>
-          <td><span class="iname">${esc(i.name)}</span>${seasonTag(i)}${i.note ? `<div class="small warn">${esc(i.note)}</div>` : ''}${i.sold === 'weight' ? '<div class="small">sold by weight</div>' : ''}</td>
-          <td class="hide-sm small">${esc(i.cat)}</td>
-          <td><input class="label-input" data-label="${i.id}" value="${esc(i.pkg.label)}" aria-label="Package description"></td>
-          <td class="num">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" value="${i.pkg.price.toFixed(2)}" aria-label="Price"></td>
-          <td class="num"><a class="heb small" href="${hebLink(i.name)}" target="_blank" rel="noopener">H-E-B ↗</a>
-            ${edited ? `<button class="btn small ghost" data-reset="${i.id}" title="Back to the default price">reset</button>` : ''}
-            ${custom ? `<button class="btn small ghost" data-delitem="${i.id}" title="Delete item">delete</button>` : ''}</td>
-        </tr>`;
+        const sizes = i.pkgs || [i.pkg];
+        // One row per package size; the item's name and controls sit on the first row.
+        return sizes.map((p, k) => `<tr class="${k ? 'size-row' : ''}">
+          <td>${k ? '' : `<input type="checkbox" data-pantry="${i.id}" ${state.pantry.has(i.id) ? 'checked' : ''} aria-label="I have this at home">`}</td>
+          <td>${k ? '<span class="small">another size</span>' : `<span class="iname">${esc(i.name)}</span>${seasonTag(i)}${i.note ? `<div class="small warn">${esc(i.note)}</div>` : ''}${i.sold === 'weight' ? '<div class="small">sold by weight</div>' : ''}${sizes.length > 1 ? `<div class="small">${sizes.length} sizes: the list buys the cheapest mix</div>` : ''}`}</td>
+          <td class="hide-sm small">${k ? '' : esc(i.cat)}</td>
+          <td><input class="label-input" data-label="${i.id}" data-size="${k}" value="${esc(p.label)}" aria-label="Package description"></td>
+          <td class="num">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" data-size="${k}" value="${p.price.toFixed(2)}" aria-label="Price"></td>
+          <td class="num"><a class="heb small" href="${esc(hebLink(i, p))}" target="_blank" rel="noopener">H-E-B ↗</a>
+            ${!k && edited ? `<button class="btn small ghost" data-reset="${i.id}" title="Back to the default price">reset</button>` : ''}
+            ${!k && custom ? `<button class="btn small ghost" data-delitem="${i.id}" title="Delete item">delete</button>` : ''}</td>
+        </tr>`).join('');
       }).join('')}</tbody></table></div>`;
   }
 
@@ -739,9 +747,12 @@
     if (d.pantry) { t.checked ? state.pantry.add(d.pantry) : state.pantry.delete(d.pantry); await savePrefs(); renderAll(); return; }
     if (d.price || d.label) {
       const id = d.price || d.label;
-      const o = (state.overrides[id] = state.overrides[id] || {});
+      const k = +(d.size || 0);
+      const top = (state.overrides[id] = state.overrides[id] || {});
+      const o = k ? ((top.opts = top.opts || {})[k] = top.opts[k] || {}) : top;
+      const cur = itemById(id);
       if (d.price) { const v = parseFloat(t.value); if (!isNaN(v) && v >= 0) o.price = v; }
-      else o.label = t.value.trim() || itemById(id).pkg.label;
+      else o.label = t.value.trim() || (cur.pkgs ? cur.pkgs[k] : cur.pkg).label;
       rebuildCatalog(); await savePrefs(); renderAll(); return;
     }
     const r = state.recipes.find((x) => x.id === openId);
@@ -995,6 +1006,8 @@
     const aliases = [name.toLowerCase(), ...String(f.get('aliases') || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)];
     const item = { id: 'custom_' + uid(), name, cat: f.get('cat'), base: f.get('base'), pkg: { size: +f.get('size'), label: f.get('label') || `${f.get('size')} ${f.get('base')}`, price: +f.get('price') }, aliases, conv: {} };
     if (+f.get('cup')) item.conv.cup = +f.get('cup');
+    const url = String(f.get('url') || '').trim();
+    if (/^https:\/\/(www\.)?heb\.com\//i.test(url)) item.pkg.url = url;
     state.custom.push(item);
     rebuildCatalog(); await savePrefs(); e.target.reset(); renderAll();
   });

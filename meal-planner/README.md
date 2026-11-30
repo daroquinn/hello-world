@@ -27,6 +27,7 @@ Your recipes, plan and price edits are saved **in that browser only** (IndexedDB
 For each recipe you haven't planned, the app adds up how much of your leftovers it would use, in dollars. Each item is weighted by how quickly it spoils: produce and dairy count fully, frozen food partly, and pantry goods and spices very little. The best-scoring recipes are shown, along with what each one would add to your list.
 
 ## Files
+- **Package sizes and product links:** an item can come in several sizes (`pkgs`, for example queso fresco 8 / 14.5 / 35 oz), and the shopping list buys the cheapest mix that covers what you need. Items can store their H-E-B product page (`url`), which the *H-E-B ↗* links open. You can also add one when you create an ingredient.
 - `data/catalog.js`: about 200 ingredients, including every item on the Texas list at seasonalfoodguide.org. Items rarely sold at H-E-B carry a note. The file holds the ingredient list with estimated prices, package sizes, unit conversions and the words that identify each ingredient in recipes. **This is where to correct prices in bulk.**
 - `lib/parse.js`: finds the title, servings and ingredient lines in a PDF, and reads quantities and units.
 - `lib/pdf-extract.js`: turns a PDF into positioned lines of text, which is how two-column layouts get split.

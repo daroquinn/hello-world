@@ -81,6 +81,25 @@
     return { amount: (item.dflt || 0) * scale, unquantified: true };
   }
 
+  // Cheapest mix of whole packages that covers `need` (base units). Items can come in
+  // several sizes (e.g. queso fresco 8 oz / 14.5 oz / 35 oz); this tries every mix.
+  function bestBuy(need, pkgs) {
+    const sorted = [...pkgs].sort((a, b) => b.size - a.size);
+    const target = Math.max(need, 1e-6); // buy at least one package even when the amount is unknown
+    let best = null;
+    const go = (i, rem, parts, cost, units) => {
+      if (rem <= 1e-6) {
+        if (!best || cost < best.cost - 1e-9 || (Math.abs(cost - best.cost) < 1e-9 && units < best.units)) best = { parts: parts.filter((p) => p.n), cost, units };
+        return;
+      }
+      if (i === sorted.length) return;
+      const p = sorted[i];
+      for (let n = Math.ceil(rem / p.size - 1e-6); n >= 0; n--) go(i + 1, rem - n * p.size, parts.concat([{ pkg: p, n }]), cost + n * p.price, units + n * p.size);
+    };
+    go(0, target, [], 0, 0);
+    return best;
+  }
+
   function perishOf(item) {
     if (item.perish != null) return item.perish;
     return CAT.SECTION_PERISH[item.cat] ?? 0.5;
@@ -118,20 +137,23 @@
     for (const n of Object.values(need)) {
       const item = n.item;
       const have = opts.pantry.has(item.id);
-      let buyUnits = 0, packages = 0, cost = 0;
+      let buyUnits = 0, packages = 0, cost = 0, parts = [];
       if (!have) {
         if (item.sold === 'weight') {
           buyUnits = Math.max(n.amount, item.minBuy || 0, 1);
           cost = (buyUnits / item.pkg.size) * item.pkg.price;
         } else {
-          packages = Math.max(1, Math.ceil(n.amount / item.pkg.size - 1e-6));
-          buyUnits = packages * item.pkg.size;
-          cost = packages * item.pkg.price;
+          const b = bestBuy(n.amount, item.pkgs && item.pkgs.length ? item.pkgs : [item.pkg]);
+          parts = b.parts;
+          packages = parts.reduce((t, p) => t + p.n, 0);
+          buyUnits = b.units;
+          cost = b.cost;
         }
       }
       const leftover = have ? 0 : Math.max(0, buyUnits - n.amount);
       total += cost;
-      lines.push({ ...n, have, packages, buyUnits, cost, leftover, leftoverValue: (leftover / item.pkg.size) * item.pkg.price, perish: perishOf(item) });
+      const unitPrice = buyUnits > 0 ? cost / buyUnits : item.pkg.price / item.pkg.size;
+      lines.push({ ...n, have, packages, parts, buyUnits, cost, leftover, leftoverValue: leftover * unitPrice, perish: perishOf(item) });
     }
     const order = CAT.SECTION_ORDER;
     lines.sort((a, b) => (order.indexOf(a.item.cat) - order.indexOf(b.item.cat)) || a.item.name.localeCompare(b.item.name));
@@ -192,7 +214,7 @@
     return `${r(amount, amount < 3 ? 2 : 1)}${label ? ' ' + label : ''}`;
   }
 
-  const api = { convertToBase, convertAmount, computeList, suggest, fmtAmount, perishOf };
+  const api = { bestBuy, convertToBase, convertAmount, computeList, suggest, fmtAmount, perishOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MP_PLANNER = api;
 })(typeof window !== 'undefined' ? window : globalThis);
