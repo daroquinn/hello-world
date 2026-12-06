@@ -184,7 +184,16 @@
         entries.push({ item, len: al.length, pri: item._userAliases || (item._userWords && item._userWords.has(al)) ? 1 : 0, re: new RegExp(`(^|[^a-z])${esc}(e?s)?(?![a-z])`, 'i') });
       }
     }
+    // The same text always gets the same answer from this matcher, so remember answers.
+    // A new matcher (built whenever the catalog changes) starts with an empty memory.
+    const memo = new Map();
     function best(text) {
+      if (memo.has(text)) return memo.get(text);
+      const found = scan(text);
+      memo.set(text, found);
+      return found;
+    }
+    function scan(text) {
       const t = fold(text);
       let found = null;
       for (const e of entries) {

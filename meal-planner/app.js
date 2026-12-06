@@ -925,15 +925,25 @@
   });
 
   // ---------- render all ----------
+  // Only the tab you're looking at is redrawn; the others are marked out of date and
+  // redrawn when you switch to them. While Review is open, only Review (and the tab
+  // badges) update; the tab behind it catches up when Review closes.
+  const TAB_RENDER = { recipes: () => renderRecipes(), plan: () => renderPlan(), list: () => renderList(), prices: () => renderPrices(), needs: () => renderNeeds() };
+  const staleTabs = new Set(Object.keys(TAB_RENDER));
+  const activeTab = () => { const b = document.querySelector('.tabs button.active'); return b ? b.dataset.tab : 'recipes'; };
+  function renderTabIfStale(name) {
+    if (!staleTabs.has(name) || !TAB_RENDER[name]) return;
+    staleTabs.delete(name);
+    TAB_RENDER[name]();
+  }
   function renderAll(dialogToo = true) {
     $('#planCount').textContent = state.plan.length;
     const res = PL.computeList(state.recipes, state.plan, state.catalog, opts());
     $('#listTotal').textContent = money(res.total);
-    renderRecipes();
-    renderPlan();
-    renderList();
-    renderPrices();
-    renderNeeds();
+    $('#needsCount').textContent = needsGroups().length;
+    for (const t of Object.keys(TAB_RENDER)) staleTabs.add(t);
+    const dialogOpen = $('#recipeDialog').open || $('#itemDialog').open;
+    if (!dialogOpen) renderTabIfStale(activeTab());
     if (dialogToo && $('#recipeDialog').open) renderDialog();
   }
 
@@ -942,7 +952,10 @@
     document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === `tab-${name}`));
     try { localStorage.setItem('mp-tab', name); } catch (e) { /* ignore */ }
+    renderTabIfStale(name);
   }
+  // When a dialog closes, bring the tab behind it up to date.
+  ['recipeDialog', 'itemDialog'].forEach((id) => $('#' + id).addEventListener('close', () => renderTabIfStale(activeTab())));
   document.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo');
     if (!t) return;
