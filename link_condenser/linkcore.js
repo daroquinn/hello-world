@@ -170,20 +170,25 @@
     let s = raw.trim().replace(/&amp;/g, "&");
     if (/^www\./i.test(s)) s = "https://" + s;
     let u;
-    try { u = new URL(s); } catch (_) { return { url: raw, host: "", removed: [], unwrapped: false, opaque: false, ok: false }; }
+    try { u = new URL(s); } catch (_) { return { url: raw, host: "", removed: [], params: {}, via: [], unwrapped: false, opaque: false, ok: false }; }
     let unwrapped = false;
+    const via = [];
     for (let i = 0; i < 5; i++) {
       const next = unwrapOnce(u);
       if (!next) break;
-      try { u = new URL(/^www\./i.test(next) ? "https://" + next : next); unwrapped = true; } catch (_) { break; }
+      const from = u.hostname.replace(/^www\./, "");
+      try { u = new URL(/^www\./i.test(next) ? "https://" + next : next); unwrapped = true; via.push(from); } catch (_) { break; }
     }
     const host = u.hostname.toLowerCase();
     const removed = [];
     const kept = [];
+    const params = {};
     for (const part of u.search.slice(1).split("&")) {
       if (!part) continue;
-      const key = safeDecode(part.split("=")[0]);
-      if (trackerParam(key, host)) removed.push(key); else kept.push(part);
+      const eq = part.indexOf("=");
+      const key = safeDecode(eq === -1 ? part : part.slice(0, eq));
+      if (trackerParam(key, host)) { removed.push(key); params[key.toLowerCase()] = eq === -1 ? "" : safeDecode(part.slice(eq + 1)).toLowerCase(); }
+      else kept.push(part);
     }
     let path = u.pathname;
     if (AMAZON.test(host)) {
@@ -194,7 +199,7 @@
     if (/^#(xtor|utm_|at_|ito|_ga)/i.test(hash)) { removed.push(hash.slice(1).split("=")[0]); hash = ""; }
     const port = u.port ? ":" + u.port : "";
     const url = u.protocol + "//" + host + port + path + (kept.length ? "?" + kept.join("&") : "") + hash;
-    return { url, host, removed, unwrapped, opaque: OPAQUE.test(host), ok: true };
+    return { url, host, removed, params, via, unwrapped, opaque: OPAQUE.test(host), ok: true };
   }
 
   // ---------- describing ----------
@@ -273,14 +278,112 @@
   }
 
   // ---------- interest ----------
-  const STRONG = /\b(must[- ]read|must[- ]see|must[- ]watch|don'?t miss|do not miss|urgent|important|action required|deadline|due (by|on|date)|asap|time[- ]sensitive|last chance|rsvp|highly recommend|favou?rite|essential|required reading|you'?ll love|game[- ]changer|breaking|exclusive|top pick|best (of|thing)|(comments?|feedback|reply|respond|replies|sign[- ]off|review|due) (by|before) \w+|by (mon|tues|wednes|thurs|fri|satur|sun)day|by (eod|tomorrow|tonight|end of (day|week)))\b/i;
-  const MEDIUM = /\b(recommend\w*|check (it |this |these )?out|worth (a |the )?(read|watch|look|listen)|interesting|great|amazing|fascinating|new|launch\w*|announc\w*|introduc\w*|invit\w*|register|sign up|apply|join|free|deal|discount|tutorial|guide|meeting|agenda|update|report|study|research|video|talk|interview|podcast|slides|recording|tickets?)\b/i;
+  const STRONG = /\b(must[- ]read|must[- ]see|must[- ]watch|urgent|important|action required|deadline|due (by|on|date)|asap|time[- ]sensitive|rsvp|highly recommend|favou?rite|essential|required reading|game[- ]changer|breaking|top pick|best (of|thing)|(comments?|feedback|reply|respond|replies|sign[- ]off|review|due) (by|before) \w+|by (mon|tues|wednes|thurs|fri|satur|sun)day|by (eod|tomorrow|tonight|end of (day|week)))\b/i;
+  const MEDIUM = /\b(recommend\w*|check (it |this |these )?out|worth (a |the )?(read|watch|look|listen)|interesting|fascinating|insightful|thoughtful|invit\w*|apply|tutorial|guide|meeting|agenda|minutes|notes|draft|proposal|update|report|study|research|paper|video|talk|interview|podcast|slides|recording|postmortem|write-?up|timeline|explainer|analysis)\b/i;
   const NEG_CTX = /\b(unsubscrib\w*|opt[- ]out|manage (your )?(preferences|subscriptions?|email|notifications)|email preferences|privacy( policy)?|terms( of (service|use))?|cookie\w*|view (this email )?in (your )?browser|web version|forward (this )?to a friend|update your (profile|preferences)|you('re| are) receiving|this email was sent|copyright|©|all rights reserved|follow us|like us on|download (our|the) app|app store|google play|sponsored|advertisement|\bad\b)/i;
   const NEG_PATH = /(unsubscrib|optout|opt-out|\/preferences|email-settings|manage-?subscription|\/privacy|\/terms|\/legal|cookie|webversion|view-?in-?browser|\/forward|\/profile\/edit)/i;
   const SHARE = /(sharer\.php|\/intent\/(tweet|post)|\/share(Article)?\b|\/sharing\/|pinterest\.com\/pin\/create|reddit\.com\/submit)/i;
   const SOCIAL_ROOT = /^(facebook\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com|threads\.net|bsky\.app|linkedin\.com|youtube\.com|pinterest\.com)$/;
   const STORE = /^(apps\.apple\.com|itunes\.apple\.com|play\.google\.com)$/;
   const ASSET = /\.(png|jpe?g|gif|webp|svg|ico|css|js|woff2?)($|\?)/i;
+
+  // Marketing and subscription offers are never "interesting", whatever the wording around them.
+  const SUB_CTX = /\b(subscribe|subscription|subscriber|upgrade( now| to| your)?|go premium|premium (plan|membership|access|tier)|paid (plan|tier|subscription)|membership|become a (paid )?(member|subscriber|patron|supporter)|support (us|our work)|join (our|the) (newsletter|mailing list|waitlist|community|club|program)|sign up (now|today|for (our|free|the newsletter))|free trial|start (your |a )?(free )?trial|try (it )?(for )?free|renew( now| your)?|unlock (full|all|unlimited)|patreon)\b/i;
+  const MKT_CTX = /(\b\d+\s?% off\b|\bpercent off\b|\bsave (up to )?\$?\d+|\b(on |for )?sale\b|\bdeals?\b(?! with)|\bdiscount\w*|\bcoupons?\b|\bpromo(tion(al)?|s)?( code)?\b|\buse code\b|\blimited[- ]time\b|\b(special|exclusive|limited|introductory) (offer|deal|price|access|discount)\b|\boffer ends\b|\blast chance\b|\bdon'?t miss (out|our|this)\b|\bshop (now|the|our|all)\b|\bbuy (now|today|yours)\b|\border (now|today)\b|\badd to (cart|bag)\b|\bget (it|yours|started) (now|today)\b|\bsponsored\b|\badvertis\w*|\bpaid (partnership|post)\b|\bpartner content\b|\baffiliate\b|\brefer a friend\b|\breferral\b|\bgift (cards?|subscription)\b|\bblack friday\b|\bcyber monday\b|\b(book|request|get|schedule) a demo\b|\bwebinar\b|\bfree (shipping|download|ebook|guide|gift)\b|\bdownload (the|our) (app|ebook|e-book|whitepaper|guide)\b|\bnew arrivals\b|\bbest ?sellers?\b|\bearly access\b|\bwaitlist\b|\bpre-?order\b)/i;
+  const SUB_SEG = /^(subscribe|subscription|subscriptions|upgrade|premium|membership|memberships|members|join|signup|sign-up|trial|free-trial|plans|pricing|donate|support-us|patron)$/i;
+  const MKT_SEG = /^(checkout|cart|basket|bag|promo|promos|promotion|promotions|deal|deals|offer|offers|coupon|coupons|sale|sales|shop|store|referral|refer|gift|gifts|gift-card|demo|webinar|webinars|lp|landing|landing-page|campaign|campaigns|ads?|sponsored|affiliate|black-friday|cyber-monday|new-arrivals|bestsellers)$/i;
+  const AD_HOST = /(^|\.)(doubleclick\.net|googleadservices\.com|googlesyndication\.com|adservice\.google\.[a-z.]+|adclick\.[^.]+\.[a-z]+|go\.pardot\.com|pardot\.com|mktg\.[^.]+\.[a-z]+|marketo\.(com|net)|ad\.[^.]+\.[a-z]+|ads\.[^.]+\.[a-z]+)$/i;
+  const MKT_HOST = /^(shop|store|promo|promos|offer|offers|deal|deals|get|try|lp|go|info|pages|marketing|mktg|campaign|campaigns)\.[^.]+\.[a-z.]+$/i;
+  const PAID_MEDIUM = /^(cpc|ppc|paid|paidsocial|paid[_-]?social|paid[_-]?search|social[_-]?paid|display|banner|ads?|affiliate|affiliates|sponsored|promo|retargeting|native|cpm)$/;
+  const PROMO_CAMPAIGN = /(promo|sale|offer|discount|deal|upsell|upgrade|trial|black[_-]?friday|cyber|subscribe|subscription|winback|win-back|retarget|nurture|abandon|coupon|renew|acquisition|conversion|premium)/;
+  const AFFILIATE_KEYS = /^(tag|linkcode|linkid|ascsubtag|aff|affid|aff_id|affiliate|affiliate_id|irclickid|irgwc|clickref|partnerref|ranmid|raneaid|ransiteid|cjevent|cjdata|awc|sscid|clickid)$/;
+  const AD_CLICK = /^(gclid|gclsrc|dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|li_fat_id|s_kwcid|ef_id|hsa_\w+)$/;
+
+  /** Returns {kind, reason} when a link is marketing or a subscription offer, else null. */
+  function marketingOf(item) {
+    const ctx = item.anchor + " " + item.context;
+    const u = new URL(item.url), h = item.host.replace(/^www\./, "");
+    const segs = u.pathname.split("/").filter(Boolean).map((x) => safeDecode(x));
+    const pr = item.params || {};
+    if (AD_HOST.test(h)) return { kind: "advertising", reason: "ad link" };
+    const keys = Object.keys(pr);
+    if (keys.some((k) => AD_CLICK.test(k))) return { kind: "advertising", reason: "came from an ad click" };
+    if (PAID_MEDIUM.test(pr.utm_medium || "")) return { kind: "advertising", reason: "paid campaign (" + pr.utm_medium + ")" };
+    if (keys.some((k) => AFFILIATE_KEYS.test(k) && (k !== "tag" || AMAZON.test(item.host)))) return { kind: "affiliate", reason: "affiliate link" };
+    const sm = ctx.match(SUB_CTX); if (sm) return { kind: "subscription", reason: "subscription offer (“" + sm[0].trim().toLowerCase() + "”)" };
+    const seg = segs.find((x) => SUB_SEG.test(x)); if (seg) return { kind: "subscription", reason: "subscription or pricing page" };
+    const mm = ctx.match(MKT_CTX); if (mm) return { kind: "marketing", reason: "marketing (“" + mm[0].trim().toLowerCase() + "”)" };
+    if (segs.some((x) => MKT_SEG.test(x))) return { kind: "marketing", reason: "shopping or promotion page" };
+    if (MKT_HOST.test(h)) return { kind: "marketing", reason: "marketing site" };
+    if (PROMO_CAMPAIGN.test((pr.utm_campaign || "") + " " + (pr.utm_content || ""))) return { kind: "marketing", reason: "promotional campaign" };
+    return null;
+  }
+
+  const SHORTENER = /^(bit\.ly|t\.co|tinyurl\.com|ow\.ly|buff\.ly|goo\.gl|lnkd\.in|rebrand\.ly|cutt\.ly|is\.gd|shorturl\.at|tiny\.cc|s\.id|dlvr\.it|trib\.al|amzn\.to|bl\.ink|t\.ly|aka\.ms)$/;
+  const NETWORK = { "facebook.com": "Facebook", "twitter.com": "X (Twitter)", "x.com": "X (Twitter)", "instagram.com": "Instagram", "tiktok.com": "TikTok", "threads.net": "Threads", "bsky.app": "Bluesky", "linkedin.com": "LinkedIn", "youtube.com": "YouTube", "pinterest.com": "Pinterest", "reddit.com": "Reddit" };
+
+  /** A plain description of where the link goes, built from the address itself. */
+  function destinationOf(item) {
+    const u = new URL(item.url), h = item.host.replace(/^www\./, "");
+    const segs = u.pathname.split("/").filter(Boolean).map((x) => safeDecode(x).toLowerCase());
+    const path = u.pathname.toLowerCase();
+    const slug = slugTitle(u.pathname);
+    const net = NETWORK[h.replace(/^(m|mobile)\./, "")];
+    const has = (re) => segs.some((x) => re.test(x));
+    let what = "", withSlug = true;
+    if (item.opaque) {
+      return (SHORTENER.test(h) ? "Shortened link via " + h : "Email click-tracking link via " + h) + ". Where it really goes stays hidden until it is opened.";
+    }
+    if (/unsubscrib|optout|opt-out/.test(path + u.search)) { what = "Unsubscribe page"; withSlug = false; }
+    else if (/preferences|email-settings|manage-?subscription/.test(path)) { what = "Email preferences page"; withSlug = false; }
+    else if (/privacy/.test(path)) { what = "Privacy policy"; withSlug = false; }
+    else if (/\/terms|\/legal|\/tos\b/.test(path)) { what = "Terms or legal page"; withSlug = false; }
+    else if (/webversion|view-?in-?browser/.test(path)) { what = "Web version of this email"; withSlug = false; }
+    else if (SHARE.test(item.url)) return "Share button: opens a pre-filled post on " + (net || h) + ", not an article.";
+    else if (/^apps\.apple\.com$|^itunes\.apple\.com$/.test(h)) return "App Store listing for an app" + (slug ? ": “" + slug + "”" : "") + ".";
+    else if (h === "play.google.com") return "Google Play listing for an app.";
+    else if (ASSET.test(path)) { what = "Image or file"; withSlug = false; }
+    else if (net && net !== "YouTube") {
+      const first = segs[0] || "";
+      if (/status|posts?|p|reel|reels|video|comments|pulse|feed|watch/.test(segs[1] || first) || segs.length > 2) what = "Post on " + net;
+      else if (/^(company|in|user|c|channel|r|u)$/.test(first) && segs[1]) return net + " page (" + first + "/" + segs[1] + ").";
+      else if (first) return net + " profile (" + (first.startsWith("@") ? first : "@" + first) + ").";
+      else return net + " home page.";
+      withSlug = false;
+    }
+    else if (item.site) {
+      what = item.site; withSlug = !/:/.test(item.site);
+      const zid = /zoom\.us$/.test(h) && path.match(/\/[jw]\/(\d{9,11})/);
+      if (zid) { what += " (meeting ID " + zid[1] + ")"; withSlug = false; }
+      if (/youtube|vimeo|docs\.google|drive\.google|meet\.google|teams/.test(h)) withSlug = false;
+    }
+    else if (AMAZON.test(item.host) && (has(/^dp$/) || /\/gp\/product\//.test(path))) { what = "Amazon product page"; withSlug = false; }
+    else if (item.marketing && item.marketing.kind === "advertising" && AD_HOST.test(h)) return "Ad-network redirect via " + h + ". The advertiser's page is not visible from the address.";
+    else if (has(/^(pricing|plans)$/)) what = "Pricing page";
+    else if (has(/^(subscribe|subscription|subscriptions|upgrade|premium|membership|memberships|join|signup|sign-up|trial|free-trial)$/)) what = "Subscription sign-up page";
+    else if (has(/^(checkout|cart|basket|bag)$/)) what = "Checkout page";
+    else if (has(/^(donate|support-us|patron)$/)) what = "Donation page";
+    else if (has(/^(promo|promos|promotion|promotions|deal|deals|offer|offers|coupon|coupons|sale|sales|black-friday|cyber-monday)$/)) what = "Promotion page";
+    else if (has(/^(webinar|webinars|demo)$/)) what = "Webinar or demo sign-up";
+    else if (has(/^(products?|shop|store|collections?|item|items)$/)) what = "Shop or product page";
+    else if (has(/^(tickets?|register|registration|rsvp)$/)) what = "Ticket or registration page";
+    else if (has(/^(events?|meetups?|conference)$/)) what = "Event page";
+    else if (has(/^(docs|documentation|help|support|kb|knowledge-base|guides?|manual|reference|faq)$/)) what = "Help or documentation page";
+    else if (has(/^(careers|jobs)$/)) what = "Jobs page";
+    else if (has(/^(about|about-us|team|contact)$/)) what = "About or contact page";
+    else if (has(/^(podcast|podcasts|episodes?)$/)) what = "Podcast episode";
+    else if (/\/(19|20)\d{2}\/\d{1,2}\//.test(path) || has(/^(blog|news|posts?|articles?|stories|story|p|insights|journal|newsletter)$/))
+      what = has(/^blog$/) || /^blog\./.test(h) || /eng(ineering)?\./.test(h) ? "Blog post" : "Article";
+    else if (segs.length === 0) { what = "Home page"; withSlug = false; }
+    else if ((segs[segs.length - 1] || "").split(/[-_]/).length >= 4) what = "Article";
+    else what = "Web page";
+    let out = what;
+    if (!item.site || !/(google|youtube|zoom|github|vimeo|spotify|figma|notion|teams|eventbrite|wikipedia|apple)/i.test(item.site)) out += " on " + h;
+    const title = (item.title || "").toLowerCase();
+    if (withSlug && slug && slug.length > 3 && !what.toLowerCase().includes(slug.toLowerCase()) && !title.includes(slug.toLowerCase()) && !slug.toLowerCase().includes(title)) out += ": “" + slug + "”";
+    if (item.via && item.via.length) out += " (unwrapped from a " + item.via[0] + " redirect)";
+    return out + ".";
+  }
 
   function score(item, idx, total, textLen) {
     let s = 50; const why = [];
@@ -303,6 +406,14 @@
     if (item.anchorUseful) add(4);
     if (total > 3) { const b = Math.round(6 * (1 - idx / (total - 1))); if (b >= 4) add(b, "early in the text"); }
     if (item.start > textLen * 0.85 && s <= 50 && total > 3) add(-6, "in the footer");
+    if (item.marketing) {
+      // Marketing never ranks above the "Probably skip" line, and its upbeat wording earns nothing.
+      s = Math.min(s, 30) - 10;
+      why.length = 0;
+      why.push(item.marketing.reason);
+    } else if (/^(email|e-mail|newsletter)$/.test((item.params || {}).utm_medium || "")) {
+      add(-8, "from a mailing-list email");
+    }
     return { score: Math.max(0, Math.min(100, s)), why };
   }
 
@@ -325,11 +436,13 @@
       const anchorUseful = !!l.anchor && !GENERIC_ANCHOR.test(l.anchor) && !isUrlish(l.anchor);
       let it = byKey.get(key);
       if (!it) {
-        it = { url: c.url, host: c.host, raw: l.raw, removed: [], unwrapped: false, opaque: c.opaque, anchor: "", anchorUseful: false, context: "", mentions: 0, start: l.start, order: byKey.size };
+        it = { url: c.url, host: c.host, raw: l.raw, removed: [], params: {}, via: [], unwrapped: false, opaque: c.opaque, anchor: "", anchorUseful: false, context: "", mentions: 0, start: l.start, order: byKey.size };
         byKey.set(key, it);
       }
       it.mentions++;
       c.removed.forEach((r) => { if (!it.removed.includes(r)) it.removed.push(r); });
+      Object.assign(it.params, c.params);
+      c.via.forEach((v) => { if (!it.via.includes(v)) it.via.push(v); });
       it.unwrapped = it.unwrapped || c.unwrapped;
       if (anchorUseful && (!it.anchorUseful || l.anchor.length > it.anchor.length)) { it.anchor = l.anchor; it.anchorUseful = true; }
       else if (!it.anchor && l.anchor) it.anchor = l.anchor;
@@ -340,7 +453,7 @@
       const site = siteInfo(it.url, it.host);
       it.kind = site.kind;
       const slug = slugTitle(new URL(it.url).pathname);
-      const base = it.anchorUseful ? it.anchor : it.context && it.context.length <= 90 ? it.context : site.label || slug || "";
+      const base = it.anchorUseful ? it.anchor : it.context ? (it.context.length <= 90 ? it.context : it.context.split(/(?<=[.!?,;])\s+/)[0]) : site.label || slug || "";
       let t = tidy(base);
       const colon = !it.anchorUseful && t.match(/^(.{6,}?):\s+(.+)$/);
       if (colon && colon[2].split(/\s+/).length >= 3) t = tidy(colon[2]);
@@ -348,7 +461,9 @@
       it.title = clip(t.charAt(0).toUpperCase() + t.slice(1), 110);
       it.site = site.label;
       const ctx = it.context && tidy(it.context) !== it.title && !it.title.startsWith(tidy(it.context).replace(/…$/, "")) ? it.context : "";
-      it.description = clip(ctx || (slug && slug !== it.title ? slug : ""), 180);
+      it.description = clip(ctx, 180);
+      it.marketing = marketingOf(it);
+      it.destination = destinationOf(it);
       Object.assign(it, score(it, it.order, items.length, text.length));
       it.tier = it.score >= 70 ? 1 : it.score >= 45 ? 2 : 3;
     });
@@ -361,16 +476,19 @@
       linksCleaned: items.filter((i) => i.removed.length || i.unwrapped).length,
       unwrapped: items.filter((i) => i.unwrapped).length,
       opaque: items.filter((i) => i.opaque).length,
+      marketing: items.filter((i) => i.marketing).length,
     };
     return { items, stats, text };
   }
 
   function toPlain(items) {
-    return items.map((it, i) => (i + 1) + ". " + it.title + (it.description ? " — " + it.description : "") + "\n   " + it.url).join("\n");
+    return items.map((it, i) => (i + 1) + ". " + it.title + "\n   " + it.url + "\n   Goes to: " + it.destination +
+      (it.description ? "\n   Context: " + it.description : "")).join("\n\n");
   }
   function toMarkdown(items) {
-    return items.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ")" + (it.description ? " — " + it.description : "")).join("\n");
+    return items.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ") — " + it.destination +
+      (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n");
   }
 
-  return { condense, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

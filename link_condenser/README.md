@@ -11,8 +11,10 @@ Open `index.html` in a browser (keep `linkcore.js` next to it).
 - **Unwraps redirects:** Google `/url`, Outlook Safe Links, Facebook/Instagram `l.php`, Proofpoint v2/v3, LinkedIn, YouTube, Slack, DuckDuckGo, and generic click-tracking redirects that carry the destination in a parameter.
 - **Flags what it can't clean:** shorteners and opaque email-click links (bit.ly, list-manage, sendgrid…) can only be resolved by visiting them, which the tool never does, so they're marked "hidden destination".
 - **Describes each link:** uses the anchor text when it's meaningful. Otherwise it uses the sentence around the link, or the label line above a URL that sits alone on its line, then the page's path, then the site name.
+- **Says where each link goes:** a "Goes to" line built from the address itself, such as "Blog post on eng.example.dev: “Outage postmortem”", "Zoom meeting (meeting ID …)", "Unsubscribe page on lists.example.com", "Instagram profile (@name)" or "Shortened link via bit.ly; where it really goes stays hidden until it is opened". Unwrapped redirects are noted.
+- **Sets marketing aside:** subscription offers (subscribe, upgrade, premium, pricing and membership pages, free trials), sales and promotions (% off, discount codes, deals, shop/cart/checkout pages), ad clicks (gclid, msclkid, ad networks), paid campaigns (`utm_medium=cpc`, `paid_social`…), promotional `utm_campaign`s and affiliate links are always capped in "Probably skip", whatever the surrounding wording says.
 - **Ranks by interest (0–100):** cue words ("must read", "comments by Friday", "recommend"), repeat mentions (merged into one entry), the kind of page (article, video, doc, meeting), and position. Unsubscribe, legal, share-button, social-profile, app-store and footer links sink to the bottom.
-- **Copies** the whole list as plain text or Markdown, or one clean link at a time.
+- **Copies** the whole list as plain text or Markdown (each link followed by where it goes), or one clean link at a time.
 
 ## Tests
 

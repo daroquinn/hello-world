@@ -81,11 +81,64 @@ test("generic anchors fall back to sentence context", () => {
 
 test("copy formats", () => {
   const { items } = L.condense("Great talk: https://ex.com/talk?utm_source=x");
-  assert.match(L.toPlain(items), /^1\. .+\n {3}https:\/\/ex\.com\/talk$/);
-  assert.match(L.toMarkdown(items), /^1\. \[.+\]\(https:\/\/ex\.com\/talk\)/);
+  assert.match(L.toPlain(items), /^1\. .+\n {3}https:\/\/ex\.com\/talk\n {3}Goes to: .+ex\.com/);
+  assert.match(L.toMarkdown(items), /^1\. \[.+\]\(https:\/\/ex\.com\/talk\) — .+ex\.com/);
 });
 
 test("empty and junk input", () => {
   assert.equal(L.condense("").items.length, 0);
   assert.equal(L.condense("no links at all. www. http://").items.length, 0);
+});
+
+const tierOf = (text, frag) => L.condense(text).items.find((i) => i.url.includes(frag));
+
+test("marketing and subscription offers never rank as interesting", () => {
+  const cases = [
+    ["Huge news! 50% off everything this weekend: https://acme.com/collections/all", "acme.com"],
+    ["Don't miss out, upgrade to Premium today: https://news.site/account", "news.site"],
+    ["Must read! Become a paid subscriber https://writer.substack.com/subscribe", "substack"],
+    ["Check this out https://shop.brand.com/new", "shop.brand.com"],
+    ["Amazing new guide https://brand.com/guide?utm_medium=cpc&utm_source=google", "brand.com"],
+    ["Interesting https://store.com/item?gclid=abc", "store.com"],
+    ["Highly recommend https://www.amazon.com/dp/B01?tag=me-20", "amazon.com"],
+    ["Register for our free webinar https://acme.io/events/x", "acme.io"],
+  ];
+  for (const [text, frag] of cases) {
+    const it = tierOf(text, frag);
+    assert.ok(it.marketing, "not flagged: " + text);
+    assert.equal(it.tier, 3, text);
+    assert.ok(it.score <= 20, text);
+  }
+});
+
+test("ordinary content about pricing or launches is not mistaken for marketing", () => {
+  const it = tierOf("Interesting read on pricing pages: https://pricinglab.io/blog/why-three-tiers-win", "pricinglab");
+  assert.equal(it.marketing, null);
+  assert.ok(it.tier <= 2);
+  const doc = tierOf("Must read before Friday: https://eng.acme.dev/2026/12/outage-postmortem?utm_source=slack", "postmortem");
+  assert.equal(doc.marketing, null);
+  assert.equal(doc.tier, 1);
+});
+
+test("every link gets a description of where it goes", () => {
+  const t = [
+    "Notes https://eng.acme.dev/2026/12/outage-postmortem",
+    "Video https://www.youtube.com/watch?v=abc",
+    "Call https://zoom.us/j/8812345670?pwd=x",
+    "Short https://bit.ly/3x",
+    "Follow https://www.instagram.com/acme/",
+    "Bye https://lists.acme.dev/unsubscribe?id=1",
+    "Tweet https://twitter.com/intent/tweet?text=hi",
+    "Via https://www.google.com/url?q=https%3A%2F%2Fex.org%2Fnews%2Fbig-story",
+  ].join("\n");
+  const d = Object.fromEntries(L.condense(t).items.map((i) => [new URL(i.url).hostname, i.destination]));
+  assert.match(d["eng.acme.dev"], /^Blog post on eng\.acme\.dev: “Outage postmortem”\.$/);
+  assert.equal(d["www.youtube.com"], "YouTube video.");
+  assert.equal(d["zoom.us"], "Zoom meeting (meeting ID 8812345670).");
+  assert.match(d["bit.ly"], /^Shortened link via bit\.ly\. .*hidden/);
+  assert.equal(d["www.instagram.com"], "Instagram profile (@acme).");
+  assert.equal(d["lists.acme.dev"], "Unsubscribe page on lists.acme.dev.");
+  assert.match(d["twitter.com"], /^Share button/);
+  assert.match(d["ex.org"], /^Article on ex\.org: “Big story” \(unwrapped from a google\.com redirect\)\.$/);
+  for (const v of Object.values(d)) assert.ok(v && v.length > 5);
 });
