@@ -1397,6 +1397,13 @@
         if (!('temp' in r)) { const t = P.detectServingTemp(r.text, (r.title || '') + ' ' + (r.pdfTitle || '')); r.temp = t.temp; r.tempHow = t.how; }
         await S.put('recipes', r);
       }
+      // Source rules (e.g. The Foodie Takes Flight → Jeeca Uy) apply to every recipe on each
+      // load, so new rules reach recipes you already have. Authors you typed yourself are kept.
+      for (const r of state.recipes) {
+        if (r.authorEdited) continue;
+        const a = P.authorFromSource(r.text, r.filename, r.title, r.pdfTitle);
+        if (a && r.author !== a) { r.author = a; await S.put('recipes', r); }
+      }
     } catch (e) { /* storage blocked; titles stay as they are */ }
     $('#includeOptional').checked = state.includeOptional;
     if (canRememberFolder) { try { state.folder = await S.getKV('folderHandle', null); } catch (e) { state.folder = null; } }

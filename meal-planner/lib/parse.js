@@ -444,8 +444,21 @@
     return n;
   }
   const NAME = "[A-Z][\\w'’.-]+(?:\\s+[A-Z][\\w'’.-]+){0,4}(?:\\s+(?:and|&)\\s+[A-Z][\\w'’.-]+(?:\\s+[A-Z][\\w'’.-]+){0,3})?";
+  // Sources whose recipes always get a set author, whatever byline the page shows.
+  // Checked against the recipe's text, file name and title. Add more pairs here as needed.
+  const SOURCE_AUTHORS = [
+    [/the\s*foodie\s*takes\s*flight|thefoodietakesflight\.com/i, 'Jeeca Uy'],
+  ];
+  function authorFromSource(...texts) {
+    const t = texts.filter(Boolean).join(' \n ').replace(/[_-]+/g, ' ');
+    for (const [re, name] of SOURCE_AUTHORS) if (re.test(t)) return name;
+    return null;
+  }
+
   function detectAuthor(lines, filename) {
     const allTexts = lines.map((l) => (typeof l === 'string' ? l : l.text).replace(/\s+/g, ' ').trim());
+    const fromSource = authorFromSource(allTexts.join('\n'), cleanFilename(filename));
+    if (fromSource) return fromSource;
     // 'block' rules search all the text at once (lines joined by newlines, with the m flag so
     // ^ still means "start of a line"); a name can then run onto the next line
     // ("…Calvin Eng and Phoebe / Melnick."). 'line' rules look at one line at a time.
@@ -512,7 +525,7 @@
     return { temp: null, how: 'none' };
   }
 
-  const api = { detectAuthor, detectServingTemp, parseRecipe, parseIngredient, buildMatcher, unitInfo, fold, normFractions, cleanFilename };
+  const api = { authorFromSource, SOURCE_AUTHORS, detectAuthor, detectServingTemp, parseRecipe, parseIngredient, buildMatcher, unitInfo, fold, normFractions, cleanFilename };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MP_PARSE = api;
 })(typeof window !== 'undefined' ? window : globalThis);
