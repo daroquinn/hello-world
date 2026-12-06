@@ -344,6 +344,20 @@
       if (collected.length > 80) break;
     }
 
+    // Drop lines with no letters at all (a stray "2", "½", "|" or page number), which scans
+    // often produce: on their own they're never an ingredient. If the next line starts with a
+    // unit and has no quantity ("2" then "cups flour"), the number belongs to it, so join them.
+    const unitStart = new RegExp(`^(${UNIT_RE})\\b`, 'i');
+    for (let i = 0; i < collected.length; i++) {
+      const t = collected[i].text.trim();
+      if (/[a-z]/i.test(t)) continue;
+      const next = collected[i + 1];
+      if (/\d/.test(t) && next && !startsWithQty(next.text) && unitStart.test(next.text.trim())) {
+        collected[i + 1] = { ...next, text: `${t} ${next.text.trim()}`, x: Math.min(next.x, collected[i].x) };
+      }
+      collected.splice(i, 1);
+      i--;
+    }
     const maxRight = Math.max(...collected.map((l) => l.right), 0);
     const minX = Math.min(...collected.map((l) => l.x), Infinity);
     const out = [];
