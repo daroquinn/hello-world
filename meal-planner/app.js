@@ -31,7 +31,10 @@
   // edits to the first (smallest) size are stored as before; others go in `opts[index]`.
   // An edit made in the item editor stores the full item (name, words, section, sizes…);
   // quick price/label edits in the table store just those fields.
+  let catalogVersion = 0;
+  let rawMatch = null, matchWords = '';
   function rebuildCatalog() {
+    catalogVersion++;
     const pick = (o) => Object.fromEntries(['price', 'label', 'size'].filter((k) => o[k] != null).map((k) => [k, o[k]]));
     state.catalog = CATALOG.concat(state.custom).map((it) => {
       const custom = state.custom.includes(it);
@@ -56,9 +59,15 @@
       if ('cup' in o) { out.conv = { ...(it.conv || {}) }; if (o.cup > 0) out.conv.cup = o.cup; else delete out.conv.cup; }
       return out;
     });
-    state.match = P.buildMatcher(state.catalog);
+    // Index items by id, and only rebuild the word matcher when matching words change
+    // (a price edit keeps every remembered match). The matcher's answers are mapped to the
+    // current version of each item, so prices are always up to date.
+    state.byId = new Map(state.catalog.map((i) => [i.id, i]));
+    const words = state.catalog.map((i) => i.id + ':' + (i.aliases || []).join('|') + (i._userAliases ? '*' : '') + (i._userWords && i._userWords.size ? '+' + [...i._userWords].join('|') : '')).join(';');
+    if (!rawMatch || words !== matchWords) { rawMatch = P.buildMatcher(state.catalog); matchWords = words; }
+    state.match = (ing) => { const it = rawMatch(ing); return it ? state.byId.get(it.id) || null : null; };
   }
-  const itemById = (id) => state.catalog.find((i) => i.id === id);
+  const itemById = (id) => (state.byId ? state.byId.get(id) : state.catalog.find((i) => i.id === id));
   function itemFor(ing) {
     if (ing.itemId === '__none') return null;
     if (ing.itemId) return itemById(ing.itemId) || null;
@@ -429,7 +438,23 @@
     return grams / 120; // about 120 g of chopped produce per cup
   }
 
-  function recipeFacts(r) {
+  // Each recipe's price and seasonality are remembered and only worked out again when that
+  // recipe changes (forgetRecipe) or something they depend on changes: the price list,
+  // what's at home, the optional-ingredients setting or the half-month.
+  const factsCache = new Map();
+  const factsKey = () => `${catalogVersion}|${[...state.pantry].sort().join(',')}|${state.includeOptional}|${period}`;
+  function forgetRecipe(id) { factsCache.delete(id); }
+  function cachedFacts(r) {
+    const key = factsKey();
+    const hit = factsCache.get(r.id);
+    if (hit && hit.key === key && hit.r === r) return hit;
+    const entry = { key, r, ...computeFacts(r) };
+    factsCache.set(r.id, entry);
+    return entry;
+  }
+  const recipeFacts = (r) => cachedFacts(r).facts;
+  const soloList = (r) => cachedFacts(r).cost;
+  function computeFacts(r) {
     const cost = PL.computeList(state.recipes, [{ recipeId: r.id, scale: 1 }], state.catalog, opts());
     let all = 0, seasonal = 0;
     const seasonalNames = new Set();
@@ -443,14 +468,14 @@
       all += cups;
       if (isInSeason(item)) { seasonal += cups; seasonalNames.add(item.name); }
     }
-    return {
+    return { cost, facts: {
       price: cost.total,
       perServing: r.servings ? cost.total / r.servings : null,
       season: all > 0 ? seasonal / all : null, // share of produce volume that's in season; null = no produce
       seasonalNames: [...seasonalNames],
       author: r.author || null,
       temp: r.temp || null,
-    };
+    } };
   }
 
   const PRICE_BANDS = [[10, 'Under $10'], [20, '$10–$20'], [30, '$20–$30'], [50, '$30–$50'], [Infinity, '$50 and up']];
@@ -549,12 +574,31 @@
 
   // ---------- Recipe dialog ----------
   let openId = null;
+  // Store-item dropdowns start with just their current choice; the full list (~250 items) is
+  // added the moment you click or Tab into one (fillSelect). Drawing every list up front was
+  // the slowest part of opening Review.
+  let optionsCache = { v: -1, html: '' };
+  function catalogOptionsHtml() {
+    if (optionsCache.v !== catalogVersion) {
+      optionsCache = { v: catalogVersion, html: [...state.catalog].sort((a, b) => a.name.localeCompare(b.name)).map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join('') };
+    }
+    return optionsCache.html;
+  }
+  function fillSelect(sel) {
+    if (!sel || sel.dataset.lazy !== '1') return;
+    const v = sel.value;
+    [...sel.options].forEach((o) => { if (!o.hasAttribute('data-keep')) o.remove(); });
+    sel.insertAdjacentHTML('beforeend', catalogOptionsHtml());
+    sel.value = v;
+    delete sel.dataset.lazy;
+  }
+  ['mousedown', 'focusin', 'touchstart'].forEach((ev) => document.addEventListener(ev, (e) => { if (e.target instanceof HTMLSelectElement) fillSelect(e.target); }, { capture: true, passive: true }));
   function itemOptions(selected, auto) {
-    const items = [...state.catalog].sort((a, b) => a.name.localeCompare(b.name));
-    return `<option value="">${auto ? `Auto: ${esc(auto.name)}` : 'Auto: (no match)'}</option>
-      <option value="__none" ${selected === '__none' ? 'selected' : ''}>Not a shopping item</option>
-      <option value="__new">+ New store item…</option>
-      ${items.map((i) => `<option value="${i.id}" ${selected === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}`;
+    const cur = selected && selected !== '__none' ? itemById(selected) : null;
+    return `<option value="" data-keep>${auto ? `Auto: ${esc(auto.name)}` : 'Auto: (no match)'}</option>
+      <option value="__none" data-keep ${selected === '__none' ? 'selected' : ''}>Not a shopping item</option>
+      <option value="__new" data-keep>+ New store item…</option>
+      ${cur ? `<option value="${cur.id}" selected>${esc(cur.name)}</option>` : ''}`;
   }
   function renderDialog() {
     const r = state.recipes.find((x) => x.id === openId);
@@ -577,7 +621,7 @@
       else amt = '<span class="small">not bought</span>';
       return `<tr>
         <td class="r-raw"><input class="raw" data-raw="${idx}" value="${esc(ing.raw)}" aria-label="Ingredient line"></td>
-        <td class="r-item"><select data-item="${idx}" aria-label="Store item">${itemOptions(ing.itemId, auto)}</select>${seasonTag(item)}</td>
+        <td class="r-item"><select data-item="${idx}" data-lazy="1" aria-label="Store item">${itemOptions(ing.itemId, auto)}</select>${seasonTag(item)}</td>
         <td class="num r-amt">${amt}</td>
         <td class="r-opt"><label class="check" title="Optional ingredient"><input type="checkbox" data-opt="${idx}" ${ing.optional ? 'checked' : ''}> optional</label></td>
         <td class="r-rm"><button class="btn small ghost" data-rm="${idx}" title="Remove this line" aria-label="Remove this line">✕</button></td>
@@ -588,6 +632,8 @@
   }
   async function saveOpen() {
     const r = state.recipes.find((x) => x.id === openId);
+    forgetRecipe(openId);
+    for (const t of Object.keys(TAB_RENDER)) staleTabs.add(t); // so closing Review redraws the tab behind it
     if (r) await S.put('recipes', r);
     renderAll(false);
   }
@@ -632,7 +678,7 @@
       ? `<div class="chips">${left.map((l) => `<span class="chip" title="About ${money(l.leftoverValue)} worth">${esc(l.item.name)}: ${esc(PL.fmtAmount(l.leftover, l.item))}</span>`).join('')}</div>`
       : '<p class="hint">Nothing significant.</p>';
 
-    const sug = PL.suggest(state.recipes, state.plan, state.catalog, opts());
+    const sug = PL.suggest(state.recipes, state.plan, state.catalog, opts(), 6, soloList);
     $('#suggestions').innerHTML = !state.plan.length ? '<div class="empty">Add a recipe to your plan and suggestions will show up here.</div>'
       : !sug.length ? '<div class="empty">None of your other recipes use up the leftovers.</div>'
         : sug.map((s) => `<div class="sugg">
@@ -733,12 +779,31 @@
       .filter((i) => (!q || P.fold(i.name + ' ' + (i.aliases || []).join(' ')).includes(q)) && (!onlyPantry || state.pantry.has(i.id)) && (!onlySeason || isInSeason(i)))
       .sort((a, b) => priceSort.dir * priceCompare(priceSort.key)(a, b));
     $('#priceTable').innerHTML = `<div class="table-wrap"><table class="price-table stack-sm"><thead><tr>${priceHeader()}</tr></thead><tbody>
-      ${items.map((i) => {
+      ${items.slice(0, PRICE_FIRST).map((i) => priceRowsHtml(i)).join('')}</tbody></table></div>`;
+    // The first rows (a screenful and more) are drawn now; the rest follow in small batches
+    // right after, so the table appears and responds sooner.
+    const token = ++priceRenderToken;
+    const tbody = $('#priceTable tbody');
+    let next = PRICE_FIRST;
+    const more = () => {
+      if (token !== priceRenderToken) return; // a newer redraw started
+      if (next >= items.length) { restoreFocus(); return; }
+      tbody.insertAdjacentHTML('beforeend', items.slice(next, next + PRICE_BATCH).map((i) => priceRowsHtml(i)).join(''));
+      next += PRICE_BATCH;
+      restoreFocus(true);
+      setTimeout(more, 0);
+    };
+    restoreFocus(true);
+    if (next < items.length) setTimeout(more, 0); else restoreFocus();
+  }
+  const PRICE_FIRST = 60, PRICE_BATCH = 60;
+  let priceRenderToken = 0;
+  function priceRowsHtml(i) {
         const custom = state.custom.some((c) => c.id === i.id);
         const edited = !!state.overrides[i.id];
         const sizes = i.pkgs || [i.pkg];
         // One row per package size; the item's name and controls sit on the first row.
-        return sizes.map((p, k) => `<tr class="${k ? 'size-row' : ''}">
+        return sizes.map((p, k) => `<tr class="${k ? 'size-row' : ''}" data-row-item="${i.id}">
           <td class="p-have">${k ? '' : `<input type="checkbox" data-pantry="${i.id}" ${state.pantry.has(i.id) ? 'checked' : ''} aria-label="I have this at home">`}</td>
           <td class="p-item">${k ? '<span class="small">another size</span>' : `<span class="iname">${esc(i.name)}</span>${seasonTag(i)}${i.note ? `<div class="small warn">${esc(i.note)}</div>` : ''}${i.sold === 'weight' ? '<div class="small">sold by weight</div>' : ''}${sizes.length > 1 ? `<div class="small">${sizes.length} sizes: the list buys the cheapest mix</div>` : ''}`}</td>
           <td class="hide-sm small">${k ? '' : esc(i.cat)}</td>
@@ -749,7 +814,16 @@
             ${!k && edited && !custom ? `<button class="btn small ghost" data-reset="${i.id}" title="Undo all your changes to this item">reset</button>` : ''}
             ${!k && custom ? `<button class="btn small ghost" data-delitem="${i.id}" title="Delete item">delete</button>` : ''}</td>
         </tr>`).join('');
-      }).join('')}</tbody></table></div>`;
+  }
+  // Redraw just one item's rows (after editing its price or package label).
+  function updatePriceRows(id) {
+    const rows = [...document.querySelectorAll(`#priceTable tr[data-row-item="${cssId(id)}"]`)];
+    const it = itemById(id);
+    if (!rows.length || !it) return renderPrices();
+    const tmp = document.createElement('tbody');
+    tmp.innerHTML = priceRowsHtml(it);
+    rows[0].before(...tmp.children);
+    rows.forEach((r) => r.remove());
     restoreFocus();
   }
 
@@ -772,22 +846,36 @@
     }
     return [...groups.values()].sort((a, b) => b.lines.length - a.lines.length || a.name.localeCompare(b.name));
   }
+  // Sort: 'count' = most recipe lines first (default), 'name' = alphabetical by ingredient.
+  let needsSort = { key: 'count', dir: 1 };
+  try { const v = JSON.parse(localStorage.getItem('mp-needs-sort') || 'null'); if (v && v.key) needsSort = v; } catch (e) { /* ignore */ }
+  function sortNeeds(groups) {
+    const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
+    const cmp = needsSort.key === 'name' ? byName : (a, b) => b.lines.length - a.lines.length || byName(a, b);
+    return [...groups].sort((a, b) => needsSort.dir * cmp(a, b));
+  }
+  function needsHead(key, label) {
+    const on = needsSort.key === key;
+    const arrow = on ? (needsSort.dir > 0 ? '▲' : '▼') : '↕';
+    const aria = on ? ` aria-sort="${needsSort.dir > 0 ? 'ascending' : 'descending'}"` : '';
+    const title = key === 'name' ? 'Sort alphabetically (click again to reverse)' : 'Sort by how many recipe lines use it';
+    return `<th${aria}><button type="button" class="th-sort" data-nsort="${key}" title="${title}">${label} <span class="arrow" aria-hidden="true">${arrow}</span></button></th>`;
+  }
   function renderNeeds() {
     const all = needsGroups();
     $('#needsCount').textContent = all.length;
     const q = P.fold($('#needsSearch').value);
-    const groups = q ? all.filter((g) => P.fold(g.name + ' ' + g.lines.map((l) => l.raw + ' ' + l.recipe.title).join(' ')).includes(q)) : all;
+    const groups = sortNeeds(q ? all.filter((g) => P.fold(g.name + ' ' + g.lines.map((l) => l.raw + ' ' + l.recipe.title).join(' ')).includes(q)) : all);
     const el = $('#needsList');
     if (!all.length) { el.innerHTML = `<div class="empty">${state.recipes.length ? 'Every ingredient has a store item.' : 'No recipes yet.'}</div>`; return; }
     if (!groups.length) { el.innerHTML = '<div class="empty">Nothing matches that filter.</div>'; return; }
-    const options = [...state.catalog].sort((a, b) => a.name.localeCompare(b.name)).map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join('');
     el.innerHTML = `<p class="hint">${groups.length} ingredient${groups.length === 1 ? '' : 's'}, ${groups.reduce((t, g) => t + g.lines.length, 0)} recipe line${groups.reduce((t, g) => t + g.lines.length, 0) === 1 ? '' : 's'}.</p>
-      <div class="table-wrap"><table class="needs-table stack-sm"><colgroup><col class="c-ing"><col class="c-where"><col class="c-fix"></colgroup><thead><tr><th>Ingredient</th><th>Where it's used</th><th>Fix</th></tr></thead><tbody>
+      <div class="table-wrap"><table class="needs-table stack-sm"><colgroup><col class="c-ing"><col class="c-where"><col class="c-fix"></colgroup><thead><tr>${needsHead('name', 'Ingredient')}${needsHead('count', 'Where it’s used')}<th>Fix</th></tr></thead><tbody>
       ${groups.map((g) => `<tr>
         <td class="n-ing"><span class="iname">${esc(g.name)}</span>${g.lines.length > 1 ? ` <span class="badge">${g.lines.length}</span>` : ''}${/[a-z]{2}/i.test(g.name) ? '' : '<div class="small warn">Looks like a misread number or symbol, not an ingredient</div>'}</td>
         <td class="n-where"><ul class="needs-lines">${g.lines.map((l) => `<li><button type="button" data-open="${l.recipe.id}" title="Review this recipe">${esc(l.recipe.title)}</button>: ${esc(l.raw)}</li>`).join('')}</ul></td>
         <td class="n-fix"><div class="needs-actions">
-          <select data-needs="${esc(g.key)}" aria-label="Store item for ${esc(g.name)}"><option value="">Choose a store item…</option><option value="__none">Not a shopping item</option>${options}</select>
+          <select data-needs="${esc(g.key)}" data-lazy="1" aria-label="Store item for ${esc(g.name)}"><option value="" data-keep>Choose a store item…</option><option value="__none" data-keep>Not a shopping item</option></select>
           <button type="button" class="btn small" data-newitem="${esc(g.key)}" title="Add as a new ingredient in the price list">+ New item</button>
           <button type="button" class="btn small danger" data-needsdel="${esc(g.key)}" title="Remove this line from every recipe it appears in">Delete from recipes</button>
         </div></td>
@@ -796,7 +884,7 @@
   // Apply a choice to every line in a group.
   async function fixNeeds(key, itemId) {
     const touched = new Set();
-    for (const g of needsGroups()) if (g.key === key) for (const l of g.lines) { l.recipe.ingredients[l.idx].itemId = itemId; touched.add(l.recipe); }
+    for (const g of needsGroups()) if (g.key === key) for (const l of g.lines) { l.recipe.ingredients[l.idx].itemId = itemId; touched.add(l.recipe); forgetRecipe(l.recipe.id); }
     for (const r of touched) await S.put('recipes', r);
     // Teach the item this wording so future recipes route to it automatically.
     if (itemId !== '__none' && $('#needsLearn').checked && key.length > 1) { addAlias(itemId, key); await savePrefs(); }
@@ -809,7 +897,7 @@
     const g = needsGroups().find((x) => x.key === key);
     if (!g) return;
     const touched = new Set();
-    for (const l of g.lines) { l.recipe.ingredients[l.idx].removed = true; touched.add(l.recipe); }
+    for (const l of g.lines) { l.recipe.ingredients[l.idx].removed = true; touched.add(l.recipe); forgetRecipe(l.recipe.id); }
     for (const r of touched) await S.put('recipes', r);
     lastDeleted = { name: g.name, lines: g.lines.map((l) => ({ recipeId: l.recipe.id, idx: l.idx })) };
     renderAll();
@@ -820,7 +908,7 @@
     const touched = new Set();
     for (const { recipeId, idx } of lastDeleted.lines) {
       const r = state.recipes.find((x) => x.id === recipeId);
-      if (r && r.ingredients[idx]) { delete r.ingredients[idx].removed; touched.add(r); }
+      if (r && r.ingredients[idx]) { delete r.ingredients[idx].removed; touched.add(r); forgetRecipe(r.id); }
     }
     for (const r of touched) await S.put('recipes', r);
     $('#needsStatus').textContent = `Restored “${lastDeleted.name}”.`;
@@ -973,9 +1061,11 @@
   // Editing a box redraws its table, which would throw focus away. So Tab is handled here:
   // save the edit if there was one, then put the cursor in the next box once the redraw is done.
   let pendingFocus = null;
-  function restoreFocus() {
+  // keepIfMissing: the box may be in rows that haven't been drawn yet; try again later.
+  function restoreFocus(keepIfMissing = false) {
     if (!pendingFocus) return;
     const el = document.querySelector(pendingFocus);
+    if (!el && keepIfMissing) return;
     pendingFocus = null;
     if (el) { el.focus(); if (el.select) el.select(); }
   }
@@ -1026,14 +1116,16 @@
     staleTabs.delete(name);
     TAB_RENDER[name]();
   }
-  function renderAll(dialogToo = true) {
+  // keepActive: the caller updates the visible tab itself (e.g. one edited price row).
+  function renderAll(dialogToo = true, keepActive = false) {
     $('#planCount').textContent = state.plan.length;
     const res = PL.computeList(state.recipes, state.plan, state.catalog, opts());
     $('#listTotal').textContent = money(res.total);
     $('#needsCount').textContent = needsGroups().length;
     for (const t of Object.keys(TAB_RENDER)) staleTabs.add(t);
     const dialogOpen = $('#recipeDialog').open || $('#itemDialog').open;
-    if (!dialogOpen) renderTabIfStale(activeTab());
+    if (keepActive) staleTabs.delete(activeTab());
+    else if (!dialogOpen) renderTabIfStale(activeTab());
     if (dialogToo && $('#recipeDialog').open) renderDialog();
   }
 
@@ -1047,12 +1139,19 @@
   // When a dialog closes, bring the tab behind it up to date.
   ['recipeDialog', 'itemDialog'].forEach((id) => $('#' + id).addEventListener('close', () => renderTabIfStale(activeTab())));
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo');
+    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort]');
     if (!t) return;
     const d = t.dataset;
     if (d.tab) { e.preventDefault(); switchTab(d.tab); return; }
     if (d.edititem) { openItemEditor(d.edititem); return; }
     if (t.id === 'needsUndo') { await undoNeedsDelete(); return; }
+    if (d.nsort) {
+      needsSort = needsSort.key === d.nsort ? { key: d.nsort, dir: -needsSort.dir } : { key: d.nsort, dir: 1 };
+      try { localStorage.setItem('mp-needs-sort', JSON.stringify(needsSort)); } catch (err) { /* ignore */ }
+      renderNeeds();
+      const btn = document.querySelector(`[data-nsort="${d.nsort}"]`); if (btn) btn.focus();
+      return;
+    }
     if (d.needsdel != null) {
       // Ask for a second click first, like other deletes in the app.
       if (t.dataset.armed !== '1') {
@@ -1110,7 +1209,11 @@
       const cur = itemById(id);
       if (d.price) { const v = parseFloat(t.value); if (!isNaN(v) && v >= 0) o.price = v; }
       else o.label = t.value.trim() || (cur.pkgs ? cur.pkgs[k] : cur.pkg).label;
-      rebuildCatalog(); await savePrefs(); renderAll(); return;
+      rebuildCatalog(); await savePrefs();
+      // Only this item's rows change, unless the list is sorted by price (then the order may too).
+      const sortedByIt = priceSort.key === 'price' || (priceSort.key === 'package' && d.label != null);
+      if (!sortedByIt && activeTab() === 'prices') { renderAll(true, true); updatePriceRows(id); } else renderAll();
+      return;
     }
     const r = state.recipes.find((x) => x.id === openId);
     if (r && d.raw != null) {
@@ -1176,12 +1279,13 @@
   ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', (e) => importFiles(e.dataTransfer.files));
-  $('#search').addEventListener('input', renderRecipes);
+  const typingPause = (fn, ms = 120) => { let t = null; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
+  $('#search').addEventListener('input', typingPause(renderRecipes));
   $('#searchIngredients').addEventListener('change', renderRecipes);
-  $('#priceSearch').addEventListener('input', renderPrices);
+  $('#priceSearch').addEventListener('input', typingPause(renderPrices));
   $('#pantryOnly').addEventListener('change', renderPrices);
   $('#seasonOnly').addEventListener('change', renderPrices);
-  $('#needsSearch').addEventListener('input', renderNeeds);
+  $('#needsSearch').addEventListener('input', typingPause(renderNeeds));
   $('#needsPlanOnly').addEventListener('change', renderNeeds);
   $('#includeOptional').addEventListener('change', async (e) => { state.includeOptional = e.target.checked; await savePrefs(); renderAll(); });
   $('#clearChecked').addEventListener('click', async () => { state.checked.clear(); await savePrefs(); renderList(); });

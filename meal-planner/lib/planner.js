@@ -161,7 +161,8 @@
   }
 
   // Rank recipes NOT in the plan by how much leftover (perishable) food they would use.
-  function suggest(recipes, plan, catalog, opts, limit = 6) {
+  // soloFor(recipe) may return that recipe's own shopping list from a cache (the app keeps one).
+  function suggest(recipes, plan, catalog, opts, limit = 6, soloFor) {
     const inPlan = new Set(plan.map((p) => p.recipeId));
     const base = computeList(recipes, plan, catalog, opts);
     const leftovers = Object.fromEntries(base.lines.filter((l) => l.leftover > 0).map((l) => [l.item.id, l]));
@@ -169,7 +170,7 @@
     const out = [];
     for (const r of recipes) {
       if (inPlan.has(r.id)) continue;
-      const solo = computeList(recipes, [{ recipeId: r.id, scale: 1 }], catalog, { ...opts });
+      const solo = soloFor ? soloFor(r) : computeList(recipes, [{ recipeId: r.id, scale: 1 }], catalog, { ...opts });
       let score = 0;
       const uses = [];
       for (const l of solo.lines) {
@@ -182,18 +183,23 @@
         uses.push({ item: l.item, used, value, fraction: used / left.leftover });
       }
       if (score < 0.05) continue;
-      const withR = computeList(recipes, plan.concat([{ recipeId: r.id, scale: 1 }]), catalog, opts);
-      const before = Object.fromEntries(base.lines.map((l) => [l.item.id, l.cost]));
+      out.push({ recipe: r, score, uses: uses.sort((a, b) => b.value * perishOf(b.item) - a.value * perishOf(a.item)) });
+    }
+    out.sort((a, b) => b.score - a.score);
+    // What each would add to the list is only worked out for the suggestions actually shown.
+    const top = out.slice(0, limit);
+    const before = Object.fromEntries(base.lines.map((l) => [l.item.id, l.cost]));
+    for (const s of top) {
+      const withR = computeList(recipes, plan.concat([{ recipeId: s.recipe.id, scale: 1 }]), catalog, opts);
       let extraFresh = 0, extraPantry = 0;
       for (const l of withR.lines) {
         const d = l.cost - (before[l.item.id] || 0);
         if (d <= 0.001) continue;
         if (perishOf(l.item) >= 0.3) extraFresh += d; else extraPantry += d;
       }
-      out.push({ recipe: r, score, uses: uses.sort((a, b) => b.value * perishOf(b.item) - a.value * perishOf(a.item)), extraCost: withR.total - base.total, extraFresh, extraPantry });
+      Object.assign(s, { extraCost: withR.total - base.total, extraFresh, extraPantry });
     }
-    out.sort((a, b) => b.score - a.score);
-    return out.slice(0, limit);
+    return top;
   }
 
   // Human-readable amounts
