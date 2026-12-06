@@ -142,3 +142,31 @@ test("every link gets a description of where it goes", () => {
   assert.match(d["ex.org"], /^Article on ex\.org: “Big story” \(unwrapped from a google\.com redirect\)\.$/);
   for (const v of Object.values(d)) assert.ok(v && v.length > 5);
 });
+
+test("links sharing a name are merged as duplicates", () => {
+  const t = [
+    '<p>Read <a href="https://news.example.com/story-123?utm_source=x">The 2027 Budget Explained</a> today.</p>',
+    '<p>Mirror: <a href="https://bit.ly/abc">The 2027 budget explained</a></p>',
+    '<p>Also <a href="https://other.org/budget">the 2027 budget explained!</a></p>',
+    '<p><a href="https://unrelated.com/a">Something else entirely</a></p>',
+  ].join("");
+  const { items, stats } = L.condense(t);
+  assert.equal(items.length, 2);
+  const b = items.find((i) => /budget/i.test(i.title));
+  assert.equal(b.url, "https://news.example.com/story-123"); // non-shortened, earliest kept
+  assert.deepEqual(b.alts.sort(), ["https://bit.ly/abc", "https://other.org/budget"]);
+  assert.equal(b.mentions, 3);
+  assert.equal(stats.sameName, 2);
+});
+
+test("context names merge across lines but not within one sentence", () => {
+  const two = L.condense("Compare https://a.com/one-thing and https://b.com/other-thing before the review.");
+  assert.equal(two.items.length, 2);
+  const lines = L.condense("Agenda for Monday: https://a.com/agenda-v1\n\nAgenda for Monday: https://docs.example.com/agenda-final");
+  assert.equal(lines.items.length, 1);
+});
+
+test("fallback labels are not treated as names", () => {
+  const { items } = L.condense("https://www.youtube.com/watch?v=one\n\nhttps://www.youtube.com/watch?v=two");
+  assert.equal(items.length, 2);
+});

@@ -74,6 +74,7 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
 .dest b{font-weight:800;color:var(--c)}
 .t3 .dest b{color:var(--mute)}
 .ctx{grid-column:1/-1;margin:0;color:var(--mute);font-size:15px;max-width:68ch}
+.alts{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:4px;font-size:13px}
 .url{color:var(--mute);overflow-wrap:anywhere;margin-right:4px}
 .chip{border:1px solid var(--rule);border-radius:999px;padding:1px 9px;white-space:nowrap;color:var(--mute)}
@@ -140,6 +141,7 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
   <div class="wrap how band" style="padding-inline:0">
     <div class="cols">
       <div><h3>Trackers removed</h3><p>utm_ tags, fbclid, gclid, Mailchimp and HubSpot IDs, Amazon affiliate tags, YouTube and Spotify share IDs and about 150 others. Google, Outlook Safe Links, Facebook, Proofpoint and similar redirect wrappers are unwrapped to the real address.</p></div>
+      <div><h3>Duplicates</h3><p>The same address after cleaning counts once. Links that share a name are assumed to be duplicates too: the clearest address is kept (not a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across lines, so two links in one sentence stay separate.</p></div>
       <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
       <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links.</p></div>
     </div>
@@ -159,6 +161,7 @@ Watch the talk:
 https://www.youtube.com/watch?v=dQw4caching&si=Sh4reT0ken&feature=share
 
 Maya put together [the Q1 roadmap draft](https://docs.google.com/document/d/1AbCdEf/edit?usp=sharing&utm_source=email) — comments by Friday please.
+Reminder that [the Q1 roadmap draft](https://drive.google.com/file/d/1AbCdEf/view?usp=drive_link) is also in the shared drive.
 Re the outage again, the timeline is in the postmortem: https://eng.northwind.dev/2026/12/checkout-outage-postmortem
 
 Interesting read on pricing pages: https://www.google.com/url?q=https%3A%2F%2Fpricinglab.io%2Fblog%2Fwhy-three-tiers-win%3Futm_source%3Dnewsletter%26fbclid%3DIwAR2x&sa=D
@@ -174,7 +177,7 @@ You're receiving this because you joined the team list. Unsubscribe: https://lis
 const $ = (id) => document.getElementById(id);
 const src = $("src"), list = $("list"), stats = $("stats"), toast = $("toast");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const KEY = "link-condenser-draft-v2";
+const KEY = "link-condenser-draft-v3";
 const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "marketing, subscription offers, footers and account links"] };
 let fmt = "plain", items = [];
 
@@ -209,6 +212,7 @@ function render() {
     }
     const chips = [];
     if (it.removed.length) chips.push(`<span class="chip g" title="${esc(it.removed.join(", "))}">removed ${esc(it.removed.slice(0, 2).join(", "))}${it.removed.length > 2 ? " +" + (it.removed.length - 2) : ""}</span>`);
+    if (it.alts.length) chips.push(`<span class="chip" title="${esc("Same name, assumed duplicate:\n" + it.alts.join("\n"))}">${it.alts.length === 1 ? "1 same-name link merged" : it.alts.length + " same-name links merged"}</span>`);
     if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
     if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
     it.why.forEach((w, k) => chips.push(`<span class="chip${it.marketing && k === 0 ? " w" : ""}">${esc(w)}</span>`));
@@ -218,6 +222,7 @@ function render() {
       <span class="sc" title="Interest score out of 100">${it.score}</span>
       <p class="dest"><b>Goes to</b> ${esc(it.destination)}</p>
       ${it.description ? `<p class="ctx">${esc(it.description)}</p>` : ""}
+      ${it.alts.length ? `<p class="alts">Also linked under the same name: ${it.alts.map((a) => esc(shortUrl(a))).join(", ")}</p>` : ""}
       <div class="meta"><span class="url">${esc(shortUrl(it.url))}</span>${chips.join("")}
         <button type="button" class="copyu" data-i="${i}" aria-label="Copy link ${i + 1}">Copy link</button></div>
     </li>`;

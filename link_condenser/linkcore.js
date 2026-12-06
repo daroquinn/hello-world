@@ -428,6 +428,8 @@
     const text = looksLikeHtml(input) ? htmlToText(input) : input;
     const links = findLinks(text);
     const byKey = new Map();
+    const nl = []; for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) nl.push(i);
+    const lineOf = (pos) => { let lo = 0, hi = nl.length; while (lo < hi) { const m = (lo + hi) >> 1; if (nl[m] < pos) lo = m + 1; else hi = m; } return lo; };
     links.forEach((l) => {
       const c = cleanUrl(l.raw);
       if (!c.ok) return;
@@ -436,10 +438,11 @@
       const anchorUseful = !!l.anchor && !GENERIC_ANCHOR.test(l.anchor) && !isUrlish(l.anchor);
       let it = byKey.get(key);
       if (!it) {
-        it = { url: c.url, host: c.host, raw: l.raw, removed: [], params: {}, via: [], unwrapped: false, opaque: c.opaque, anchor: "", anchorUseful: false, context: "", mentions: 0, start: l.start, order: byKey.size };
+        it = { url: c.url, host: c.host, raw: l.raw, removed: [], params: {}, via: [], lines: [], alts: [], unwrapped: false, opaque: c.opaque, anchor: "", anchorUseful: false, context: "", mentions: 0, start: l.start, order: byKey.size };
         byKey.set(key, it);
       }
       it.mentions++;
+      it.lines.push(lineOf(l.start));
       c.removed.forEach((r) => { if (!it.removed.includes(r)) it.removed.push(r); });
       Object.assign(it.params, c.params);
       c.via.forEach((v) => { if (!it.via.includes(v)) it.via.push(v); });
@@ -448,12 +451,13 @@
       else if (!it.anchor && l.anchor) it.anchor = l.anchor;
       if (ctx.length > it.context.length) it.context = ctx;
     });
-    const items = [...byKey.values()];
+    let items = [...byKey.values()];
     items.forEach((it) => {
       const site = siteInfo(it.url, it.host);
       it.kind = site.kind;
       const slug = slugTitle(new URL(it.url).pathname);
       const base = it.anchorUseful ? it.anchor : it.context ? (it.context.length <= 90 ? it.context : it.context.split(/(?<=[.!?,;])\s+/)[0]) : site.label || slug || "";
+      it.nameFrom = it.anchorUseful ? "anchor" : it.context ? "context" : "fallback";
       let t = tidy(base);
       const colon = !it.anchorUseful && t.match(/^(.{6,}?):\s+(.+)$/);
       if (colon && colon[2].split(/\s+/).length >= 3) t = tidy(colon[2]);
@@ -462,6 +466,34 @@
       it.site = site.label;
       const ctx = it.context && tidy(it.context) !== it.title && !it.title.startsWith(tidy(it.context).replace(/…$/, "")) ? it.context : "";
       it.description = clip(ctx, 180);
+    });
+
+    // Links that share a name are assumed to be the same thing: keep one, remember the others.
+    const byName = new Map();
+    const merged = [];
+    for (const it of items) {
+      const name = it.nameFrom === "fallback" ? "" : it.title.toLowerCase().replace(/…$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      const prev = name.length >= 3 ? byName.get(name) : null;
+      // A name taken from surrounding words only counts across lines: two links in one sentence share its words.
+      if (prev && !(it.nameFrom === "context" && prev.lines.some((n) => it.lines.includes(n)))) {
+        const better = (a, b) => (a.opaque !== b.opaque ? !a.opaque : a.unwrapped !== b.unwrapped ? !a.unwrapped : a.order < b.order);
+        const keep = better(prev, it) ? prev : it, drop = keep === prev ? it : prev;
+        keep.alts.push(drop.url, ...drop.alts);
+        keep.mentions += drop.mentions;
+        keep.lines.push(...drop.lines);
+        drop.removed.forEach((r) => { if (!keep.removed.includes(r)) keep.removed.push(r); });
+        keep.order = Math.min(keep.order, drop.order);
+        keep.start = Math.min(keep.start, drop.start);
+        if (drop.description.length > keep.description.length) { keep.description = drop.description; keep.context = drop.context; }
+        if (keep !== prev) { merged[merged.indexOf(prev)] = keep; }
+        byName.set(name, keep);
+        continue;
+      }
+      if (name.length >= 3) byName.set(name, it);
+      merged.push(it);
+    }
+    items = merged;
+    items.forEach((it) => {
       it.marketing = marketingOf(it);
       it.destination = destinationOf(it);
       Object.assign(it, score(it, it.order, items.length, text.length));
@@ -472,6 +504,7 @@
       found: links.length,
       unique: items.length,
       merged: links.length - items.length,
+      sameName: items.reduce((n, i) => n + i.alts.length, 0),
       paramsRemoved: items.reduce((n, i) => n + i.removed.length, 0),
       linksCleaned: items.filter((i) => i.removed.length || i.unwrapped).length,
       unwrapped: items.filter((i) => i.unwrapped).length,
