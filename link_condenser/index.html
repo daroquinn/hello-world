@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link Condenser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool, calm and exact
+   IDEA a transit line map: every link is a station, ranked from the busiest down
+   PICTURE the ranked list drawn as one thick line with numbered stations, colour by interest tier
+   COLOUR white / night #0e1116, ink black, red top picks, blue worth a look, grey skip, green for trackers removed
+   TYPE Figtree 800 for titles and numbers, Figtree 400-600 for text
+   LAYOUT laptop: input panel left, line map right; phone: title, input, map */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#0d0f12,#eef1f5);--mute:light-dark(#59616c,#9ba5b2);
+--rule:light-dark(#e2e5e9,#252c36);--panel:light-dark(#f4f5f7,#151a21);--field:light-dark(#ffffff,#0b0e12);
+--red:light-dark(#e6261f,#ff5148);--blue:light-dark(#0a5cff,#5b93ff);--grey:light-dark(#a3a9b1,#596370);
+--green:light-dark(#00874c,#38c985);--amber:light-dark(#9a6400,#ffc23d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:inherit}
+.band{padding:clamp(24px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px 40px}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lede{margin:0;color:var(--mute);max-width:56ch}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0;padding:0;list-style:none}
+.stats li{display:flex;flex-direction:column}
+.stats b{font-weight:800;font-size:clamp(26px,3vw,34px);line-height:1;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--mute);white-space:nowrap}
+.stats .g b{color:var(--green)}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:18px}
+@media(min-width:901px){.panel{position:sticky;top:16px}}
+label.h{display:block;font-weight:600;margin-bottom:8px}
+textarea{width:100%;min-height:clamp(220px,46vh,520px);resize:vertical;font:15px/1.5 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.pri:hover{opacity:.88}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:999px;padding:3px;background:var(--bg)}
+.seg button{border:0;min-height:38px;padding:0 14px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--panel);box-shadow:inset 0 0 0 1px var(--rule)}
+.reshead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+h2{font-weight:800;font-size:22px;letter-spacing:-.01em;margin:0}
+.toast{font-size:14px;color:var(--green);min-height:1.4em;margin:0}
+.fallback{display:none;margin-top:10px}
+.fallback.on{display:block}
+.fallback textarea{min-height:140px;font-size:14px}
+ol.line{list-style:none;margin:8px 0 0;padding:0}
+.tier{position:relative;padding:14px 0 6px 64px;font-weight:800;font-size:15px}
+.tier::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:8px;background:var(--c)}
+.tier.first::before{top:24px;border-radius:4px 4px 0 0}
+.tier span{display:inline-block;color:var(--c)}
+.tier small{font-weight:500;color:var(--mute);font-size:13px;margin-left:8px}
+.st{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:10px 0 16px 64px}
+.st::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:8px;background:var(--c)}
+.st.end::before{bottom:auto;height:30px;border-radius:0 0 4px 4px}
+.t1{--c:var(--red)}.t2{--c:var(--blue)}.t3{--c:var(--grey)}
+.dot{position:absolute;left:7px;top:10px;width:36px;height:36px;border-radius:50%;background:var(--bg);border:5px solid var(--c);display:grid;place-items:center;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
+.ttl{font-weight:600;font-size:17px;line-height:1.3;text-decoration:none;overflow-wrap:anywhere}
+.ttl:hover{text-decoration:underline;text-underline-offset:3px}
+.t3 .ttl{font-weight:500;color:var(--mute)}
+.ctx{grid-column:1/-1;margin:0;color:var(--mute);font-size:15px;max-width:68ch}
+.meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:4px;font-size:13px}
+.url{color:var(--mute);overflow-wrap:anywhere;margin-right:4px}
+.chip{border:1px solid var(--rule);border-radius:999px;padding:1px 9px;white-space:nowrap;color:var(--mute)}
+.chip.g{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent)}
+.chip.w{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
+.sc{font-weight:800;font-size:15px;color:var(--c);font-variant-numeric:tabular-nums;padding-top:2px}
+.t3 .sc{color:var(--mute)}
+.copyu{min-height:32px;padding:0 10px;font-size:13px;font-weight:500}
+.empty{padding:28px 0 28px 64px;position:relative;color:var(--mute)}
+.empty::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:8px;border-radius:4px;background:repeating-linear-gradient(var(--rule) 0 10px,transparent 10px 18px)}
+.how{border-top:1px solid var(--rule);margin-top:clamp(28px,4vw,48px)}
+.how .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px 36px}
+.how h3{font-size:16px;margin:0 0 4px}
+.how p{margin:0;color:var(--mute);font-size:15px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}textarea{min-height:200px}}
+@media(max-width:600px){.st,.tier,.empty{padding-left:52px}.st::before,.tier::before,.empty::before{left:15px}.dot{left:3px;width:32px;height:32px;border-width:4px;font-size:13px}.ttl{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){.st{animation:in .28s ease-out both}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap top">
+    <div>
+      <h1>Link Condenser</h1>
+      <p class="lede">Paste any text. Every link comes out as one ranked list, described from the words around it, with tracking stripped.</p>
+    </div>
+    <ul class="stats" id="stats" aria-live="polite"></ul>
+  </div>
+</header>
+
+<main class="band">
+  <div class="wrap grid">
+    <section class="panel" aria-labelledby="inlabel">
+      <label class="h" id="inlabel" for="src">Your text</label>
+      <textarea id="src" spellcheck="false" placeholder="Paste an email, newsletter, chat log or web page here"></textarea>
+      <p class="hint" id="sampleNote">Sample text: a made-up team update with typical newsletter links.</p>
+      <div class="row">
+        <button type="button" id="clear">Clear</button>
+        <button type="button" id="sample">Load sample</button>
+      </div>
+      <p class="hint">Pasting from an email or web page keeps the real link behind each “click here”. Everything runs in this page: nothing you paste is sent anywhere, and links are only opened if you click them.</p>
+    </section>
+
+    <section aria-labelledby="reslabel">
+      <div class="reshead">
+        <h2 id="reslabel">Ranked by interest</h2>
+        <div class="row" style="margin:0">
+          <div class="seg" role="group" aria-label="Copy format">
+            <button type="button" id="fmtPlain" aria-pressed="true">List</button>
+            <button type="button" id="fmtMd" aria-pressed="false">Markdown</button>
+          </div>
+          <button type="button" class="pri" id="copy">Copy list</button>
+        </div>
+      </div>
+      <p class="toast" id="toast" role="status"></p>
+      <div class="fallback" id="fallback">
+        <label class="h" for="fbText">Copying was blocked here. Select all and copy:</label>
+        <textarea id="fbText" readonly></textarea>
+      </div>
+      <ol class="line" id="list"></ol>
+    </section>
+  </div>
+
+  <div class="wrap how band" style="padding-inline:0">
+    <div class="cols">
+      <div><h3>Trackers removed</h3><p>utm_ tags, fbclid, gclid, Mailchimp and HubSpot IDs, Amazon affiliate tags, YouTube and Spotify share IDs and about 150 others. Google, Outlook Safe Links, Facebook, Proofpoint and similar redirect wrappers are unwrapped to the real address.</p></div>
+      <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
+      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Unsubscribe, legal, share and social profile links sink to the bottom.</p></div>
+    </div>
+  </div>
+</main>
+
+<script src="linkcore.js"></script>
+<script>
+{
+const SAMPLE = `Hey all, a few things from this week.
+
+Must read before Thursday's planning meeting: the postmortem on the checkout outage https://eng.northwind.dev/2026/12/checkout-outage-postmortem?utm_source=slack&utm_medium=social&utm_campaign=weekly
+Agenda and dial-in are here: https://zoom.us/j/8812345670?pwd=abc&_gl=1*xyz
+
+I highly recommend this talk on caching, it changed how I think about invalidation.
+Watch the talk:
+https://www.youtube.com/watch?v=dQw4caching&si=Sh4reT0ken&feature=share
+
+Maya put together [the Q1 roadmap draft](https://docs.google.com/document/d/1AbCdEf/edit?usp=sharing&utm_source=email) — comments by Friday please.
+Re the outage again, the timeline is in the postmortem: https://eng.northwind.dev/2026/12/checkout-outage-postmortem
+
+Interesting read on pricing pages: https://www.google.com/url?q=https%3A%2F%2Fpricinglab.io%2Fblog%2Fwhy-three-tiers-win%3Futm_source%3Dnewsletter%26fbclid%3DIwAR2x&sa=D
+Someone shared this desk lamp, looks nice: https://www.amazon.com/dp/B0C1LAMP42/ref=sr_1_3?tag=deals-20&linkCode=ll1&keywords=desk+lamp
+Old bookmark, short link: https://bit.ly/3xKq9Zp
+
+Follow us on Instagram https://www.instagram.com/northwind.dev/?igshid=MzRlODBiNWFlZA==
+You're receiving this because you joined the team list. Unsubscribe: https://lists.northwind.dev/unsubscribe?u=8812&id=44`;
+
+const $ = (id) => document.getElementById(id);
+const src = $("src"), list = $("list"), stats = $("stats"), toast = $("toast");
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const KEY = "link-condenser-draft";
+const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "footers, sharing and account links"] };
+let fmt = "plain", items = [];
+
+function shortUrl(u) {
+  try { const x = new URL(u); let s = x.hostname.replace(/^www\./, "") + x.pathname.replace(/\/$/, "") + x.search; return s.length > 72 ? s.slice(0, 70) + "…" : s; } catch (_) { return u; }
+}
+function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+
+function render() {
+  const value = src.value;
+  const r = LinkCore.condense(value);
+  items = r.items;
+  const s = r.stats;
+  stats.innerHTML = [
+    [s.unique, s.unique === 1 ? "link" : "links", ""],
+    [s.merged, "duplicates merged", ""],
+    [s.paramsRemoved, s.paramsRemoved === 1 ? "tracker removed" : "trackers removed", "g"],
+  ].map(([n, l, c]) => `<li class="${c}"><b>${n}</b><span>${l}</span></li>`).join("");
+  $("sampleNote").hidden = value !== SAMPLE;
+
+  if (!items.length) {
+    list.innerHTML = `<li class="empty">${value.trim() ? "No web links found in this text." : "No links yet. Paste text that contains web addresses."}</li>`;
+    return;
+  }
+  let html = "", lastTier = 0;
+  items.forEach((it, i) => {
+    if (it.tier !== lastTier) {
+      const [name, note] = TIERS[it.tier];
+      html += `<li class="tier t${it.tier}${i === 0 ? " first" : ""}" aria-hidden="true"><span>${name}</span>${note ? `<small>${note}</small>` : ""}</li>`;
+      lastTier = it.tier;
+    }
+    const chips = [];
+    if (it.removed.length) chips.push(`<span class="chip g" title="${esc(it.removed.join(", "))}">removed ${esc(it.removed.slice(0, 2).join(", "))}${it.removed.length > 2 ? " +" + (it.removed.length - 2) : ""}</span>`);
+    if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
+    if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
+    it.why.forEach((w) => chips.push(`<span class="chip">${esc(w)}</span>`));
+    html += `<li class="st t${it.tier}${i === items.length - 1 ? " end" : ""}">
+      <span class="dot" aria-hidden="true">${i + 1}</span>
+      <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>
+      <span class="sc" title="Interest score out of 100">${it.score}</span>
+      ${it.description ? `<p class="ctx">${esc(it.description)}</p>` : ""}
+      <div class="meta"><span class="url">${esc(shortUrl(it.url))}</span>${chips.join("")}
+        <button type="button" class="copyu" data-i="${i}" aria-label="Copy link ${i + 1}">Copy link</button></div>
+    </li>`;
+  });
+  list.innerHTML = html;
+}
+
+let timer = 0;
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(() => { render(); try { localStorage.setItem(KEY, src.value); } catch (_) {} }, 150);
+}
+
+function say(msg) { toast.textContent = msg; clearTimeout(say.t); say.t = setTimeout(() => (toast.textContent = ""), 2600); }
+async function copyText(text, label) {
+  $("fallback").classList.remove("on");
+  try { await navigator.clipboard.writeText(text); say(label); }
+  catch (_) { const fb = $("fbText"); fb.value = text; $("fallback").classList.add("on"); fb.focus(); fb.select(); }
+}
+
+src.addEventListener("input", schedule);
+src.addEventListener("paste", (e) => {
+  const html = e.clipboardData && e.clipboardData.getData("text/html");
+  if (!html || !/<a\s[^>]*href/i.test(html)) return;
+  e.preventDefault();
+  const text = LinkCore.htmlToText(html);
+  const a = src.selectionStart, b = src.selectionEnd;
+  src.setRangeText(text, a, b, "end");
+  schedule();
+});
+$("clear").addEventListener("click", () => { src.value = ""; schedule(); src.focus(); });
+$("sample").addEventListener("click", () => { src.value = SAMPLE; schedule(); });
+for (const [id, f] of [["fmtPlain", "plain"], ["fmtMd", "md"]]) {
+  $(id).addEventListener("click", () => {
+    fmt = f;
+    $("fmtPlain").setAttribute("aria-pressed", f === "plain");
+    $("fmtMd").setAttribute("aria-pressed", f === "md");
+  });
+}
+$("copy").addEventListener("click", () => {
+  if (!items.length) { say("Nothing to copy yet."); return; }
+  copyText(fmt === "md" ? LinkCore.toMarkdown(items) : LinkCore.toPlain(items), "Copied " + plural(items.length, "link") + (fmt === "md" ? " as Markdown." : "."));
+});
+list.addEventListener("click", (e) => {
+  const b = e.target.closest(".copyu");
+  if (b) copyText(items[+b.dataset.i].url, "Copied clean link " + (+b.dataset.i + 1) + ".");
+});
+
+let saved = null;
+try { saved = localStorage.getItem(KEY); } catch (_) {}
+src.value = saved && saved.trim() ? saved : SAMPLE;
+render();
+}
+</script>
+</body>
+</html>

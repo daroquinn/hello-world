@@ -1,0 +1,91 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const L = require("../linkcore.js");
+
+test("strips common trackers and keeps real parameters", () => {
+  const c = L.cleanUrl("https://example.com/post?id=7&utm_source=news&utm_medium=email&fbclid=abc&page=2#top");
+  assert.equal(c.url, "https://example.com/post?id=7&page=2#top");
+  assert.deepEqual(c.removed, ["utm_source", "utm_medium", "fbclid"]);
+});
+
+test("site-specific trackers", () => {
+  assert.equal(L.cleanUrl("https://www.youtube.com/watch?v=abc123&si=XYZ&feature=share").url, "https://www.youtube.com/watch?v=abc123");
+  assert.equal(L.cleanUrl("https://www.amazon.com/dp/B000123/ref=sr_1_1?tag=aff-20&keywords=lamp").url, "https://www.amazon.com/dp/B000123?keywords=lamp");
+  assert.equal(L.cleanUrl("https://github.com/o/r/blob/x?ref=main").url, "https://github.com/o/r/blob/x?ref=main");
+  assert.equal(L.cleanUrl("https://site.com/a?ref=newsletter").url, "https://site.com/a");
+  assert.equal(L.cleanUrl("https://x.com/user/status/1?s=20&t=abc").url, "https://x.com/user/status/1");
+});
+
+test("unwraps redirect wrappers", () => {
+  const g = L.cleanUrl("https://www.google.com/url?q=https%3A%2F%2Fexample.org%2Fa%3Futm_source%3Dx&sa=D");
+  assert.equal(g.url, "https://example.org/a");
+  assert.ok(g.unwrapped);
+  assert.equal(L.cleanUrl("https://nam02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.org%2Fdoc&data=05").url, "https://example.org/doc");
+  assert.equal(L.cleanUrl("https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.org%2F&h=AT0").url, "https://example.org/");
+  assert.equal(L.cleanUrl("https://urldefense.proofpoint.com/v2/url?u=https-3A__example.org_page&d=DwM").url, "https://example.org/page");
+  assert.equal(L.cleanUrl("https://click.mail.shop.com/track?url=https%3A%2F%2Fshop.com%2Fsale").url, "https://shop.com/sale");
+});
+
+test("flags opaque redirects it cannot resolve offline", () => {
+  assert.ok(L.cleanUrl("https://bit.ly/3abc").opaque);
+  assert.ok(L.cleanUrl("https://news.us1.list-manage.com/track/click?u=1&id=2").opaque);
+  assert.ok(!L.cleanUrl("https://example.com/").opaque);
+});
+
+test("finds plain, markdown, www and parenthesised links with clean ends", () => {
+  const t = "See https://en.wikipedia.org/wiki/Foo_(bar). Also (www.example.com/x), and [Docs](https://d.io/a_(b)) here.";
+  const raws = L.findLinks(t).map((l) => l.raw);
+  assert.deepEqual(raws, ["https://en.wikipedia.org/wiki/Foo_(bar)", "www.example.com/x", "https://d.io/a_(b)"]);
+});
+
+test("HTML input uses anchor text and decodes entities", () => {
+  const html = '<p>Read <a href="https://ex.com/a?x=1&amp;utm_source=n">the full report</a> now.</p><p><a href="https://ex.com/unsubscribe">Unsubscribe</a></p>';
+  const { items } = L.condense(html);
+  assert.equal(items[0].title, "The full report");
+  assert.equal(items[0].url, "https://ex.com/a?x=1");
+  assert.equal(items[items.length - 1].url, "https://ex.com/unsubscribe");
+});
+
+test("descriptions come from context, and a URL alone borrows the line above", () => {
+  const t = "Watch the keynote recording:\nhttps://www.youtube.com/watch?v=k1\n\nThe new pricing page is at https://acme.com/pricing if you need it.";
+  const { items } = L.condense(t);
+  const yt = items.find((i) => i.host.includes("youtube"));
+  assert.match(yt.title, /keynote recording/);
+  const p = items.find((i) => i.url.endsWith("/pricing"));
+  assert.match(p.title + " " + p.description, /new pricing page/);
+});
+
+test("ranking: strong cues and repeats beat footer and share links", () => {
+  const t = [
+    "Hi team,",
+    "Must read before Friday: https://blog.acme.com/2026/12/how-we-cut-costs-by-half?utm_campaign=q4",
+    "Also see https://blog.acme.com/2026/12/how-we-cut-costs-by-half again later.",
+    "Random homepage: https://acme.com/",
+    "Share on Twitter https://twitter.com/intent/tweet?text=hi",
+    "Unsubscribe here: https://acme.com/email/unsubscribe?id=1",
+  ].join("\n");
+  const { items, stats } = L.condense(t);
+  assert.equal(items[0].url, "https://blog.acme.com/2026/12/how-we-cut-costs-by-half");
+  assert.equal(items[0].mentions, 2);
+  assert.equal(items[0].tier, 1);
+  assert.equal(stats.merged, 1);
+  const last2 = items.slice(-2).map((i) => i.url);
+  assert.ok(last2.some((u) => u.includes("unsubscribe")));
+  assert.ok(last2.some((u) => u.includes("intent/tweet")));
+});
+
+test("generic anchors fall back to sentence context", () => {
+  const { items } = L.condense("The conference agenda is ready, [click here](https://conf.io/agenda).");
+  assert.match(items[0].title, /conference agenda/);
+});
+
+test("copy formats", () => {
+  const { items } = L.condense("Great talk: https://ex.com/talk?utm_source=x");
+  assert.match(L.toPlain(items), /^1\. .+\n {3}https:\/\/ex\.com\/talk$/);
+  assert.match(L.toMarkdown(items), /^1\. \[.+\]\(https:\/\/ex\.com\/talk\)/);
+});
+
+test("empty and junk input", () => {
+  assert.equal(L.condense("").items.length, 0);
+  assert.equal(L.condense("no links at all. www. http://").items.length, 0);
+});

@@ -1,0 +1,21 @@
+# Link Condenser
+
+Paste any text (an email, newsletter, chat log or web page) and get every link back as one list, ranked by interest. Each link gets a description taken from the words around it and comes back with its trackers removed. No sign-in and no network calls: it all runs in the browser.
+
+Open `index.html` in a browser (keep `linkcore.js` next to it).
+
+## What it does
+
+- **Finds links:** bare URLs, `www.` addresses, Markdown `[text](url)` links and HTML `<a href>`. When you paste from an email or web page, the real target behind each "click here" is kept.
+- **Strips trackers:** `utm_*`, `fbclid`, `gclid`, `msclkid`, Mailchimp/HubSpot/Marketo/Eloqua IDs, Amazon affiliate tags and `/ref=` paths, YouTube/Spotify `si`, X `s`/`t`, and more.
+- **Unwraps redirects:** Google `/url`, Outlook Safe Links, Facebook/Instagram `l.php`, Proofpoint v2/v3, LinkedIn, YouTube, Slack, DuckDuckGo, and generic click-tracking redirects that carry the destination in a parameter.
+- **Flags what it can't clean:** shorteners and opaque email-click links (bit.ly, list-manage, sendgrid…) can only be resolved by visiting them, which the tool never does, so they're marked "hidden destination".
+- **Describes each link:** uses the anchor text when it's meaningful. Otherwise it uses the sentence around the link, or the label line above a URL that sits alone on its line, then the page's path, then the site name.
+- **Ranks by interest (0–100):** cue words ("must read", "comments by Friday", "recommend"), repeat mentions (merged into one entry), the kind of page (article, video, doc, meeting), and position. Unsubscribe, legal, share-button, social-profile, app-store and footer links sink to the bottom.
+- **Copies** the whole list as plain text or Markdown, or one clean link at a time.
+
+## Tests
+
+```bash
+node --test test/linkcore.test.js
+```
