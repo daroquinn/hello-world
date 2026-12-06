@@ -716,7 +716,7 @@
         const uses = l.uses.map((u) => `${u.recipe}: ${u.raw}`).join('\n');
         html += `<tr class="${done ? 'done' : ''}">
           <td class="c-check"><input type="checkbox" data-got="${l.item.id}" ${done ? 'checked' : ''} aria-label="Got it"></td>
-          <td class="c-item"><span class="iname" title="${esc(uses)}">${esc(l.item.name)}</span>${seasonTag(l.item)}${l.item.note ? `<div class="small warn">${esc(l.item.note)}</div>` : ''}<div class="small">${l.uses.map((u) => esc(u.recipe)).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</div></td>
+          <td class="c-item"><span class="iname" title="${esc(uses)}">${esc(l.item.name)}</span>${seasonTag(l.item)}${l.item.note ? `<div class="small warn">${esc(l.item.note)}</div>` : ''}<div class="small src-links">${[...new Map(l.uses.map((u) => [u.recipeId, u.recipe])).entries()].map(([rid, title]) => `<button type="button" class="link-btn" data-orig="${rid}" data-orig-item="${l.item.id}" title="Open the original ${esc(title)} file to see how ${esc(l.item.name.toLowerCase())} is used">${esc(title)} <span aria-hidden="true">↗</span></button>`).join(' · ')}</div></td>
           <td class="hide-sm">${l.unquantified && !l.amount ? '<span class="small">some</span>' : esc(PL.fmtAmount(l.amount, l.item))}${l.approx ? ' <span class="small" title="Includes an estimated conversion">≈</span>' : ''}</td>
           <td class="c-buy">${buyLabel(l)}</td>
           <td class="num c-est">${l.have ? '' : money(l.cost)}</td>
@@ -1139,12 +1139,13 @@
   // When a dialog closes, bring the tab behind it up to date.
   ['recipeDialog', 'itemDialog'].forEach((id) => $('#' + id).addEventListener('close', () => renderTabIfStale(activeTab())));
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort]');
+    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort],[data-orig]');
     if (!t) return;
     const d = t.dataset;
     if (d.tab) { e.preventDefault(); switchTab(d.tab); return; }
     if (d.edititem) { openItemEditor(d.edititem); return; }
     if (t.id === 'needsUndo') { await undoNeedsDelete(); return; }
+    if (d.orig) { showOriginalFromList(d.orig, d.origItem); return; }
     if (d.nsort) {
       needsSort = needsSort.key === d.nsort ? { key: d.nsort, dir: -needsSort.dir } : { key: d.nsort, dir: 1 };
       try { localStorage.setItem('mp-needs-sort', JSON.stringify(needsSort)); } catch (err) { /* ignore */ }
@@ -1352,7 +1353,8 @@
     }
   }
 
-  function setUpOriginalWindow(win, title) {
+  // hint: the recipe line(s) you came to look at, shown under the title.
+  function setUpOriginalWindow(win, title, hint) {
     const d = win.document;
     d.open();
     d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1362,6 +1364,7 @@
   body { margin: 0; background: #3b3f42; color: #eceff1; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #202326; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
   header b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .hint { display: block; font-weight: 400; font-size: 12px; color: #f3d27a; overflow: hidden; text-overflow: ellipsis; }
   header button { font: inherit; min-width: 2.2em; padding: 3px 8px; border-radius: 6px; border: 1px solid #5f666b; background: #2d3135; color: inherit; cursor: pointer; }
   header button:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 1px; }
   #zoom { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; color: #b8c0c5; }
@@ -1369,7 +1372,7 @@
   #pages canvas, #pages img { width: var(--w, 100%); max-width: none; height: auto; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.45); }
   .msg { padding: 24px; color: #cfd6da; }
 </style></head><body>
-<header><b>${esc(title)}</b><button id="zo" title="Zoom out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button id="zi" title="Zoom in" aria-label="Zoom in">+</button><button id="zf" title="Fit to window">Fit</button></header>
+<header><b>${esc(title)}${hint ? `<span class="hint">${esc(hint)}</span>` : ''}</b><button id="zo" title="Zoom out" aria-label="Zoom out">−</button><span id="zoom">100%</span><button id="zi" title="Zoom in" aria-label="Zoom in">+</button><button id="zf" title="Fit to window">Fit</button></header>
 <div id="pages"><p class="msg">Loading the original…</p></div>
 </body></html>`);
     d.close();
@@ -1381,18 +1384,47 @@
     return d.getElementById('pages');
   }
 
+  function openSideWindow() {
+    if (window.self !== window.top) return null; // the hosted page can't open windows
+    const w = Math.max(480, Math.min(860, Math.round(screen.availWidth * 0.45)));
+    const h = Math.max(500, screen.availHeight - 60);
+    const left = Math.max(0, (screen.availLeft || 0) + screen.availWidth - w - 8);
+    try { return window.open('', 'meal-planner-original', `popup=yes,width=${w},height=${h},left=${left},top=${(screen.availTop || 0) + 8}`); } catch (e) { return null; }
+  }
+  // From the shopping list: open a recipe's original file, with the line the item came from.
+  async function showOriginalFromList(recipeId, itemId) {
+    const win = openSideWindow();
+    const r = state.recipes.find((x) => x.id === recipeId);
+    const item = itemById(itemId);
+    const status = $('#listStatus');
+    const lines = r ? r.ingredients.filter((ing) => !ing.header && !ing.removed && itemFor(ing) && itemFor(ing).id === itemId).map((ing) => ing.raw) : [];
+    const hint = item ? `${item.name}: ${lines.join(' · ') || 'see the recipe'}` : '';
+    const f = await S.get('files', recipeId);
+    if (!f) {
+      if (win) win.close();
+      status.innerHTML = `<span class="warn">The original file for “${esc(r ? r.title : 'this recipe')}” isn’t stored (recipes restored from a backup don’t include it).</span> It lists: ${esc(lines.join(' · ') || 'nothing for this item')}.`;
+      return;
+    }
+    if (win) {
+      try {
+        const pages = setUpOriginalWindow(win, r ? r.title : 'Recipe', hint);
+        win.focus();
+        await drawOriginal(f, win.document, pages, 2);
+        status.textContent = `Opened the original “${r ? r.title : 'recipe'}” in its own window.`;
+        return;
+      } catch (e) { console.error(e); try { win.close(); } catch (e2) { /* ignore */ } }
+    }
+    // No separate window (blocked, or the hosted page): open Review with the original below.
+    openRecipe(recipeId);
+    $('#dViewPdf').click();
+  }
+
   $('#dViewPdf').addEventListener('click', async () => {
     const box = $('#dPdf');
     if (box.childElementCount) { resetPdfView(); return; }
     const r = state.recipes.find((x) => x.id === openId);
     // Open the window straight away, while still handling the click, so pop-up blockers allow it.
-    let win = null;
-    if (window.self === window.top) {
-      const w = Math.max(480, Math.min(860, Math.round(screen.availWidth * 0.45)));
-      const h = Math.max(500, screen.availHeight - 60);
-      const left = Math.max(0, (screen.availLeft || 0) + screen.availWidth - w - 8);
-      try { win = window.open('', 'meal-planner-original', `popup=yes,width=${w},height=${h},left=${left},top=${(screen.availTop || 0) + 8}`); } catch (e) { win = null; }
-    }
+    const win = openSideWindow();
     const f = await S.get('files', openId);
     if (!f) {
       if (win) win.close();
