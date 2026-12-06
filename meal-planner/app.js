@@ -553,6 +553,7 @@
     const items = [...state.catalog].sort((a, b) => a.name.localeCompare(b.name));
     return `<option value="">${auto ? `Auto: ${esc(auto.name)}` : 'Auto: (no match)'}</option>
       <option value="__none" ${selected === '__none' ? 'selected' : ''}>Not a shopping item</option>
+      <option value="__new">+ New store item…</option>
       ${items.map((i) => `<option value="${i.id}" ${selected === i.id ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}`;
   }
   function renderDialog() {
@@ -871,6 +872,41 @@
     $('#itemDialog').showModal();
     f.elements.name.focus();
   }
+  // Create a store item from a recipe line (Review → Store item → "+ New store item…").
+  // `pendingNew` holds what to do once it's saved or cancelled.
+  let pendingNew = null;
+  function openNewItemEditor(ing, onSave, onCancel) {
+    const f = $('#itemForm');
+    const name = String(ing.name || ing.raw || '').replace(/\s+/g, ' ').trim();
+    const unit = ((ing.amounts || [])[0] || {}).unit;
+    const info = unit ? P.unitInfo(unit) : null;
+    const base = info && info.dim === 'mass' ? 'g' : info && info.dim === 'volume' ? 'ml' : 'each';
+    editId = '__new';
+    pendingNew = { onSave, onCancel };
+    $('#ieTitle').textContent = 'New store item';
+    f.elements.cat.innerHTML = SECTION_ORDER.map((c) => `<option ${c === 'Other' ? 'selected' : ''}>${esc(c)}</option>`).join('');
+    f.elements.name.value = name.replace(/^./, (c) => c.toUpperCase());
+    f.elements.aliases.value = name.toLowerCase();
+    f.elements.base.value = base;
+    f.elements.base.disabled = false;
+    f.elements.base.title = '';
+    f.elements.cup.value = '';
+    f.elements.weight.checked = false;
+    f.elements.minBuy.value = '';
+    f.elements.note.value = '';
+    $('#ieUnit').textContent = BASE_WORD[base];
+    $('#ieSizes').innerHTML = sizeRowHtml();
+    $('#ieReset').hidden = true;
+    $('#ieDelete').hidden = true;
+    $('#ieMsg').innerHTML = `<span class="small">From the recipe line “${esc(ing.raw || name)}”. Choose a section and enter at least one package size and price.</span>`;
+    $('#itemDialog').showModal();
+    f.elements.cat.focus();
+  }
+  $('#itemDialog').addEventListener('close', () => {
+    // Closed without saving: put the recipe line back as it was.
+    if (pendingNew) { const cancel = pendingNew.onCancel; pendingNew = null; if (cancel) cancel(); }
+  });
+
   $('#itemForm').elements.base.addEventListener('change', (e) => { $('#ieUnit').textContent = BASE_WORD[e.target.value]; });
   $('#ieAddSize').addEventListener('click', () => { $('#ieSizes').insertAdjacentHTML('beforeend', sizeRowHtml()); $('#ieSizes').lastElementChild.querySelector('input').focus(); });
   $('#ieReset').addEventListener('click', async () => {
@@ -909,6 +945,11 @@
     const cup = parseFloat(f.cup.value);
     const minBuy = parseFloat(f.minBuy.value);
     const fields = { name, aliases, cat: f.cat.value, note: f.note.value.trim(), sold: f.weight.checked ? 'weight' : 'pkg', minBuy: minBuy > 0 ? minBuy : 0, cup: cup > 0 ? cup : 0 };
+    if (editId === '__new') { // brand-new item: start an empty one, filled in just below
+      const id = 'custom_' + uid();
+      state.custom.push({ id, aliases: [], conv: {}, pkg: pkgs[0] });
+      editId = id;
+    }
     const custom = state.custom.find((c) => c.id === editId);
     if (custom) {
       Object.assign(custom, { name, aliases, cat: fields.cat, base: f.base.value, note: fields.note || undefined, sold: f.weight.checked ? 'weight' : undefined, minBuy: fields.minBuy || undefined, pkg: pkgs[0], pkgs: pkgs.length > 1 ? pkgs : undefined });
@@ -920,7 +961,9 @@
     rebuildCatalog(); await savePrefs(); renderAll();
     // Point out words another item also uses (yours will win, but it's worth knowing).
     const shared = aliases.map((w) => [w, state.catalog.filter((i) => i.id !== editId && (i.aliases || []).some((a) => P.fold(a) === P.fold(w))).map((i) => i.name)]).filter(([, n]) => n.length);
+    const created = pendingNew; pendingNew = null; // so closing doesn't count as cancel
     $('#itemDialog').close();
+    if (created && created.onSave) created.onSave(editId, name);
     $('#dataStatus').innerHTML = `Saved ${esc(name)}.` + (shared.length ? ` <span class="small">Also listed on other items: ${shared.map(([w, n]) => `“${esc(w)}” (${esc(n.join(', '))})`).join('; ')}. Recipe lines with these words will use ${esc(name)}.</span>` : '');
   });
 
@@ -1028,6 +1071,17 @@
       const p = P.parseIngredient(t.value);
       r.ingredients[+d.raw] = { ...p, itemId: old.itemId, optional: p.optional || old.optional };
       await saveOpen(); renderDialog(); return;
+    }
+    if (r && d.item != null && t.value === '__new') {
+      const idx = +d.item;
+      const ing = r.ingredients[idx];
+      t.value = ing.itemId || ''; // keep showing the current choice until the new item is saved
+      openNewItemEditor(ing, async (newId, name) => {
+        ing.itemId = newId;
+        await saveOpen(); renderDialog();
+        $('#dNote').textContent = `Added “${name}” to the price list and used it for this line. Other lines with the same wording will match it too.`;
+      }, () => { $('#dNote').textContent = 'No new store item was added.'; });
+      return;
     }
     if (r && d.item != null) { r.ingredients[+d.item].itemId = t.value || undefined; await saveOpen(); renderDialog(); return; }
     if (r && d.opt != null) { r.ingredients[+d.opt].optional = t.checked; await saveOpen(); return; }
