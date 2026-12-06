@@ -576,14 +576,14 @@
       } else if (ing.itemId !== '__none' && !ing.free) amt = '<span class="warn">pick a store item</span>';
       else amt = '<span class="small">not bought</span>';
       return `<tr>
-        <td><input class="raw" data-raw="${idx}" value="${esc(ing.raw)}"></td>
-        <td><select data-item="${idx}">${itemOptions(ing.itemId, auto)}</select>${seasonTag(item)}</td>
-        <td class="num">${amt}</td>
-        <td><label class="check" title="Optional ingredient"><input type="checkbox" data-opt="${idx}" ${ing.optional ? 'checked' : ''}> optional</label></td>
-        <td><button class="btn small ghost" data-rm="${idx}" title="Remove">✕</button></td>
+        <td class="r-raw"><input class="raw" data-raw="${idx}" value="${esc(ing.raw)}" aria-label="Ingredient line"></td>
+        <td class="r-item"><select data-item="${idx}" aria-label="Store item">${itemOptions(ing.itemId, auto)}</select>${seasonTag(item)}</td>
+        <td class="num r-amt">${amt}</td>
+        <td class="r-opt"><label class="check" title="Optional ingredient"><input type="checkbox" data-opt="${idx}" ${ing.optional ? 'checked' : ''}> optional</label></td>
+        <td class="r-rm"><button class="btn small ghost" data-rm="${idx}" title="Remove this line" aria-label="Remove this line">✕</button></td>
       </tr>`;
     }).join('');
-    $('#dIngredients').innerHTML = `<div class="table-wrap"><table class="ing-table"><thead><tr><th>From the recipe</th><th>Store item</th><th class="num">Amount</th><th></th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">No ingredients found. Add them below.</td></tr>'}</tbody></table></div>`;
+    $('#dIngredients').innerHTML = `<div class="table-wrap"><table class="ing-table stack-sm"><thead><tr><th>From the recipe</th><th>Store item</th><th class="num">Amount</th><th></th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">No ingredients found. Add them below.</td></tr>'}</tbody></table></div>`;
     restoreFocus();
   }
   async function saveOpen() {
@@ -664,18 +664,18 @@
     const order = SECTION_ORDER.concat(['Already at home']);
     let html = `<div class="list-total"><span>Estimated total: <strong>${money(res.total)}</strong></span></div>`;
     for (const sec of order.filter((s) => groups[s])) {
-      html += `<div class="section"><h3>${esc(sec)}</h3><div class="table-wrap"><table><thead><tr><th style="width:2em"></th><th>Item</th><th class="hide-sm">Recipes need</th><th>Buy</th><th class="num">Est.</th><th class="num hide-sm">Left over</th><th></th></tr></thead><tbody>`;
+      html += `<div class="section"><h3>${esc(sec)}</h3><div class="table-wrap"><table class="list-table stack-sm"><thead><tr><th style="width:2em"></th><th>Item</th><th class="hide-sm">Recipes need</th><th>Buy</th><th class="num">Est.</th><th class="num hide-sm">Left over</th><th></th></tr></thead><tbody>`;
       for (const l of groups[sec]) {
         const done = state.checked.has(l.item.id);
         const uses = l.uses.map((u) => `${u.recipe}: ${u.raw}`).join('\n');
         html += `<tr class="${done ? 'done' : ''}">
-          <td><input type="checkbox" data-got="${l.item.id}" ${done ? 'checked' : ''} aria-label="Got it"></td>
-          <td><span class="iname" title="${esc(uses)}">${esc(l.item.name)}</span>${seasonTag(l.item)}${l.item.note ? `<div class="small warn">${esc(l.item.note)}</div>` : ''}<div class="small">${l.uses.map((u) => esc(u.recipe)).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</div></td>
+          <td class="c-check"><input type="checkbox" data-got="${l.item.id}" ${done ? 'checked' : ''} aria-label="Got it"></td>
+          <td class="c-item"><span class="iname" title="${esc(uses)}">${esc(l.item.name)}</span>${seasonTag(l.item)}${l.item.note ? `<div class="small warn">${esc(l.item.note)}</div>` : ''}<div class="small">${l.uses.map((u) => esc(u.recipe)).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</div></td>
           <td class="hide-sm">${l.unquantified && !l.amount ? '<span class="small">some</span>' : esc(PL.fmtAmount(l.amount, l.item))}${l.approx ? ' <span class="small" title="Includes an estimated conversion">≈</span>' : ''}</td>
-          <td>${buyLabel(l)}</td>
-          <td class="num">${l.have ? '' : money(l.cost)}</td>
+          <td class="c-buy">${buyLabel(l)}</td>
+          <td class="num c-est">${l.have ? '' : money(l.cost)}</td>
           <td class="num hide-sm">${l.leftover > 0 && l.item.sold !== 'weight' ? esc(PL.fmtAmount(l.leftover, l.item)) : ''}</td>
-          <td class="num"><a class="heb small" href="${esc(hebLink(l.item, l.parts && l.parts[0] && l.parts[0].pkg))}" target="_blank" rel="noopener">H-E-B ↗</a><br>
+          <td class="num c-act"><a class="heb small" href="${esc(hebLink(l.item, l.parts && l.parts[0] && l.parts[0].pkg))}" target="_blank" rel="noopener">H-E-B ↗</a><br>
             <button class="btn small ghost" data-have="${l.item.id}">${l.have ? 'Need it' : 'Have it'}</button></td>
         </tr>`;
       }
@@ -732,19 +732,19 @@
     const items = state.catalog
       .filter((i) => (!q || P.fold(i.name + ' ' + (i.aliases || []).join(' ')).includes(q)) && (!onlyPantry || state.pantry.has(i.id)) && (!onlySeason || isInSeason(i)))
       .sort((a, b) => priceSort.dir * priceCompare(priceSort.key)(a, b));
-    $('#priceTable').innerHTML = `<div class="table-wrap"><table><thead><tr>${priceHeader()}</tr></thead><tbody>
+    $('#priceTable').innerHTML = `<div class="table-wrap"><table class="price-table stack-sm"><thead><tr>${priceHeader()}</tr></thead><tbody>
       ${items.map((i) => {
         const custom = state.custom.some((c) => c.id === i.id);
         const edited = !!state.overrides[i.id];
         const sizes = i.pkgs || [i.pkg];
         // One row per package size; the item's name and controls sit on the first row.
         return sizes.map((p, k) => `<tr class="${k ? 'size-row' : ''}">
-          <td>${k ? '' : `<input type="checkbox" data-pantry="${i.id}" ${state.pantry.has(i.id) ? 'checked' : ''} aria-label="I have this at home">`}</td>
-          <td>${k ? '<span class="small">another size</span>' : `<span class="iname">${esc(i.name)}</span>${seasonTag(i)}${i.note ? `<div class="small warn">${esc(i.note)}</div>` : ''}${i.sold === 'weight' ? '<div class="small">sold by weight</div>' : ''}${sizes.length > 1 ? `<div class="small">${sizes.length} sizes: the list buys the cheapest mix</div>` : ''}`}</td>
+          <td class="p-have">${k ? '' : `<input type="checkbox" data-pantry="${i.id}" ${state.pantry.has(i.id) ? 'checked' : ''} aria-label="I have this at home">`}</td>
+          <td class="p-item">${k ? '<span class="small">another size</span>' : `<span class="iname">${esc(i.name)}</span>${seasonTag(i)}${i.note ? `<div class="small warn">${esc(i.note)}</div>` : ''}${i.sold === 'weight' ? '<div class="small">sold by weight</div>' : ''}${sizes.length > 1 ? `<div class="small">${sizes.length} sizes: the list buys the cheapest mix</div>` : ''}`}</td>
           <td class="hide-sm small">${k ? '' : esc(i.cat)}</td>
-          <td><input class="label-input" data-label="${i.id}" data-size="${k}" value="${esc(p.label)}" aria-label="Package description"></td>
-          <td class="num">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" data-size="${k}" value="${p.price.toFixed(2)}" aria-label="Price"></td>
-          <td class="num"><a class="heb small" href="${esc(hebLink(i, p))}" target="_blank" rel="noopener">H-E-B ↗</a>
+          <td class="p-pkg"><input class="label-input" data-label="${i.id}" data-size="${k}" value="${esc(p.label)}" aria-label="Package description"></td>
+          <td class="num p-price">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" data-size="${k}" value="${p.price.toFixed(2)}" aria-label="Price"></td>
+          <td class="num p-act"><a class="heb small" href="${esc(hebLink(i, p))}" target="_blank" rel="noopener">H-E-B ↗</a>
             ${!k ? `<button class="btn small" data-edititem="${i.id}" title="Edit name, matching words, sizes and more">Edit</button>` : ''}
             ${!k && edited && !custom ? `<button class="btn small ghost" data-reset="${i.id}" title="Undo all your changes to this item">reset</button>` : ''}
             ${!k && custom ? `<button class="btn small ghost" data-delitem="${i.id}" title="Delete item">delete</button>` : ''}</td>
@@ -782,13 +782,13 @@
     if (!groups.length) { el.innerHTML = '<div class="empty">Nothing matches that filter.</div>'; return; }
     const options = [...state.catalog].sort((a, b) => a.name.localeCompare(b.name)).map((i) => `<option value="${i.id}">${esc(i.name)}</option>`).join('');
     el.innerHTML = `<p class="hint">${groups.length} ingredient${groups.length === 1 ? '' : 's'}, ${groups.reduce((t, g) => t + g.lines.length, 0)} recipe line${groups.reduce((t, g) => t + g.lines.length, 0) === 1 ? '' : 's'}.</p>
-      <div class="table-wrap"><table><thead><tr><th>Ingredient</th><th>Where it's used</th><th>Fix</th></tr></thead><tbody>
+      <div class="table-wrap"><table class="needs-table stack-sm"><colgroup><col class="c-ing"><col class="c-where"><col class="c-fix"></colgroup><thead><tr><th>Ingredient</th><th>Where it's used</th><th>Fix</th></tr></thead><tbody>
       ${groups.map((g) => `<tr>
-        <td><span class="iname">${esc(g.name)}</span>${g.lines.length > 1 ? ` <span class="badge">${g.lines.length}</span>` : ''}${/[a-z]{2}/i.test(g.name) ? '' : '<div class="small warn">Looks like a misread number or symbol, not an ingredient</div>'}</td>
-        <td><ul class="needs-lines">${g.lines.map((l) => `<li><button type="button" data-open="${l.recipe.id}" title="Review this recipe">${esc(l.recipe.title)}</button>: ${esc(l.raw)}</li>`).join('')}</ul></td>
-        <td><div class="needs-actions">
+        <td class="n-ing"><span class="iname">${esc(g.name)}</span>${g.lines.length > 1 ? ` <span class="badge">${g.lines.length}</span>` : ''}${/[a-z]{2}/i.test(g.name) ? '' : '<div class="small warn">Looks like a misread number or symbol, not an ingredient</div>'}</td>
+        <td class="n-where"><ul class="needs-lines">${g.lines.map((l) => `<li><button type="button" data-open="${l.recipe.id}" title="Review this recipe">${esc(l.recipe.title)}</button>: ${esc(l.raw)}</li>`).join('')}</ul></td>
+        <td class="n-fix"><div class="needs-actions">
           <select data-needs="${esc(g.key)}" aria-label="Store item for ${esc(g.name)}"><option value="">Choose a store item…</option><option value="__none">Not a shopping item</option>${options}</select>
-          <button type="button" class="btn small" data-newitem="${esc(g.key)}">Add as new ingredient</button>
+          <button type="button" class="btn small" data-newitem="${esc(g.key)}" title="Add as a new ingredient in the price list">+ New item</button>
           <button type="button" class="btn small danger" data-needsdel="${esc(g.key)}" title="Remove this line from every recipe it appears in">Delete from recipes</button>
         </div></td>
       </tr>`).join('')}</tbody></table></div>`;
@@ -1458,6 +1458,8 @@
     let tab = 'recipes';
     try { tab = localStorage.getItem('mp-tab') || tab; } catch (e) { /* ignore */ }
     savedAuthor = loadView().fAuthor || '';
+    // The price note starts open on wide screens and folded up on phones.
+    $('#priceNotice').open = window.innerWidth > 640;
     switchTab(tab);
     renderSeasonNow();
     renderAll();
