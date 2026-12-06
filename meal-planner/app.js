@@ -584,6 +584,7 @@
       </tr>`;
     }).join('');
     $('#dIngredients').innerHTML = `<div class="table-wrap"><table class="ing-table"><thead><tr><th>From the recipe</th><th>Store item</th><th class="num">Amount</th><th></th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">No ingredients found. Add them below.</td></tr>'}</tbody></table></div>`;
+    restoreFocus();
   }
   async function saveOpen() {
     const r = state.recipes.find((x) => x.id === openId);
@@ -749,6 +750,7 @@
             ${!k && custom ? `<button class="btn small ghost" data-delitem="${i.id}" title="Delete item">delete</button>` : ''}</td>
         </tr>`).join('');
       }).join('')}</tbody></table></div>`;
+    restoreFocus();
   }
 
   // ---------- Ingredients that still need a store item ----------
@@ -965,6 +967,51 @@
     $('#itemDialog').close();
     if (created && created.onSave) created.onSave(editId, name);
     $('#dataStatus').innerHTML = `Saved ${esc(name)}.` + (shared.length ? ` <span class="small">Also listed on other items: ${shared.map(([w, n]) => `“${esc(w)}” (${esc(n.join(', '))})`).join('; ')}. Recipe lines with these words will use ${esc(name)}.</span>` : '');
+  });
+
+  // ---------- Keyboard: Tab (or Enter) moves to the next editable line ----------
+  // Editing a box redraws its table, which would throw focus away. So Tab is handled here:
+  // save the edit if there was one, then put the cursor in the next box once the redraw is done.
+  let pendingFocus = null;
+  function restoreFocus() {
+    if (!pendingFocus) return;
+    const el = document.querySelector(pendingFocus);
+    pendingFocus = null;
+    if (el) { el.focus(); if (el.select) el.select(); }
+  }
+  const cssId = (v) => String(v).replace(/["\\]/g, '\\$&');
+  function nextEditable(t, back) {
+    if (t.matches('#dIngredients input.raw')) {
+      const list = [...document.querySelectorAll('#dIngredients input.raw')];
+      const n = list[list.indexOf(t) + (back ? -1 : 1)];
+      if (n) return `#dIngredients input.raw[data-raw="${n.dataset.raw}"]`;
+      return back ? null : '#dNewLine';
+    }
+    if (t.matches('#priceTable input[data-label], #priceTable input[data-price]')) {
+      const list = [...document.querySelectorAll('#priceTable input[data-label], #priceTable input[data-price]')];
+      const n = list[list.indexOf(t) + (back ? -1 : 1)];
+      if (!n) return null;
+      const kind = n.dataset.label != null ? 'label' : 'price';
+      return `#priceTable input[data-${kind}="${cssId(n.dataset[kind])}"][data-size="${n.dataset.size || 0}"]`;
+    }
+    return null;
+  }
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement) || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+    const isLine = t.matches('#dIngredients input.raw, #priceTable input[data-label], #priceTable input[data-price]');
+    if (!isLine || !(e.key === 'Tab' || e.key === 'Enter')) return;
+    const target = nextEditable(t, e.key === 'Tab' && e.shiftKey);
+    if (!target) return; // first/last box: let the browser move on as usual
+    e.preventDefault();
+    // Leaving the box makes the browser send its usual "changed" signal once (only if the
+    // text changed); that saves and redraws, and restoreFocus() then puts the cursor in the
+    // next box. If nothing changed, move the cursor straight away.
+    pendingFocus = target;
+    let changed = false;
+    t.addEventListener('change', () => { changed = true; }, { once: true });
+    t.blur();
+    if (!changed) restoreFocus();
   });
 
   // ---------- render all ----------
