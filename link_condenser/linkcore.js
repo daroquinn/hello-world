@@ -746,6 +746,28 @@
     return { items, links: extraLinks || [] };
   }
 
+  // ---------- duplicate descriptions ----------
+  const BODY_DUPLICATE = 0.75;
+  const MIN_BODY_WORDS = 4;
+  const BODY_STOP = new Set("a an the and or but of to in on at for with by from as is are was were be been it its this that these those our your their my we you they i he she here there".split(" "));
+  /** The words that carry a description's meaning: lowercased, addresses and filler words dropped, simple plurals folded. */
+  function bodyWords(text) {
+    return String(text || "").toLowerCase()
+      .replace(/\b(?:https?:\/\/|www\.)\S+/g, " ")
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w && !BODY_STOP.has(w))
+      .map((w) => (w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w));
+  }
+  /** How alike two descriptions are, 0–1: shared words (counted with repeats) over the average length. */
+  function bodySimilarity(a, b) {
+    if (!a.length || !b.length) return 0;
+    const count = new Map();
+    a.forEach((w) => count.set(w, (count.get(w) || 0) + 1));
+    let common = 0;
+    b.forEach((w) => { const n = count.get(w); if (n) { common++; count.set(w, n - 1); } });
+    return (2 * common) / (a.length + b.length);
+  }
+
   // ---------- main ----------
   function dedupeKey(url) {
     try { const u = new URL(url); return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search + u.hash; }
@@ -806,23 +828,31 @@
       it.description = clip(ctx, 180);
     });
 
+    // Merging one assumed duplicate into the entry that is kept.
+    const better = (a, b) => (a.opaque !== b.opaque ? !a.opaque : a.unwrapped !== b.unwrapped ? !a.unwrapped : a.order < b.order);
+    const absorb = (keep, drop, why) => {
+      keep.alts.push(drop.url, ...drop.alts);
+      keep.altWhy[drop.url] = why;
+      Object.assign(keep.altWhy, drop.altWhy);
+      keep.mentions += drop.mentions;
+      keep.lines.push(...drop.lines);
+      drop.removed.forEach((r) => { if (!keep.removed.includes(r)) keep.removed.push(r); });
+      keep.order = Math.min(keep.order, drop.order);
+      keep.start = Math.min(keep.start, drop.start);
+      if (drop.description.length > keep.description.length) { keep.description = drop.description; keep.context = drop.context; }
+    };
+    items.forEach((it) => { it.altWhy = {}; });
+
     // Links that share a name are assumed to be the same thing: keep one, remember the others.
     const byName = new Map();
-    const merged = [];
+    let merged = [];
     for (const it of items) {
       const name = it.nameFrom === "fallback" ? "" : it.title.toLowerCase().replace(/…$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const prev = name.length >= 3 ? byName.get(name) : null;
       // A name taken from surrounding words only counts across lines: two links in one sentence share its words.
       if (prev && !(it.nameFrom === "context" && prev.lines.some((n) => it.lines.includes(n)))) {
-        const better = (a, b) => (a.opaque !== b.opaque ? !a.opaque : a.unwrapped !== b.unwrapped ? !a.unwrapped : a.order < b.order);
         const keep = better(prev, it) ? prev : it, drop = keep === prev ? it : prev;
-        keep.alts.push(drop.url, ...drop.alts);
-        keep.mentions += drop.mentions;
-        keep.lines.push(...drop.lines);
-        drop.removed.forEach((r) => { if (!keep.removed.includes(r)) keep.removed.push(r); });
-        keep.order = Math.min(keep.order, drop.order);
-        keep.start = Math.min(keep.start, drop.start);
-        if (drop.description.length > keep.description.length) { keep.description = drop.description; keep.context = drop.context; }
+        absorb(keep, drop, "name");
         if (keep !== prev) { merged[merged.indexOf(prev)] = keep; }
         byName.set(name, keep);
         continue;
@@ -830,6 +860,25 @@
       if (name.length >= 3) byName.set(name, it);
       merged.push(it);
     }
+
+    // Links whose descriptions are more than 75% alike are assumed to be the same thing too.
+    const kept = [];
+    for (const it of merged) {
+      const words = bodyWords(it.description || it.context);
+      let hit = -1;
+      if (words.length >= MIN_BODY_WORDS) {
+        hit = kept.findIndex((k) => k.words.length >= MIN_BODY_WORDS &&
+          // The same sentence around two links on one line describes both of them; that isn't a duplicate.
+          !k.it.lines.some((n) => it.lines.includes(n)) &&
+          bodySimilarity(k.words, words) > BODY_DUPLICATE);
+      }
+      if (hit < 0) { kept.push({ it, words }); continue; }
+      const prev = kept[hit].it;
+      const keep = better(prev, it) ? prev : it, drop = keep === prev ? it : prev;
+      absorb(keep, drop, "description");
+      kept[hit] = { it: keep, words: bodyWords(keep.description || keep.context) };
+    }
+    merged = kept.map((k) => k.it);
     items = merged;
     items.forEach((it) => {
       it.social = socialOf(it);
@@ -844,7 +893,8 @@
       found: links.length,
       unique: items.length,
       merged: links.length - items.length,
-      sameName: items.reduce((n, i) => n + i.alts.length, 0),
+      sameName: items.reduce((n, i) => n + i.alts.filter((a) => i.altWhy[a] === "name").length, 0),
+      sameDescription: items.reduce((n, i) => n + i.alts.filter((a) => i.altWhy[a] === "description").length, 0),
       paramsRemoved: items.reduce((n, i) => n + i.removed.length, 0),
       linksCleaned: items.filter((i) => i.removed.length || i.unwrapped).length,
       unwrapped: items.filter((i) => i.unwrapped).length,
@@ -865,5 +915,5 @@
       (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n");
   }
 
-  return { condense, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

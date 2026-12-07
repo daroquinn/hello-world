@@ -226,6 +226,12 @@ function displayTitle(it) {
   const pv = previews.get(it.url);
   return pv && pv.title ? LinkCore.describeTitle(Object.assign({}, it, { pageTitle: pv.title })) : it.title;
 }
+function altLines(it) {
+  const by = (why) => it.alts.filter((a) => (it.altWhy[a] || "name") === why).map((a) => esc(shortUrl(a))).join(", ");
+  const name = by("name"), desc = by("description");
+  return (name ? `<p class="alts">Also linked under the same name: ${name}</p>` : "") +
+    (desc ? `<p class="alts">Also linked with a near-identical description: ${desc}</p>` : "");
+}
 function thumbHtml(it) {
   if (!previewsOn) return "";
   const block = LinkCore.previewBlockReason(it);
@@ -269,7 +275,7 @@ function drawList(animate) {
     }
     const chips = [];
     if (it.removed.length) chips.push(`<span class="chip g" title="${esc(it.removed.join(", "))}">removed ${esc(it.removed.slice(0, 2).join(", "))}${it.removed.length > 2 ? " +" + (it.removed.length - 2) : ""}</span>`);
-    if (it.alts.length) chips.push(`<span class="chip" title="${esc("Same name, assumed duplicate:\n" + it.alts.join("\n"))}">${it.alts.length === 1 ? "1 same-name link merged" : it.alts.length + " same-name links merged"}</span>`);
+    if (it.alts.length) chips.push(`<span class="chip" title="${esc("Assumed duplicates:\n" + it.alts.map((a) => a + (it.altWhy[a] === "description" ? "  (description over 75% alike)" : "  (same name)")).join("\n"))}">${it.alts.length === 1 ? "1 duplicate merged" : it.alts.length + " duplicates merged"}</span>`);
     if (it.headingNote) chips.push(`<span class="chip" title="This link is a heading. Its description comes from the smaller text directly under it.">note under heading</span>`);
     if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
     if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
@@ -281,7 +287,7 @@ function drawList(animate) {
       ${thumbHtml(it)}
       <p class="dest"><b>Goes to</b> ${esc(it.destination)}</p>
       ${it.description ? `<p class="ctx">${esc(it.description)}</p>` : ""}
-      ${it.alts.length ? `<p class="alts">Also linked under the same name: ${it.alts.map((a) => esc(shortUrl(a))).join(", ")}</p>` : ""}
+      ${altLines(it)}
       <div class="meta"><span class="url">${esc(shortUrl(it.url))}</span>${chips.join("")}
         <button type="button" class="copyu" data-i="${i}" aria-label="Copy link ${i + 1}">Copy link</button></div>
     </li>`;

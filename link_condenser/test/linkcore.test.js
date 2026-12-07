@@ -347,3 +347,22 @@ test("previews are never fetched for tracking, account or share links", () => {
   assert.match(r["https://acme.com/account/confirm?token=abc"], /account/);
   assert.equal(r["https://acme.com/blog/real-post"], "");
 });
+
+test("links whose descriptions are more than 75% alike are merged as duplicates", () => {
+  const t = [
+    "Read the new report on how our team cut cloud costs by 40 percent this year: https://a.example.com/report",
+    "Later in the issue:",
+    "See how our team cut cloud costs by 40 percent this year, in the new report https://b.example.org/cost-story",
+    "Unrelated: the quarterly hiring plan for the platform group https://c.example.com/hiring",
+    "Our team cut travel costs by 10 percent last spring, says the finance note https://e.example.com/travel",
+    "Two in one line: compare old pricing https://d.example.com/x and new pricing https://d.example.com/y",
+  ].join("\n");
+  const { items, stats } = L.condense(t);
+  const a = items.find((i) => i.url === "https://a.example.com/report");
+  assert.deepEqual(a.alts, ["https://b.example.org/cost-story"]);
+  assert.equal(a.altWhy["https://b.example.org/cost-story"], "description");
+  assert.equal(stats.sameDescription, 1);
+  for (const u of ["https://c.example.com/hiring", "https://e.example.com/travel", "https://d.example.com/x", "https://d.example.com/y"])
+    assert.ok(items.some((i) => i.url === u), u + " kept separate");
+  assert.ok(L.bodySimilarity(L.bodyWords("our team cut cloud costs by 40 percent"), L.bodyWords("our team cut travel costs by 10 percent last spring")) <= 0.75);
+});
