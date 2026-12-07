@@ -12,6 +12,9 @@ To read scans offline, see "Reads scans and photos" below.
 
 ## What it does
 
+- **Opens with the arguments the text makes:** before the links, an "Arguments in the text" box sums up each point the writer argues (positions, recommendations, conclusions), with the reason given for it when there is one. Plain news, event details, link descriptions, sales lines, sponsored sections and email boilerplate are left out, and the box is hidden when the text argues nothing. Copied lists start with the same summary.
+  - **In the Claude artifact viewer**, Claude writes these summaries in its own words, in the same request as the link titles ("Update summaries" asks again after you edit the text).
+  - **Run locally**, or until Claude answers, they are picked by rule: sentences such as "I think…", "we should…", "the real problem is…", "in my view…", lightly trimmed, with a following "Because…" sentence (or the next plain sentence of the paragraph) as the reason.
 - **Finds links:** bare URLs, `www.` addresses, Markdown `[text](url)` links and HTML `<a href>`. When you paste from an email or web page, the real target behind each "click here" is kept.
 - **Strips trackers:** `utm_*`, `fbclid`, `gclid`, `msclkid`, Mailchimp/HubSpot/Marketo/Eloqua IDs, Amazon affiliate tags and `/ref=` paths, YouTube/Spotify `si`, X `s`/`t`, and more.
 - **Unwraps redirects:** Google `/url`, Outlook Safe Links, Facebook/Instagram `l.php`, Proofpoint v2/v3, LinkedIn, YouTube, Slack, DuckDuckGo, and generic click-tracking redirects that carry the destination in a parameter.

@@ -35,6 +35,13 @@ h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spac
 .stats b{font-weight:800;font-size:clamp(26px,3vw,34px);line-height:1;font-variant-numeric:tabular-nums}
 .stats span{font-size:13px;color:var(--mute);white-space:nowrap}
 .stats .g b{color:var(--green)}
+.args{margin:14px 0 8px;padding:14px 16px 6px;border:1px solid var(--rule);border-left:6px solid var(--ink,currentColor);border-radius:12px}
+.args h3{margin:0 0 8px;font-size:16px;font-weight:800}
+.args ol{margin:0;padding-left:22px}
+.args li{margin:0 0 8px;line-height:1.45}
+.args li b{font-weight:600}
+.args .why{display:block;color:var(--mute);font-size:14px}
+.args .note{margin:4px 0 6px}
 .removed{margin:4px 0 6px;font-size:13px;color:var(--mute)}
 .removed>summary{cursor:pointer;min-height:28px;display:inline-flex;align-items:center}
 .removed ul{margin:4px 0 0;padding-left:18px}
@@ -171,17 +178,22 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       </div>
       <div class="row" style="margin:0 0 6px">
         <button type="button" id="urlBtn" aria-pressed="false">Show addresses</button>
-        <button type="button" id="aiBtn" hidden>Update titles</button>
+        <button type="button" id="aiBtn" hidden>Update summaries</button>
       </div>
       <p class="note" id="aiNote" aria-live="polite"></p>
       <p class="note" id="pvNote"></p>
       <details class="removed" id="removedBox" hidden><summary id="removedSum"></summary><ul id="removedList"></ul></details>
-      <p class="note" id="fbNote" hidden><span id="fbText" aria-live="polite"></span> <button type="button" class="linkish" id="fbRerank" hidden>Re-rank now</button> <button type="button" class="linkish" id="fbForget" hidden>Forget my marks</button></p>
+      <p class="note" id="fbNote" hidden><span id="learnText" aria-live="polite"></span> <button type="button" class="linkish" id="fbRerank" hidden>Re-rank now</button> <button type="button" class="linkish" id="fbForget" hidden>Forget my marks</button></p>
       <p class="toast" id="toast" role="status"></p>
       <div class="fallback" id="fallback">
         <label class="h" for="fbText">Copying was blocked here. Select all and copy:</label>
         <textarea id="fbText" readonly></textarea>
       </div>
+      <section class="args" id="args" hidden aria-labelledby="argsH">
+        <h3 id="argsH">Arguments in the text</h3>
+        <ol id="argList"></ol>
+        <p class="note" id="argSrc"></p>
+      </section>
       <details class="mkt" id="mkt" hidden>
         <summary><span class="mh">Vendor markets &amp; calls for vendors</span> <span class="mn" id="mktN"></span><small>craft fairs, farmers and holiday markets, and invitations to sell at one</small></summary>
         <ol class="line" id="mktList"></ol>
@@ -270,7 +282,7 @@ function feedback() {
 }
 function showLearn(msg) {
   const n = Object.keys(marks).length;
-  $("fbText").textContent = msg || (n ? `Ranking learns from your ${plural(n, "mark")}: links like the ones you found interesting move up, and ones like those you passed on move down.` : "");
+  $("learnText").textContent = msg || (n ? `Ranking learns from your ${plural(n, "mark")}: links like the ones you found interesting move up, and ones like those you passed on move down.` : "");
   $("fbNote").hidden = !n && !msg;
   $("fbForget").hidden = !n;
 }
@@ -293,6 +305,16 @@ function descShown(it) {
 // After titles are written (by Claude, or from a linked page's own title), check the summaries for links about
 // the same subject, not just the email's wording. Claude can also say outright that two links are the same subject.
 let lastStats = null;
+// The arguments the text makes: Claude's summaries when it has read this exact text, otherwise the ones picked by rule.
+let aiArgs = null, aiArgsFor = null, ruleArgs = [];
+function shownArgs() { return aiArgs && aiArgsFor === src.value ? aiArgs : ruleArgs; }
+function drawArgs() {
+  const args = shownArgs(), byClaude = args === aiArgs;
+  $("args").hidden = !args.length;
+  $("argList").innerHTML = args.map((a) => `<li><b>${esc(a.summary)}</b>${a.support ? `<span class="why">Why: ${esc(a.support)}</span>` : ""}</li>`).join("");
+  $("argSrc").textContent = !args.length ? "" : byClaude ? "Summarized by Claude from the whole text." :
+    "Picked from the text by rule: sentences where the writer argues a point." + (inViewer() && !aiOff ? " Claude’s summaries replace these once it has read the text." : "");
+}
 const aiSame = [];
 function mergeBySummary() {
   if (!items.length || !lastStats) { drawStats(); return; }
@@ -338,6 +360,8 @@ function thumbHtml(it) {
 
 function render() {
   const value = src.value;
+  ruleArgs = LinkCore.argumentsOf(value);
+  drawArgs();
   // Fill in what older marks teach, now that their links are here to look at.
   // (Only then is the text read twice.)
   let pre = null;
@@ -356,13 +380,13 @@ function render() {
   mergeBySummary();
   $("sampleNote").hidden = value !== SAMPLE;
 
+  if (aiFor !== null && value !== aiFor && (aiTitles.size || aiArgs)) noteStale();
   if (!items.length) {
     $("mkt").hidden = true;
     $("promo").hidden = true;
     list.innerHTML = `<li class="empty">${value.trim() ? "No web links found in this text." : "No links yet. Paste text that contains web addresses."}</li>`;
     return;
   }
-  if (aiFor !== null && value !== aiFor && aiTitles.size) noteStale();
   drawList(true);
   loadPreviews();
 }
@@ -460,12 +484,13 @@ For each link in LINKS, write a title of 3 to 9 words that describes what the re
 Rules: do not copy the link text or the sentence verbatim; summarise and interpret. Sentence case, no quotation marks, no trailing period, no hype. When the text gives a date, deadline, time, price or other specific detail for a link (listed in its "details"), keep the most important ones in the title exactly as written, for example "Registration for the Dec 12 caching webinar, $40". Say plainly when a link is an advert, a discount or subscription offer, social media, a share button, or an unsubscribe or account page (for example "Discount offer on conference tickets").
 Use the word "newsletter" only for a link that is itself a newsletter, a newsletter issue or a newsletter sign-up, not for every article a newsletter mentions.
 If a link covers the same subject as an earlier link in the list (the same story, event or page, even if worded differently or on another site), add "same_as" with that earlier link's id.
-Reply with only JSON: {"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"},{"id":2,"title":"Checkout outage write-up","same_as":1}]} with one entry for every link id.`;
+Also list the arguments the text itself makes: points the writer argues for or against, positions, recommendations and conclusions. Leave out plain news, event details, link descriptions, ads, sponsored sections and email boilerplate. For each argument, write one sentence in your own words summarising the claim (at most 30 words) and, if the text gives a reason or evidence, a short "why" (at most 25 words). Keep them in the order they appear, at most 8. If the text makes no arguments, return an empty list.
+Reply with only JSON: {"arguments":[{"summary":"Small teams adopt Kubernetes too early and pay for it in upkeep","why":"The operating cost only pays off past a few dozen services"}],"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"},{"id":2,"title":"Checkout outage write-up","same_as":1}]} with one title entry for every link id (an empty list when there are no links).`;
 function setAi(msg, busyState) { const n = $("aiNote"); n.textContent = msg; n.classList.toggle("busy", !!busyState); }
-function noteStale() { if (inViewer() && !aiOff) { $("aiBtn").hidden = false; setAi("The text changed. Update titles to have Claude describe the links again."); } }
+function noteStale() { if (inViewer() && !aiOff) { $("aiBtn").hidden = false; setAi("The text changed. Update summaries to have Claude sum up the arguments and describe the links again."); } }
 let aiCtl = null;
 async function writeTitles() {
-  if (!inViewer() || aiOff || !items.length) return;
+  if (!inViewer() || aiOff || !src.value.trim()) return;
   sampler = sampler || window.claude.use("sample");
   const sample = await sampler;
   if (!sample) { aiOff = true; setAi("Titles describe each link from the text around it."); return; }
@@ -476,7 +501,7 @@ async function writeTitles() {
   const text = forText.length > 40000 ? forText.slice(0, 30000) + "\n[…]\n" + forText.slice(-10000) : forText;
   $("aiBtn").hidden = false;
   $("aiBtn").disabled = true;
-  setAi("Claude is reading the whole text to describe each link…", true);
+  setAi("Claude is reading the whole text to sum up its arguments and describe each link…", true);
   try {
     const data = await sample.json(TITLE_PROMPT + "\n\nTEXT:\n<<<\n" + text + "\n>>>\n\nLINKS (JSON):\n" + JSON.stringify(links),
       { signal: ctl.signal, modelTier: "default", cache: { gcTime: 86400000 } });
@@ -495,14 +520,19 @@ async function writeTitles() {
       n++;
     }
     aiFor = forText;
+    const rawArgs = data && Array.isArray(data.arguments) ? data.arguments : [];
+    aiArgs = rawArgs.filter((a) => a && typeof a.summary === "string" && a.summary.trim()).slice(0, 8)
+      .map((a) => ({ summary: a.summary.trim().slice(0, 240), support: typeof a.why === "string" ? a.why.trim().slice(0, 200) : "" }));
+    aiArgsFor = forText;
+    drawArgs();
     mergeBySummary();
-    setAi(n ? "Titles written by Claude from the whole text. Hover a title to see the original link text." : "Claude returned no titles, so each title describes the link from the text around it.");
+    setAi(!links.length ? "Claude read the whole text; there are no links in it." : n ? "Titles written by Claude from the whole text. Hover a title to see the original link text." : "Claude returned no titles, so each title describes the link from the text around it.");
     drawList(false);
   } catch (e) {
     if (e && e.code === "cancelled") return;
     const hide = ["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"];
     if (e && hide.includes(e.code)) { aiOff = true; $("aiBtn").hidden = true; setAi("Titles describe each link from the text around it (Claude wasn’t allowed)."); return; }
-    setAi(e && e.code === "rate_limited" ? "Claude is busy. Try Update titles again in a minute." : "Claude couldn’t write titles this time, so each title describes the link from the text around it.");
+    setAi(e && e.code === "rate_limited" ? "Claude is busy. Try Update summaries again in a minute." : "Claude couldn’t write titles this time, so each title describes the link from the text around it.");
   } finally {
     if (ctl === aiCtl) { $("aiBtn").disabled = false; aiCtl = null; }
   }
@@ -771,9 +801,10 @@ for (const [id, f] of [["fmtPlain", "plain"], ["fmtMd", "md"]]) {
   });
 }
 $("copy").addEventListener("click", () => {
-  if (!items.length) { say("Nothing to copy yet."); return; }
+  if (!items.length && !shownArgs().length) { say("Nothing to copy yet."); return; }
   const shown = items.map((it) => Object.assign({}, it, { title: displayTitle(it), interest: voteOf(it.url) }));
-  copyText(fmt === "md" ? LinkCore.toMarkdown(shown) : LinkCore.toPlain(shown), "Copied " + plural(items.length, "link") + (fmt === "md" ? " as Markdown." : "."));
+  const opts = { arguments: shownArgs() };
+  copyText(fmt === "md" ? LinkCore.toMarkdown(shown, opts) : LinkCore.toPlain(shown, opts), "Copied " + plural(items.length, "link") + (fmt === "md" ? " as Markdown." : "."));
 });
 for (const el of [list, $("mktList"), $("promoList")]) el.addEventListener("click", (e) => {
   const b = e.target.closest(".copyu");

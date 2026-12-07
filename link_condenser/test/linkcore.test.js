@@ -626,3 +626,40 @@ test("the word newsletter in a headline or in the tool's own summary puts a link
   assert.equal(moved.find((i) => i.host === "a.example.com").section, "promo");
   assert.equal(moved[moved.length - 1].section, "", "sections still come first");
 });
+
+test("the arguments a text makes are summed up first; news, links, ads and boilerplate are not arguments", () => {
+  const t = `From: Dana at Platform Weekly <dana@platformweekly.dev>
+
+Hi all,
+
+I think most teams adopted Kubernetes years before they needed it. Because the operational cost only pays off past a few dozen services, small teams spend more time on YAML than on product. Here's the write-up from Friday: https://eng.example.dev/blog/leaving-k8s
+
+The real problem is that nobody owns the bill. We should give every team a monthly cost report and let them decide. Read the cost dashboard guide https://docs.example.dev/cost-dashboards
+
+Also: our offsite is March 5 in Lisbon. Details https://intranet.example.dev/offsite
+
+In my view, on-call rotations of one week are too long. Two or three days keeps people sharper and burns out fewer engineers.
+
+SPONSORED
+You should try Acme CI today, it's the best CI on the market https://acme-ci.com/start
+
+Sign up for our newsletter https://platformweekly.dev/subscribe
+Unsubscribe https://platformweekly.dev/unsubscribe`;
+  const args = L.argumentsOf(t);
+  assert.deepEqual(args.map((a) => a.summary), [
+    "Most teams adopted Kubernetes years before they needed it.",
+    "The real problem is that nobody owns the bill.",
+    "We should give every team a monthly cost report and let them decide.",
+    "On-call rotations of one week are too long.",
+  ]);
+  assert.match(args[0].support, /^Because the operational cost/);
+  assert.match(args[3].support, /^Two or three days/);
+  assert.equal(L.argumentsOf("Our offsite is March 5 in Lisbon. Details https://x.example/offsite").length, 0);
+  // A plain SPONSORED label covers only its own paragraph.
+  assert.deepEqual(L.condense(t).stats.removed.map((r) => r.host), ["acme-ci.com"]);
+  // Copied lists open with the arguments.
+  const plain = L.toPlain(L.condense(t).items, { arguments: args });
+  assert.match(plain, /^ARGUMENTS IN THE TEXT\n\n1\. Most teams adopted Kubernetes[^\n]+\n   Why: Because/);
+  assert.match(L.toMarkdown(L.condense(t).items, { arguments: args }), /^## Arguments in the text\n\n- Most teams/);
+  assert.doesNotMatch(L.toPlain(L.condense(t).items), /ARGUMENTS/);
+});

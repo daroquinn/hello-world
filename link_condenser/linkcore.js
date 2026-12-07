@@ -515,11 +515,13 @@
       if (!l || l.length > 70 || !SPONSOR_LINE.test(l) || /https?:\/\//.test(l)) continue;
       const isHeading = (headings && headings.has(i)) || /^#{1,6}\s/.test(l) || /^[^a-z]*$/.test(l.replace(/https?:\S+/g, ""));
       out.add(i);
-      let gaps = 0;
+      let content = false;
       for (let j = i + 1; j < lines.length; j++) {
         const t = lines[j].trim();
-        // A label line without heading markup covers at most the next two paragraphs, so it can't swallow the rest of the email.
-        if (!t && isHeading && !(headings && headings.has(i)) && !/^#{1,6}\s/.test(l) && j > i + 1 && ++gaps >= 2) break;
+        // A label line without heading markup ("SPONSORED") covers only the one paragraph it labels.
+        // (Real headings carry # markup, which pasted HTML headings and larger text get too; an ALL-CAPS line doesn't.)
+        if (!t && isHeading && !/^#{1,6}\s/.test(l) && content) break;
+        if (t) content = true;
         if (isHeading ? (/^#{1,6}\s/.test(t) || (headings && headings.has(j) && j > i + 1)) : !t) break;
         if (isHeading && !t && j + 1 < lines.length && !lines[j + 1].trim()) break; // two blank lines end a section too
         out.add(j);
@@ -1239,6 +1241,57 @@
     return { items: list, merged };
   }
 
+  // ---------- arguments made in the text ----------
+  // Words that mark a sentence as a claim the writer is arguing for, not just news or a link label.
+  const ARGUE_STRONG = /\b(?:I|we) (?:(?:really|still|strongly|firmly) )?(?:think|believe|argue|contend|would argue|maintain|reckon|am convinced|are convinced|doubt|disagree|suspect)\b|\bin (?:my|our) (?:view|opinion|experience)\b|\bmy (?:take|argument|point|view|bet) is\b|\bthe (?:real |bigger |core |main )?(?:problem|issue|point|lesson|case|argument|takeaway|mistake|answer|truth|reality) (?:is|here is|isn't|is not)\b|\bthe case (?:for|against)\b|\bthat's why\b|\bthis is why\b|\b(?:it's|it is) (?:time to|a mistake to|wrong to|better to|worth|clear that|no longer)\b|\b(?:we|you|they|companies|teams|everyone|nobody|no one|people) (?:should|shouldn't|should not|must|mustn't|need to|ought to|have to|can't afford to)\b|\bstop (?:\w+ing)\b|\b(?:is|are) (?:overrated|underrated|broken|a trap|a myth|the future|dead)\b/i;
+  const ARGUE_SUPPORT = /^(?:because|that's because|this is because|the reason is|since|after all|here's why|for example|for instance|the data shows?|studies show)\b/i;
+  const NOT_ARGUMENT = /\b(?:unsubscrib\w*|opt[- ]out|privacy|terms of|you('re| are) receiving|view (?:this email )?in (?:your )?browser|forward (?:this )?to a friend|all rights reserved|©|click here|sign up|subscribe|register (?:now|today|here)|buy now|shop now|% off|discount|promo code|donate)\b/i;
+  /** Sentences of the text, with links taken out (their words kept), never crossing a line break. */
+  function sentencesOf(text) {
+    const out = [];
+    String(text).split("\n").forEach((line, ln) => {
+      const clean = line.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/g, "").replace(/^#{1,6}\s+|^\s*(?:[-*+•]|\d+[.)])\s+/, "").trim();
+      if (!clean) return;
+      for (const sent of clean.split(/(?<=[.!?…])\s+(?=["“(]?[A-Z0-9])/)) { const t = tidy(sent); if (t) out.push({ text: t, line: ln }); }
+    });
+    return out;
+  }
+  /** Turn an arguing sentence into a short summary of the claim: drop hedges and asides, keep it under ~170 characters. */
+  function claimSummary(sent) {
+    let t = sent.replace(/^(?:so|and|but|look|honestly|frankly|ultimately|in short|bottom line|the bottom line|tl;?dr)[,:—-]?\s+/i, "")
+      .replace(/^(?:I|we) (?:(?:really|still|strongly|firmly) )?(?:think|believe|would argue|argue|contend|maintain|reckon|am convinced|are convinced)(?: that)?,?\s+/i, "")
+      .replace(/^in (?:my|our) (?:view|opinion|experience),?\s+/i, "")
+      .replace(/\s*\([^)]*\)/g, "").replace(/\s+[—–-]\s+[^—–-]{0,60}\s+[—–-]\s+/g, " ");
+    t = t.charAt(0).toUpperCase() + t.slice(1);
+    return clip(t, 170);
+  }
+  /**
+   * The arguments the text makes, picked by rule: sentences where the writer argues a point
+   * ("we should…", "the real problem is…", "I think…"), each with the sentence after it when that
+   * sentence gives the reason ("Because…"). Boilerplate, sales lines and sponsored sections are skipped.
+   * Returns [{summary, support, quote}] (at most 6), in the order they appear.
+   */
+  function argumentsOf(input) {
+    const text = looksLikeHtml(input) ? htmlToText(input) : String(input || "");
+    const skip = sponsorLines(text, findHeadings(text));
+    const sents = sentencesOf(text).filter((x) => !skip.has(x.line));
+    const found = [];
+    sents.forEach((x, i) => {
+      const words = x.text.split(/\s+/).length;
+      if (words < 6 || words > 80 || /\?$/.test(x.text) || NOT_ARGUMENT.test(x.text) || !ARGUE_STRONG.test(x.text)) return;
+      const next = sents[i + 1];
+      // The reason: a "Because…" sentence right after, or the next plain sentence of the same paragraph.
+      const plainNext = next && next.line === x.line && !ARGUE_STRONG.test(next.text) && !NOT_ARGUMENT.test(next.text) &&
+        !/:\s*$/.test(next.text) && next.text.split(/\s+/).length >= 5 && !/^(?:here(?:'s| is| are)|read|see|details|also)\b/i.test(next.text);
+      const support = next && ((next.line - x.line <= 1 && ARGUE_SUPPORT.test(next.text)) || plainNext) ? clip(next.text, 170) : "";
+      const summary = claimSummary(x.text);
+      const words2 = bodyWords(summary);
+      if (found.some((f) => bodySimilarity(bodyWords(f.summary), words2) > BODY_DUPLICATE)) return;
+      found.push({ summary, support, quote: x.text });
+    });
+    return found.slice(0, 6);
+  }
+
   // ---------- main ----------
   function dedupeKey(url) {
     try { const u = new URL(url); return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search + u.hash; }
@@ -1428,15 +1481,23 @@
   }
   // The user's own mark on a link, when the page passes one in (interest: "yes" | "no").
   const userMark = (it) => (it.interest === "yes" ? " [interesting]" : it.interest === "no" ? " [not for me]" : "");
-  function toPlain(items) {
-    return sections(items, (h) => h.toUpperCase() + "\n\n", (list) => list.map((it, i) => (i + 1) + ". " + it.title + userMark(it) + "\n   " + it.url + "\n   Goes to: " + it.destination +
+  /** The "Arguments in the text" part that opens a copied list, when there are any. */
+  function argsBlock(opts, head, line, sep) {
+    const args = (opts && opts.arguments) || [];
+    if (!args.length) return "";
+    return head("Arguments in the text") + args.map(line).join(sep) + "\n\n" + head("Links");
+  }
+  function toPlain(items, opts) {
+    const args = argsBlock(opts, (h) => h.toUpperCase() + "\n\n", (x, i) => (i + 1) + ". " + x.summary + (x.support ? "\n   Why: " + x.support : ""), "\n\n");
+    return args + sections(items, (h) => h.toUpperCase() + "\n\n", (list) => list.map((it, i) => (i + 1) + ". " + it.title + userMark(it) + "\n   " + it.url + "\n   Goes to: " + it.destination +
       (it.description ? "\n   Context: " + it.description : "")).join("\n\n"), "\n\n");
   }
-  function toMarkdown(items) {
-    return sections(items, (h) => "## " + h + "\n\n", (list) => list.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ")" + userMark(it) + " — " + it.destination +
+  function toMarkdown(items, opts) {
+    const args = argsBlock(opts, (h) => "## " + h + "\n\n", (x) => "- " + x.summary + (x.support ? "  \n  _Why: " + x.support.replace(/[_*]/g, "") + "_" : ""), "\n");
+    return args + sections(items, (h) => "## " + h + "\n\n", (list) => list.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ")" + userMark(it) + " — " + it.destination +
       (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n"), "\n\n");
   }
 
 
-  return { condense, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
