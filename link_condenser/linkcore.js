@@ -900,6 +900,94 @@
     return null;
   }
 
+  // ---------- learning from the user's interest marks ----------
+  const FEEDBACK_STOP = new Set("read more about link page post article click here view open available today week join learn using update updates news latest also just".split(" "));
+  /** What a mark on this link teaches: its site, the kind of page, a few flags, and the meaningful words describing it. */
+  function featuresOf(item) {
+    const f = [];
+    const host = (item.host || "").replace(/^www\./, "");
+    if (host) {
+      f.push("site:" + host);
+      const parts = host.split(".");
+      // The whole site too (blog.acme.com → acme.com), keeping country endings whole (news.bbc.co.uk → bbc.co.uk).
+      const keep = parts.length > 2 && /^(?:co|com|org|net|gov|ac|edu|ne|or|go)$/.test(parts[parts.length - 2]) && parts[parts.length - 1].length === 2 ? 3 : 2;
+      if (parts.length > keep) f.push("site:" + parts.slice(-keep).join("."));
+    }
+    const kind = kindOf(item.destination).toLowerCase();
+    if (kind !== "web page") f.push("kind:" + kind); // the catch-all kind says nothing about taste
+    if (item.marketing) f.push("flag:marketing");
+    if (item.social) f.push("flag:social");
+    if (item.vendor) f.push("flag:vendor");
+    const words = new Set(bodyWords((item.textTitle || "") + " " + (item.descBase || item.context || ""))
+      .filter((w) => w.length >= 4 && !/\d/.test(w) && !FEEDBACK_STOP.has(w)));
+    [...words].slice(0, 24).forEach((w) => f.push("word:" + w));
+    return [...new Set(f)];
+  }
+  /** Tally the stored marks: [{v: "yes" | "no", f: features}] → Map(feature → {y, n}). */
+  function buildFeedback(marks) {
+    const model = new Map();
+    for (const m of marks || []) {
+      if (!m || (m.v !== "yes" && m.v !== "no") || !Array.isArray(m.f)) continue;
+      for (const k of m.f) {
+        const c = model.get(k) || { y: 0, n: 0 };
+        c[m.v === "yes" ? "y" : "n"]++;
+        model.set(k, c);
+      }
+    }
+    return model;
+  }
+  const LEARN_CAP = 20;
+  /**
+   * How much the user's past marks move this link's score, and why.
+   * feedback: {model: Map from buildFeedback, marks: {url: {v, f}}}. The link's own mark counts directly
+   * (+30 / −40) and is left out of what is learned from the others, so one mark isn't counted twice.
+   */
+  function feedbackAdjust(item, feedback) {
+    if (!feedback || !feedback.model) return { delta: 0, why: [] };
+    const own = feedback.marks && (feedback.marks[item.url] || (item.alts || []).map((a) => feedback.marks[a]).find(Boolean));
+    const count = (k) => {
+      const c = feedback.model.get(k);
+      if (!c) return null;
+      let y = c.y, n = c.n;
+      if (own && own.f && own.f.includes(k)) { if (own.v === "yes") y--; else n--; }
+      return y + n > 0 ? { y, n } : null;
+    };
+    // Smoothed lean from −1 (always "not for me") to +1 (always "interesting").
+    const lean = (c) => (c.y - c.n) / (c.y + c.n + 1);
+    let learned = 0; const why = [];
+    const feats = featuresOf(item);
+    let siteBest = null;
+    for (const k of feats.filter((x) => x.startsWith("site:"))) {
+      const c = count(k);
+      if (c && (!siteBest || c.y + c.n > siteBest.c.y + siteBest.c.n)) siteBest = { k, c };
+    }
+    if (siteBest) {
+      const d = lean(siteBest.c) * 12;
+      learned += d;
+      if (Math.abs(d) >= 3) why.push((d > 0 ? "you liked links from " : "you passed on links from ") + siteBest.k.slice(5));
+    }
+    for (const k of feats.filter((x) => x.startsWith("kind:") || x.startsWith("flag:"))) {
+      const c = count(k);
+      if (!c || c.y + c.n < 2) continue; // a kind of page or a flag counts once it has been marked twice
+      const d = lean(c) * (k.startsWith("flag:") ? 10 : 6);
+      learned += d;
+      if (Math.abs(d) >= 3) why.push((d > 0 ? "you liked " : "you passed on ") + (k.startsWith("kind:") ? k.slice(5).toLowerCase() + "s" : k.slice(5) + " links"));
+    }
+    // Words count only once they've been marked at least twice, so one mark doesn't swing every link that shares a word.
+    const wordLeans = feats.filter((x) => x.startsWith("word:")).map((k) => ({ k, c: count(k) })).filter((x) => x.c && x.c.y + x.c.n >= 2)
+      .map((x) => ({ w: x.k.slice(5), l: lean(x.c) })).sort((a, b) => Math.abs(b.l) - Math.abs(a.l)).slice(0, 4);
+    if (wordLeans.length) {
+      const d = (wordLeans.reduce((t, x) => t + x.l, 0) / wordLeans.length) * 12;
+      learned += d;
+      if (Math.abs(d) >= 3) why.push((d > 0 ? "like links you marked interesting (" : "like links you passed on (") + wordLeans.slice(0, 2).map((x) => x.w).join(", ") + ")");
+    }
+    learned = Math.max(-LEARN_CAP, Math.min(LEARN_CAP, learned));
+    let delta = learned;
+    if (own && own.v === "yes") { delta += 30; why.unshift("you marked it interesting"); }
+    if (own && own.v === "no") { delta -= 40; why.unshift("you marked it not for me"); }
+    return { delta: Math.round(delta), why };
+  }
+
   // ---------- main ----------
   function dedupeKey(url) {
     try { const u = new URL(url); return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search + u.hash; }
@@ -907,7 +995,8 @@
   }
 
   /** Full pipeline. Returns {items, stats}. items sorted by interest, descending. */
-  function condense(input) {
+  function condense(input, opts) {
+    opts = opts || {};
     const text = looksLikeHtml(input) ? htmlToText(input) : input;
     const links = findLinks(text);
     const byKey = new Map();
@@ -1026,9 +1115,18 @@
       it.marketing = it.social ? null : marketingOf(it);
       it.destination = destinationOf(it);
       it.title = describeTitle(it);
-      Object.assign(it, score(it, it.order, items.length, text.length));
-      it.tier = it.score >= 70 ? 1 : it.score >= 45 ? 2 : 3;
       it.vendor = vendorOf(it);
+      Object.assign(it, score(it, it.order, items.length, text.length));
+      it.baseScore = it.score;
+      if (opts.feedback) {
+        const fb = feedbackAdjust(it, opts.feedback);
+        it.learned = fb.delta;
+        if (fb.delta) {
+          it.score = Math.max(0, Math.min(100, it.score + fb.delta));
+          it.why = fb.why.concat(it.why);
+        }
+      }
+      it.tier = it.score >= 70 ? 1 : it.score >= 45 ? 2 : 3;
     });
     // Vendor markets and calls for vendors get their own section, first in the list.
     items.sort((a, b) => (b.vendor ? 1 : 0) - (a.vendor ? 1 : 0) || b.score - a.score || a.order - b.order);
@@ -1068,5 +1166,5 @@
   }
 
 
-  return { condense, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

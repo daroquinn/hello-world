@@ -101,11 +101,13 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
 .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:4px;font-size:13px}
 .url{color:var(--mute);overflow-wrap:anywhere;margin-right:4px;display:none}
 .show-urls .url{display:inline}
+.chip.fb{border-color:var(--blue);color:var(--blue)}
 .chip{border:1px solid var(--rule);border-radius:999px;padding:1px 9px;white-space:nowrap;color:var(--mute)}
 .chip.g{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent)}
 .chip.w{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
 .sc{font-weight:800;font-size:15px;color:var(--c);font-variant-numeric:tabular-nums;padding-top:2px}
 .t3 .sc{color:var(--mute)}
+.linkish{border:0;background:none;padding:0 2px;min-height:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
 .copyu{min-height:32px;padding:0 10px;font-size:13px;font-weight:500}
 .vote{display:inline-flex;gap:0;border:1px solid var(--rule);border-radius:999px;overflow:hidden}
 .vote button{min-height:32px;padding:0 10px;font-size:13px;font-weight:500;border:0;border-radius:0;background:transparent}
@@ -168,6 +170,7 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       </div>
       <p class="note" id="aiNote" aria-live="polite"></p>
       <p class="note" id="pvNote"></p>
+      <p class="note" id="fbNote" hidden><span id="fbText" aria-live="polite"></span> <button type="button" class="linkish" id="fbRerank" hidden>Re-rank now</button> <button type="button" class="linkish" id="fbForget" hidden>Forget my marks</button></p>
       <p class="toast" id="toast" role="status"></p>
       <div class="fallback" id="fallback">
         <label class="h" for="fbText">Copying was blocked here. Select all and copy:</label>
@@ -236,14 +239,30 @@ function shortUrl(u) {
 function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
 
 // ---- display state that outlives a recompute: Claude's titles and fetched previews, by clean URL
-// Whether the user found each link of interest, by clean address; kept on this device only.
+// The user's interest marks, by clean address, with what each one teaches (site, kind of page, words);
+// kept on this device only and used to rank future lists.
 const VOTE_KEY = "link-condenser-interest";
-let votes = {};
-try { votes = JSON.parse(localStorage.getItem(VOTE_KEY) || "{}") || {}; } catch (_) { votes = {}; }
-function saveVotes() {
-  const keys = Object.keys(votes);
-  if (keys.length > 2000) keys.slice(0, keys.length - 2000).forEach((k) => delete votes[k]);
-  try { localStorage.setItem(VOTE_KEY, JSON.stringify(votes)); } catch (_) {}
+let marks = {};
+try {
+  const raw = JSON.parse(localStorage.getItem(VOTE_KEY) || "{}") || {};
+  // Older marks were just "yes" / "no"; what they teach is filled in when the link shows up again.
+  for (const [u, m] of Object.entries(raw)) marks[u] = typeof m === "string" ? { v: m, f: [], t: 0 } : m;
+} catch (_) { marks = {}; }
+const voteOf = (url) => (marks[url] ? marks[url].v : "");
+function saveMarks() {
+  const keys = Object.keys(marks).sort((a, b) => (marks[a].t || 0) - (marks[b].t || 0));
+  if (keys.length > 2000) keys.slice(0, keys.length - 2000).forEach((k) => delete marks[k]);
+  try { localStorage.setItem(VOTE_KEY, JSON.stringify(marks)); } catch (_) {}
+}
+function feedback() {
+  const list = Object.values(marks);
+  return list.length ? { model: LinkCore.buildFeedback(list), marks } : null;
+}
+function showLearn(msg) {
+  const n = Object.keys(marks).length;
+  $("fbText").textContent = msg || (n ? `Ranking learns from your ${plural(n, "mark")}: links like the ones you found interesting move up, and ones like those you passed on move down.` : "");
+  $("fbNote").hidden = !n && !msg;
+  $("fbForget").hidden = !n;
 }
 
 const aiTitles = new Map();
@@ -279,7 +298,19 @@ function thumbHtml(it) {
 
 function render() {
   const value = src.value;
-  const r = LinkCore.condense(value);
+  // Fill in what older marks teach, now that their links are here to look at.
+  // (Only then is the text read twice.)
+  let pre = null;
+  if (Object.values(marks).some((m) => !m.f.length)) {
+    pre = LinkCore.condense(value);
+    let filled = false;
+    for (const it of pre.items) { const m = marks[it.url]; if (m && !m.f.length) { m.f = LinkCore.featuresOf(it); filled = true; } }
+    if (filled) saveMarks();
+  }
+  const fb = feedback();
+  const r = fb ? LinkCore.condense(value, { feedback: fb }) : pre || LinkCore.condense(value);
+  $("fbRerank").hidden = true;
+  showLearn();
   items = r.items;
   const s = r.stats;
   stats.innerHTML = [
@@ -318,12 +349,12 @@ function drawList(animate) {
     if (it.headingNote) chips.push(`<span class="chip" title="This link is a heading. Its description comes from the smaller text directly under it.">note under heading</span>`);
     if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
     if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
-    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social) && k === 0 ? " w" : ""}">${esc(w)}</span>`));
-    const v = votes[it.url];
+    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social) && w === (it.marketing || it.social).reason ? " w" : /^you (marked|liked|passed)|^like links you/.test(w) ? " fb" : ""}">${esc(w)}</span>`));
+    const v = voteOf(it.url);
     const entry = `<li class="st ${inMkt ? "tm" : "t" + it.tier}${last ? " end" : ""}${v ? " voted-" + v : ""}">
       <span class="dot" aria-hidden="true">${n}</span>
       <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc("Link text: " + it.textTitle)}">${esc(displayTitle(it))}</a>
-      <span class="sc" title="Interest score out of 100">${it.score}</span>
+      <span class="sc" title="${esc("Interest score out of 100" + (it.learned ? " (" + (it.learned > 0 ? "+" : "") + it.learned + " from your marks)" : ""))}">${it.score}</span>
       ${thumbHtml(it)}
       <p class="dest"><b>Goes to</b> ${esc(it.destination)}</p>
       ${descShown(it) ? `<p class="ctx">${esc(descShown(it))}</p>` : ""}
@@ -691,7 +722,7 @@ for (const [id, f] of [["fmtPlain", "plain"], ["fmtMd", "md"]]) {
 }
 $("copy").addEventListener("click", () => {
   if (!items.length) { say("Nothing to copy yet."); return; }
-  const shown = items.map((it) => Object.assign({}, it, { title: displayTitle(it), interest: votes[it.url] || "" }));
+  const shown = items.map((it) => Object.assign({}, it, { title: displayTitle(it), interest: voteOf(it.url) }));
   copyText(fmt === "md" ? LinkCore.toMarkdown(shown) : LinkCore.toPlain(shown), "Copied " + plural(items.length, "link") + (fmt === "md" ? " as Markdown." : "."));
 });
 for (const el of [list, $("mktList")]) el.addEventListener("click", (e) => {
@@ -701,13 +732,25 @@ for (const el of [list, $("mktList")]) el.addEventListener("click", (e) => {
   if (vb) {
     const it = items[+vb.dataset.i], want = vb.dataset.vote;
     // Pressing the same button again clears the mark.
-    if (votes[it.url] === want) delete votes[it.url]; else votes[it.url] = want;
-    saveVotes();
-    const li = vb.closest("li"), v = votes[it.url];
+    if (voteOf(it.url) === want) delete marks[it.url];
+    else marks[it.url] = { v: want, f: LinkCore.featuresOf(it), t: Date.now() };
+    saveMarks();
+    // The list isn't reshuffled under the pointer; the new mark applies from the next list, or on "Re-rank now".
+    showLearn("Saved. Similar links will rank " + (want === "yes" ? "higher" : "lower") + " from now on.");
+    $("fbRerank").hidden = false;
+    const li = vb.closest("li"), v = voteOf(it.url);
     li.classList.remove("voted-yes", "voted-no");
     if (v) li.classList.add("voted-" + v);
     li.querySelectorAll("[data-vote]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.vote === v)));
   }
+});
+
+$("fbRerank").addEventListener("click", () => render());
+$("fbForget").addEventListener("click", () => {
+  marks = {};
+  try { localStorage.removeItem(VOTE_KEY); } catch (_) {}
+  render();
+  showLearn("Your marks are forgotten; ranking is back to the text alone.");
 });
 
 let saved = null;

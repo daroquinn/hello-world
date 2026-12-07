@@ -437,3 +437,35 @@ test("descriptions 60% alike merge; the user's interest marks show in copied lis
   assert.match(L.toPlain(marked), /\[interesting\]/);
   assert.match(L.toMarkdown(marked.map((i) => Object.assign(i, { interest: "no" }))), /\) \[not for me\] — /);
 });
+
+test("interest marks teach the ranking: similar links move up or down", () => {
+  const before = [
+    "Deep dive: Postgres vacuum tuning for large tables https://dbweekly.example.com/issues/vacuum-tuning",
+    "Kubernetes autoscaling patterns explained https://k8s.example.org/blog/autoscaling",
+    "Celebrity gossip roundup https://gossip.example.net/roundup",
+  ].join("\n");
+  const first = L.condense(before).items;
+  const pg = first.find((i) => i.host === "dbweekly.example.com"), gossip = first.find((i) => i.host === "gossip.example.net");
+  const marks = {
+    [pg.url]: { v: "yes", f: L.featuresOf(pg) },
+    [gossip.url]: { v: "no", f: L.featuresOf(gossip) },
+  };
+  const fb = { model: L.buildFeedback(Object.values(marks)), marks };
+  // A later email: a new link from the liked site, and a new one from the passed-on site.
+  const later = [
+    "Gossip of the week https://gossip.example.net/weekly",
+    "Postgres index bloat, explained https://dbweekly.example.com/issues/index-bloat",
+    "Kubernetes autoscaling patterns explained https://k8s.example.org/blog/autoscaling",
+  ].join("\n");
+  const plain = L.condense(later).items, learned = L.condense(later, { feedback: fb }).items;
+  const by = (list, h) => list.find((i) => i.host === h);
+  assert.ok(by(learned, "dbweekly.example.com").score > by(plain, "dbweekly.example.com").score);
+  assert.ok(by(learned, "gossip.example.net").score < by(plain, "gossip.example.net").score);
+  assert.equal(by(learned, "k8s.example.org").score, by(plain, "k8s.example.org").score, "unrelated links don't move");
+  assert.equal(learned[0].host, "dbweekly.example.com");
+  assert.ok(by(learned, "dbweekly.example.com").why.some((w) => /you liked links from dbweekly\.example\.com/.test(w)));
+  // A marked link itself moves by its own mark, and learning is capped.
+  const again = L.condense(before, { feedback: fb }).items;
+  assert.ok(again.find((i) => i.url === pg.url).why[0] === "you marked it interesting");
+  assert.ok(Math.abs(by(learned, "gossip.example.net").learned) <= 20);
+});
