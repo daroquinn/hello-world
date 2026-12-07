@@ -226,6 +226,12 @@ function displayTitle(it) {
   const pv = previews.get(it.url);
   return pv && pv.title ? LinkCore.describeTitle(Object.assign({}, it, { pageTitle: pv.title })) : it.title;
 }
+// With no sentence to show, the description is just the details; skip it when the title already says them all.
+function descShown(it) {
+  if (it.descBase || !it.details || !it.details.length) return it.description;
+  const t = displayTitle(it).toLowerCase();
+  return it.details.every((d) => t.includes(d.text.toLowerCase())) ? "" : it.description;
+}
 function altLines(it) {
   const by = (why) => it.alts.filter((a) => (it.altWhy[a] || "name") === why).map((a) => esc(shortUrl(a))).join(", ");
   const name = by("name"), desc = by("description");
@@ -286,7 +292,7 @@ function drawList(animate) {
       <span class="sc" title="Interest score out of 100">${it.score}</span>
       ${thumbHtml(it)}
       <p class="dest"><b>Goes to</b> ${esc(it.destination)}</p>
-      ${it.description ? `<p class="ctx">${esc(it.description)}</p>` : ""}
+      ${descShown(it) ? `<p class="ctx">${esc(descShown(it))}</p>` : ""}
       ${altLines(it)}
       <div class="meta"><span class="url">${esc(shortUrl(it.url))}</span>${chips.join("")}
         <button type="button" class="copyu" data-i="${i}" aria-label="Copy link ${i + 1}">Copy link</button></div>
@@ -334,7 +340,7 @@ async function probePreviews() {
 const TITLE_PROMPT = `You are titling the links found in a piece of text so a reader can decide which to open.
 First read the whole text to understand what it is (a newsletter, a team update, a report...), who it is for, and why each link is there.
 For each link in LINKS, write a title of 3 to 9 words that describes what the reader will most likely find at the link. Base it on the words around the link, the address, and the context of the entire text, and make an informed guess about the destination's content.
-Rules: do not copy the link text or the sentence verbatim; summarise and interpret. Sentence case, no quotation marks, no trailing period, no hype. Say plainly when a link is an advert, a discount or subscription offer, social media, a share button, or an unsubscribe or account page (for example "Discount offer on conference tickets").
+Rules: do not copy the link text or the sentence verbatim; summarise and interpret. Sentence case, no quotation marks, no trailing period, no hype. When the text gives a date, deadline, time, price or other specific detail for a link (listed in its "details"), keep the most important ones in the title exactly as written, for example "Registration for the Dec 12 caching webinar, $40". Say plainly when a link is an advert, a discount or subscription offer, social media, a share button, or an unsubscribe or account page (for example "Discount offer on conference tickets").
 Reply with only JSON: {"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"}]} with one entry for every link id.`;
 function setAi(msg, busyState) { const n = $("aiNote"); n.textContent = msg; n.classList.toggle("busy", !!busyState); }
 function noteStale() { if (inViewer() && !aiOff) { $("aiBtn").hidden = false; setAi("The text changed. Update titles to have Claude describe the links again."); } }
@@ -347,7 +353,7 @@ async function writeTitles() {
   if (aiCtl) aiCtl.abort();
   const ctl = aiCtl = new AbortController();
   const forText = src.value;
-  const links = items.slice(0, 80).map((it, i) => ({ id: i + 1, url: it.url, goes_to: it.destination, link_text: it.textTitle, context: it.description || it.context || "" }));
+  const links = items.slice(0, 80).map((it, i) => ({ id: i + 1, url: it.url, goes_to: it.destination, link_text: it.textTitle, context: it.descBase || it.context || "", details: (it.details || []).map((d) => d.text) }));
   const text = forText.length > 40000 ? forText.slice(0, 30000) + "\n[…]\n" + forText.slice(-10000) : forText;
   $("aiBtn").hidden = false;
   $("aiBtn").disabled = true;
@@ -363,7 +369,8 @@ async function writeTitles() {
       if (!l || typeof t.title !== "string" || !t.title.trim()) continue;
       let title = t.title.trim().replace(/^["“'‘]+|["”'’]+$/g, "").replace(/\.$/, "");
       if (title.length > 90) title = title.slice(0, 88).replace(/\s+\S*$/, "") + "…";
-      aiTitles.set(l.url, title);
+      const it = items.find((x) => x.url === l.url);
+      aiTitles.set(l.url, it ? LinkCore.withWhen(title, it) : title);
       n++;
     }
     aiFor = forText;

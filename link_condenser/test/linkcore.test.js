@@ -366,3 +366,25 @@ test("links whose descriptions are more than 75% alike are merged as duplicates"
     assert.ok(items.some((i) => i.url === u), u + " kept separate");
   assert.ok(L.bodySimilarity(L.bodyWords("our team cut cloud costs by 40 percent"), L.bodyWords("our team cut travel costs by 10 percent last spring")) <= 0.75);
 });
+
+test("dates, times, prices and other details from the text are kept in the title and description", () => {
+  const long = "Our yearly community gathering returns with workshops, lightning talks, a hiring fair, sponsor booths, a hallway track and plenty of time to meet the people behind the projects you rely on every single day, on Saturday, March 14, 2027 at 9:30 am PT; early tickets are $120 until Jan 31.";
+  const t = [
+    "Webinar on caching at the edge, Thursday, Dec 11 at 3 pm ET: https://events.example.com/webinars/edge-caching",
+    long + " https://conf.example.org/2027",
+    "Monthly meetup on Rust tooling and testing, March 5: https://meet.example.com/rust-march",
+    "Monthly meetup on Rust tooling and testing, June 4: https://meet.example.com/rust-june",
+  ].join("\n");
+  const { items } = L.condense(t);
+  const by = Object.fromEntries(items.map((i) => [new URL(i.url).pathname, i]));
+  const web = by["/webinars/edge-caching"];
+  assert.match(web.title, /Dec 11/); assert.match(web.title, /3 pm ET/);
+  const conf = by["/2027"];
+  assert.ok(conf.descBase.endsWith("…"), "long description is cut");
+  for (const d of ["Saturday, March 14, 2027", "9:30 am PT", "$120", "Jan 31"]) assert.ok(conf.description.includes(d), d + " kept");
+  assert.match(conf.title, /March 14, 2027/);
+  // Near-identical wording but different dates: two separate meetups, not duplicates.
+  assert.ok(by["/rust-march"] && by["/rust-june"]);
+  assert.match(by["/rust-june"].title, /June 4/);
+  assert.deepEqual(L.detailsOf("We may monitor sat data next week, v2.4.1, EUR 200, 1.5 TB").map((d) => d.text), ["next week", "v2.4.1", "EUR 200", "1.5 TB"]);
+});

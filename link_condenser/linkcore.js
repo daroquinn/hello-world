@@ -351,7 +351,10 @@
     }
     line += text.slice(pos, le);
     const sentences = line.split(/(?<=[.!?…])\s+(?=[^a-z])/);
-    let sent = sentences.find((x) => x.includes("")) || line;
+    const si = sentences.findIndex((x) => x.includes(""));
+    let sent = si >= 0 ? sentences[si] : line;
+    // A link right after a sentence's full stop ("…until Jan 31. https://…") belongs to that sentence.
+    if (si > 0 && !/[\p{L}\p{N}]/u.test(sent.replace(/[-]/g, ""))) sent = sentences[si - 1] + " " + sent;
     sent = sent.replace(//, link.anchor && !isUrlish(link.anchor) ? link.anchor : "")
       .replace(/([^]*)/g, "$1");
     sent = tidy(sent.replace(/[[\]()]\s*[[\]()]/g, " "));
@@ -500,9 +503,14 @@
     const words = (x) => x.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
     const kw = new Set(words(kind));
     const host = item.host.replace(/^www\./, "");
-    if (!topic || words(topic).every((w) => kw.has(w))) return kind === "Web page" ? "Page on " + host : kind + " (" + host + ")";
+    if (!topic || words(topic).every((w) => kw.has(w))) return withWhen(kind === "Web page" ? "Page on " + host : kind + " (" + host + ")", item);
     topic = clip(topic.charAt(0).toUpperCase() + topic.slice(1), 70);
-    return kind === "Web page" || kind === "Article" && /article/i.test(topic) ? topic : kind + ": " + topic;
+    return withWhen(kind === "Web page" || kind === "Article" && /article/i.test(topic) ? topic : kind + ": " + topic, item);
+  }
+  /** Add the date and time the text gives for a link to its title, unless the title already says them. */
+  function withWhen(title, item) {
+    const add = whenOf(item).filter((d) => !detailIn(d, title)).map((d) => d.text);
+    return add.length ? title + " — " + add.join(", ") : title;
   }
 
   // Links whose page should not be fetched for a preview: fetching could act on an account or report a click.
@@ -746,6 +754,60 @@
     return { items, links: extraLinks || [] };
   }
 
+  // ---------- details (dates, times, prices...) ----------
+  const MON = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+  const DAY = "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\\.?";
+  const ORD = "\\d{1,2}(?:st|nd|rd|th)?(?![\\d:])";
+  const TIME = "\\d{1,2}(?::\\d{2})?\\s?(?:[ap]\\.?m\\.?)(?:\\s?(?:[A-Z]{2,4}T|UTC|GMT|ET|PT|CT|MT))?|\\d{1,2}:\\d{2}(?:\\s?(?:[A-Z]{2,4}T|UTC|GMT|ET|PT|CT|MT))?|noon|midnight";
+  const DETAIL_KINDS = [
+    // dates: "Friday, Dec 12, 2026", "12 December", "Dec 12-14", "2026-12-07", "12/7/2026", "Q1 2027", "this Friday", "tomorrow"
+    ["date", `(?:(?:this|next|last)\\s+)?${DAY},?\\s+(?:${MON}\\s+${ORD}(?:\\s*[-–]\\s*${ORD})?(?:,?\\s+\\d{4})?|${ORD}\\s+${MON}(?:,?\\s+\\d{4})?)` +
+      `|${MON}\\s+${ORD}(?:\\s*[-–]\\s*${ORD})?(?:,?\\s+\\d{4})?|${ORD}\\s+(?:of\\s+)?${MON}(?:,?\\s+\\d{4})?|${MON}\\s+\\d{4}` +
+      `|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\bQ[1-4]\\s+\\d{4}|\\bQ[1-4]\\b` +
+      `|(?:(?:this|next|last)\\s+)?${DAY}|(?:this|next|last)\\s+(?:week|month|year|weekend)|today|tonight|tomorrow|yesterday|end of (?:the )?(?:day|week|month|year)`],
+    ["time", TIME],
+    ["money", "[$€£¥]\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?(?:[kmb]n?|million|billion))?\\b|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:USD|EUR|GBP|dollars|euros)\\b|\\b(?:USD|EUR|GBP)\\s?\\d[\\d,]*(?:\\.\\d+)?"],
+    ["percent", "\\b\\d+(?:\\.\\d+)?\\s?(?:%|percent\\b)"],
+    ["amount", "\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:[KMGT]B|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|pages?|seats?|spots?|people|users|attendees|miles|km)\\b"],
+    ["version", "\\bv\\d+(?:\\.\\d+)+\\b|\\bversion\\s+\\d+(?:\\.\\d+)*"],
+  ];
+  const DETAIL_RE = new RegExp(DETAIL_KINDS.map(([k, r]) => `(?<${k}>${r})`).join("|"), "gi");
+  /** Dates, times, prices and other specifics mentioned in a description, in order: [{kind, text}]. */
+  function detailsOf(text) {
+    const out = [], seen = new Set();
+    const s = String(text || "").replace(/\b(?:https?:\/\/|www\.)\S+/g, " ");
+    for (const m of s.matchAll(DETAIL_RE)) {
+      const kind = Object.keys(m.groups).find((k) => m.groups[k] !== undefined);
+      const t = m[0].replace(/\s+/g, " ").replace(/[.,]$/, "").trim();
+      // A bare weekday or month-like word must be a real word, not part of one ("mon" in "monitor" is stopped by \b below).
+      if (!t || !new RegExp("(^|[^\\p{L}\\p{N}])" + t.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "($|[^\\p{L}\\p{N}])", "iu").test(s)) continue;
+      if (kind === "date" && /^(?:may|mar|sun|sat|wed)$/i.test(t) && !/^[A-Z]/.test(t)) continue; // "may", "sat" as ordinary words
+      if (kind === "date" && /^\d{1,2}\/\d{1,2}$/.test(t) && !/^(?:[1-9]|1[0-2])\/(?:[1-9]|[12]\d|3[01])$/.test(t)) continue;
+      const key = t.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ kind, text: t });
+    }
+    return out;
+  }
+  const detailIn = (d, text) => String(text || "").toLowerCase().includes(d.text.toLowerCase());
+  /** Make sure an entry's description states every detail, adding the ones a cut (or a missing description) lost. */
+  function keepDetails(it) {
+    const base = it.descBase || "";
+    const missing = it.details.filter((d) => !detailIn(d, base));
+    it.description = !missing.length ? base : base ? base + " (" + missing.map((d) => d.text).join(", ") + ")" : missing.map((d) => d.text).join(" · ");
+  }
+  const dateSet = (it) => it.details.filter((d) => d.kind === "date" || d.kind === "time").map((d) => d.text.toLowerCase());
+  function datesDiffer(a, b) {
+    const x = dateSet(a), y = dateSet(b);
+    return x.length > 0 && y.length > 0 && !x.some((d) => y.includes(d));
+  }
+  /** The date and time to show in a title: the first of each. */
+  function whenOf(it) {
+    const d = (it.details || []).find((x) => x.kind === "date"), t = (it.details || []).find((x) => x.kind === "time");
+    return [d, t].filter(Boolean);
+  }
+
   // ---------- duplicate descriptions ----------
   const BODY_DUPLICATE = 0.75;
   const MIN_BODY_WORDS = 4;
@@ -796,10 +858,11 @@
       }
       let it = byKey.get(key);
       if (!it) {
-        it = { url: c.url, host: c.host, raw: l.raw, headingNote: false, inHeading: false, removed: [], params: {}, via: [], lines: [], alts: [], unwrapped: false, opaque: c.opaque, anchor: "", anchorUseful: false, context: "", mentions: 0, start: l.start, order: byKey.size };
+        it = { url: c.url, host: c.host, raw: l.raw, headingNote: false, inHeading: false, removed: [], params: {}, via: [], lines: [], alts: [], unwrapped: false, opaque: c.opaque, anchor: "", anchorUseful: false, context: "", said: [], mentions: 0, start: l.start, order: byKey.size };
         byKey.set(key, it);
       }
       it.mentions++;
+      it.said.push(ctx, l.anchor || "");
       it.lines.push(lineOf(l.start));
       c.removed.forEach((r) => { if (!it.removed.includes(r)) it.removed.push(r); });
       Object.assign(it.params, c.params);
@@ -825,7 +888,11 @@
       it.textTitle = it.title = clip(t.charAt(0).toUpperCase() + t.slice(1), 110);
       it.site = site.label;
       const ctx = it.context && tidy(it.context) !== it.title && !it.title.startsWith(tidy(it.context).replace(/…$/, "")) ? it.context : "";
-      it.description = clip(ctx, 180);
+      it.description = it.descBase = clip(ctx, 180);
+      // Dates, times, prices and other specifics from every mention, kept even when the description is cut.
+      it.details = detailsOf(it.said.join(" \n "));
+      delete it.said;
+      keepDetails(it);
     });
 
     // Merging one assumed duplicate into the entry that is kept.
@@ -839,7 +906,9 @@
       drop.removed.forEach((r) => { if (!keep.removed.includes(r)) keep.removed.push(r); });
       keep.order = Math.min(keep.order, drop.order);
       keep.start = Math.min(keep.start, drop.start);
-      if (drop.description.length > keep.description.length) { keep.description = drop.description; keep.context = drop.context; }
+      if (drop.descBase.length > keep.descBase.length) { keep.descBase = drop.descBase; keep.context = drop.context; }
+      drop.details.forEach((d) => { if (!keep.details.some((k) => k.text.toLowerCase() === d.text.toLowerCase())) keep.details.push(d); });
+      keepDetails(keep);
     };
     items.forEach((it) => { it.altWhy = {}; });
 
@@ -864,19 +933,21 @@
     // Links whose descriptions are more than 75% alike are assumed to be the same thing too.
     const kept = [];
     for (const it of merged) {
-      const words = bodyWords(it.description || it.context);
+      const words = bodyWords(it.descBase || it.context);
       let hit = -1;
       if (words.length >= MIN_BODY_WORDS) {
         hit = kept.findIndex((k) => k.words.length >= MIN_BODY_WORDS &&
           // The same sentence around two links on one line describes both of them; that isn't a duplicate.
           !k.it.lines.some((n) => it.lines.includes(n)) &&
+          // Alike words but different dates (the March and the June meetup) are different things.
+          !datesDiffer(k.it, it) &&
           bodySimilarity(k.words, words) > BODY_DUPLICATE);
       }
       if (hit < 0) { kept.push({ it, words }); continue; }
       const prev = kept[hit].it;
       const keep = better(prev, it) ? prev : it, drop = keep === prev ? it : prev;
       absorb(keep, drop, "description");
-      kept[hit] = { it: keep, words: bodyWords(keep.description || keep.context) };
+      kept[hit] = { it: keep, words: bodyWords(keep.descBase || keep.context) };
     }
     merged = kept.map((k) => k.it);
     items = merged;
@@ -915,5 +986,5 @@
       (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n");
   }
 
-  return { condense, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
