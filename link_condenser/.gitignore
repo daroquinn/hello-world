@@ -1,3 +1,5 @@
 # Offline OCR files, fetched by ocr/fetch-ocr.sh
 ocr/*.js
 ocr/eng.traineddata
+__pycache__/
+.pytest_cache/
