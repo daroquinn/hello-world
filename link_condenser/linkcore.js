@@ -1307,6 +1307,51 @@
     return found.slice(0, 6);
   }
 
+  // ---------- other information: what the text says that the rest of the output doesn't ----------
+  const GREETING = /^(?:hi|hello|hey|dear|greetings|good (?:morning|afternoon|evening)|thanks|thank you|many thanks|cheers|best|all the best|regards|kind regards|best regards|warm(?:ly| regards)|sincerely|yours|see you|talk soon|happy (?:\w+day|holidays|new year)|have a (?:great|good|nice) (?:\w+)|enjoy|xo)\b/i;
+  const HEADER_LINE = /^\s*(?:from|to|cc|bcc|subject|date|sent|reply-to)\s*:/i;
+  /**
+   * The substantive things the text says that the output doesn't otherwise show: facts, announcements,
+   * logistics, numbers, requests, news. Leaves out link descriptions (anything already shown as a link's
+   * title or context), the arguments, greetings and sign-offs, email headers, boilerplate, sales lines and
+   * sponsored sections. Short sentences are kept when they carry a date, time, price or other detail.
+   * Returns [{text, heading, details}] in the order they appear (at most 40).
+   */
+  function otherInfoOf(input, items, args) {
+    const text = looksLikeHtml(input) ? htmlToText(input) : String(input || "");
+    const headings = findHeadings(text);
+    const skip = sponsorLines(text, headings);
+    const shown = [];
+    for (const it of items || []) for (const x of [it.textTitle, it.descBase, it.context, it.anchor]) if (x) shown.push(bodyWords(x));
+    for (const a of args || []) for (const x of [a.summary, a.support, a.quote]) if (x) shown.push(bodyWords(x));
+    const covered = (words) => shown.some((w) => w.length && bodySimilarity(w, words) > BODY_DUPLICATE);
+    const lines = text.split("\n");
+    const headingAt = (ln) => {
+      for (let i = ln; i >= 0; i--) { const h = headings.get(i); if (h && h.title) return i === ln ? "" : h.title; }
+      return "";
+    };
+    const out = [];
+    for (const x of sentencesOf(text)) {
+      const raw = lines[x.line] || "";
+      if (skip.has(x.line) || headings.has(x.line) || HEADER_LINE.test(raw)) continue;
+      let t = x.text.replace(/[:\s]+$/, "").replace(/^(?:also|plus|and|oh,? and|p\.?s\.?|fyi|reminder|quick note|one more thing)[:,—-]?\s+/i, "");
+      t = t.charAt(0).toUpperCase() + t.slice(1);
+      const n = t.split(/\s+/).length;
+      const details = detailsOf(t);
+      if (n < 4 && !details.length) continue;                       // fragments and labels
+      if (GREETING.test(t) && n <= 8) continue;                       // "Hi all," "Thanks, Dana"
+      if (NOT_ARGUMENT.test(t) || NEG_CTX.test(t)) continue;          // boilerplate and sales lines
+      if (/:$/.test(x.text.trim()) && n <= 8) continue;               // a label for the link below it
+      if (ARGUE_STRONG.test(t)) continue;                             // arguments have their own box
+      const words = bodyWords(t);
+      if (words.length < 2 || covered(words)) continue;               // already shown with a link or argument
+      if (out.some((o) => bodySimilarity(bodyWords(o.text), words) > BODY_DUPLICATE)) continue;
+      out.push({ text: clip(t, 240), heading: headingAt(x.line), details: details.map((d) => d.text) });
+      if (out.length >= 40) break;
+    }
+    return out;
+  }
+
   // ---------- food ----------
   // Words that on their own make a headline about food or drink.
   const FOOD_STRONG = /\b(?:food(?:ie|s)?|recipes?|restaurants?|caf[eé]s?|bistro|diner|bakery|bakeries|brunch|breakfast|lunch(?:es|eon)?|dinners?|supper|potluck|picnic|barbecue|bbq|catering|caterer|chefs?|cooking|cookbook|cuisine|dining|dine|meals?|meal[- ]prep|snacks?|desserts?|pastr(?:y|ies)|cakes?|cupcakes?|pizzas?|pizzeria|tacos?|burritos?|burgers?|sandwich(?:es)?|sushi|ramen|noodles?|dumplings?|pasta|curry|soups?|salads?|steak|vegan|vegetarian|gluten[- ]free|groceries|grocery|supermarket|bread|sourdough|cheese|chocolate|ice cream|gelato|coffee|espresso|latte|tea ?(?:house|room|time)|wine(?:ry|ries|s)?|brewer(?:y|ies)|craft beer|beers?|cocktails?|happy hour|tasting|food trucks?|farmers'? markets?|baking|bake sale|cookout|feast|thanksgiving dinner|nutrition|calories|kitchen table|takeout|take-away|takeaway|delivery app|doordash|uber eats|grubhub|deliveroo|michelin|bon app[eé]tit|delicious|tasty|yummy|menu tasting|tapas|dim sum|bagels?|donuts?|doughnuts?|pancakes?|waffles?|smoothies?|juice bar|eat(?:s|ing|ery)?)\b/i;
@@ -1547,6 +1592,12 @@
   }
   // The user's own mark on a link, when the page passes one in (interest: "yes" | "no").
   const userMark = (it) => (it.foodMark ? " [food]" : "") + (it.interest === "yes" ? " [interesting]" : it.interest === "no" ? " [not for me]" : "");
+  /** The "Other information in the text" part that closes a copied list, when there is any. */
+  function infoBlock(opts, head, line, sep) {
+    const info = (opts && opts.info) || [];
+    if (!info.length) return "";
+    return "\n\n" + head("Other information in the text") + info.map(line).join(sep);
+  }
   /** The "Arguments in the text" part that opens a copied list, when there are any. */
   function argsBlock(opts, head, line, sep) {
     const args = (opts && opts.arguments) || [];
@@ -1556,14 +1607,14 @@
   function toPlain(items, opts) {
     const args = argsBlock(opts, (h) => h.toUpperCase() + "\n\n", (x, i) => (i + 1) + ". " + x.summary + (x.support ? "\n   Why: " + x.support : ""), "\n\n");
     return args + sections(items, (h) => h.toUpperCase() + "\n\n", (list) => list.map((it, i) => (i + 1) + ". " + it.title + userMark(it) + "\n   " + it.url + "\n   Goes to: " + it.destination +
-      (it.description ? "\n   Context: " + it.description : "")).join("\n\n"), "\n\n");
+      (it.description ? "\n   Context: " + it.description : "")).join("\n\n"), "\n\n") + infoBlock(opts, (h) => h.toUpperCase() + "\n\n", (x) => "- " + (x.heading ? x.heading + ": " : "") + (x.summary || x.text), "\n");
   }
   function toMarkdown(items, opts) {
     const args = argsBlock(opts, (h) => "## " + h + "\n\n", (x) => "- " + x.summary + (x.support ? "  \n  _Why: " + x.support.replace(/[_*]/g, "") + "_" : ""), "\n");
     return args + sections(items, (h) => "## " + h + "\n\n", (list) => list.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ")" + userMark(it) + " — " + it.destination +
-      (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n"), "\n\n");
+      (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n"), "\n\n") + infoBlock(opts, (h) => "## " + h + "\n\n", (x) => "- " + (x.heading ? "**" + x.heading.replace(/[*_]/g, "") + ":** " : "") + (x.summary || x.text), "\n");
   }
 
 
-  return { condense, isFoodText, foodOf, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, otherInfoOf, isFoodText, foodOf, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

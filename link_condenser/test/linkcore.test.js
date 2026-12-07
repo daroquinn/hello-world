@@ -705,3 +705,39 @@ test("food establishments and food regulation count as food; tech look-alikes do
   // "No. 3" doesn't end the sentence, so the headline stays whole.
   assert.equal(L.condense("FDA bans red dye No. 3 in candy and cereal https://news.example.com/red-dye").items[0].textTitle, "FDA bans red dye No. 3 in candy and cereal");
 });
+
+test("other information: what the text says besides its links and arguments", () => {
+  const t = `From: Dana <dana@platformweekly.dev>
+Subject: Weekly notes
+
+Hi all,
+
+I think most teams adopted Kubernetes years before they needed it. Here's the write-up from Friday: https://eng.example.dev/blog/leaving-k8s
+
+Also: our offsite is March 5 in Lisbon.
+Read the cost dashboard guide https://docs.example.dev/cost-dashboards
+
+SPONSORED
+Acme CI has a free tier for small teams this month https://acme-ci.com/start
+
+## Office notes
+The office is closed Dec 24 through Jan 1.
+Parking passes for 2027 cost $40 and go on sale Monday.
+Welcome to Priya and Tom, who join the data team this week.
+Thanks,
+Dana
+
+Unsubscribe https://platformweekly.dev/unsubscribe`;
+  const { items } = L.condense(t);
+  const info = L.otherInfoOf(t, items, L.argumentsOf(t));
+  assert.deepEqual(info.map((x) => x.text), [
+    "Our offsite is March 5 in Lisbon.",
+    "The office is closed Dec 24 through Jan 1.",
+    "Parking passes for 2027 cost $40 and go on sale Monday.",
+    "Welcome to Priya and Tom, who join the data team this week.",
+  ], "no greetings, headers, link lines, arguments, sponsored lines or sign-offs");
+  assert.equal(info[1].heading, "Office notes");
+  assert.deepEqual(info[2].details, ["$40", "Monday"]);
+  const plain = L.toPlain(items, { info });
+  assert.match(plain, /\n\nOTHER INFORMATION IN THE TEXT\n\n- Our offsite is March 5 in Lisbon\.\n- Office notes: The office is closed/);
+});

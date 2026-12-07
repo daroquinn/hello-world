@@ -98,7 +98,12 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
 .mkt>summary::-webkit-details-marker{display:none}
 .mkt>summary::before{content:"▸";color:var(--sc);transition:transform .15s}
 .mkt[open]>summary::before{transform:rotate(90deg)}
-.mkt{--sc:var(--green)}.mkt.promo{--sc:var(--violet)}
+.mkt{--sc:var(--green)}.mkt.promo{--sc:var(--violet)}.mkt.info{--sc:var(--blue)}
+#infoBody{padding:0 0 4px 18px}
+#infoBody h4{margin:10px 0 4px;font-size:14px;font-weight:700;color:var(--mute)}
+#infoBody ul{margin:0 0 6px;padding-left:20px}
+#infoBody li{margin:0 0 6px;line-height:1.45}
+#infoSrc{padding-left:18px}
 .mkt .mh{color:var(--sc)}.mkt .mn{color:var(--mute);font-weight:600}
 .mkt small{flex-basis:100%;padding-left:18px;font-weight:500;color:var(--mute);font-size:13px}
 .mkt ol.line{margin-top:0}
@@ -202,6 +207,11 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       <details class="mkt promo" id="promo" hidden>
         <summary><span class="mh">Self-promotion, newsletters &amp; social</span> <span class="mn" id="promoN"></span><small>social media, newsletters and sign-ups, and the sender's own podcasts and newsletters</small></summary>
         <ol class="line" id="promoList"></ol>
+      </details>
+      <details class="mkt info" id="info" hidden>
+        <summary><span class="mh">Other information in the text</span> <span class="mn" id="infoN"></span><small>what the text says besides its links and arguments: news, dates, logistics, numbers, requests</small></summary>
+        <div id="infoBody"></div>
+        <p class="note" id="infoSrc"></p>
       </details>
       <ol class="line" id="list"></ol>
     </section>
@@ -308,6 +318,24 @@ function descShown(it) {
 let lastStats = null;
 // The arguments the text makes: Claude's summaries when it has read this exact text, otherwise the ones picked by rule.
 let aiArgs = null, aiArgsFor = null, ruleArgs = [];
+// Everything else the text says (not links, not arguments): Claude's report for this exact text, or picked by rule.
+let aiInfo = null, ruleInfo = [];
+function shownInfo() { return aiInfo && aiArgsFor === src.value ? aiInfo : ruleInfo; }
+function drawInfo(animate) {
+  const info = shownInfo(), byClaude = info === aiInfo, box = $("info"), was = !box.hidden;
+  box.hidden = !info.length;
+  if (animate || !was) box.open = false; // collapsed by default, and again for each new text
+  $("infoN").textContent = info.length === 1 ? "1 item" : info.length + " items";
+  let html = "", head = null;
+  for (const x of info) {
+    const h = x.heading || "";
+    if (h !== head) { html += (head !== null ? "</ul>" : "") + (h ? `<h4>${esc(h)}</h4>` : "") + "<ul>"; head = h; }
+    html += `<li>${esc(x.summary || x.text)}</li>`;
+  }
+  $("infoBody").innerHTML = html + (head !== null ? "</ul>" : "");
+  $("infoSrc").textContent = !info.length ? "" : byClaude ? "Reported by Claude from the whole text." :
+    "Sentences from the text that aren't shown with a link or as an argument (greetings, sign-offs, boilerplate and ads left out)." + (inViewer() && !aiOff ? " Claude’s report replaces these once it has read the text." : "");
+}
 function shownArgs() { return aiArgs && aiArgsFor === src.value ? aiArgs : ruleArgs; }
 function drawArgs() {
   const args = shownArgs(), byClaude = args === aiArgs;
@@ -378,6 +406,8 @@ function render() {
   showLearn();
   items = r.items;
   lastStats = r.stats;
+  ruleInfo = LinkCore.otherInfoOf(value, r.items, ruleArgs);
+  drawInfo(true);
   mergeBySummary();
   $("sampleNote").hidden = value !== SAMPLE;
 
@@ -488,7 +518,8 @@ Rules: do not copy the link text or the sentence verbatim; summarise and interpr
 Use the word "newsletter" only for a link that is itself a newsletter, a newsletter issue or a newsletter sign-up, not for every article a newsletter mentions.
 If a link covers the same subject as an earlier link in the list (the same story, event or page, even if worded differently or on another site), add "same_as" with that earlier link's id.
 Also list the arguments the text itself makes: points the writer argues for or against, positions, recommendations and conclusions. Leave out plain news, event details, link descriptions, ads, sponsored sections and email boilerplate. For each argument, write one sentence in your own words summarising the claim (at most 30 words) and, if the text gives a reason or evidence, a short "why" (at most 25 words). Keep them in the order they appear, at most 8. If the text makes no arguments, return an empty list.
-Reply with only JSON: {"arguments":[{"summary":"Small teams adopt Kubernetes too early and pay for it in upkeep","why":"The operating cost only pays off past a few dozen services"}],"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"},{"id":2,"title":"Checkout outage write-up","same_as":1}]} with one title entry for every link id (an empty list when there are no links).`;
+Also report the other information in the text that the arguments and the link titles don't cover: news, announcements, facts, dates and deadlines, logistics, numbers, names, requests and questions put to the reader. Leave out link descriptions, the arguments, greetings and sign-offs, ads, sponsored sections and email boilerplate. One short item each, in your own words, keeping every date, time, place, amount and name exactly; give the section heading it falls under when the text has one. Keep them in order, at most 15. If there is nothing else, return an empty list.
+Reply with only JSON: {"other_info":[{"summary":"The office is closed Dec 24 through Jan 1","heading":"Office notes"}],"arguments":[{"summary":"Small teams adopt Kubernetes too early and pay for it in upkeep","why":"The operating cost only pays off past a few dozen services"}],"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"},{"id":2,"title":"Checkout outage write-up","same_as":1}]} with one title entry for every link id (an empty list when there are no links).`;
 function setAi(msg, busyState) { const n = $("aiNote"); n.textContent = msg; n.classList.toggle("busy", !!busyState); }
 function noteStale() { if (inViewer() && !aiOff) { $("aiBtn").hidden = false; setAi("The text changed. Update summaries to have Claude sum up the arguments and describe the links again."); } }
 let aiCtl = null;
@@ -528,6 +559,10 @@ async function writeTitles() {
       .map((a) => ({ summary: a.summary.trim().slice(0, 240), support: typeof a.why === "string" ? a.why.trim().slice(0, 200) : "" }));
     aiArgsFor = forText;
     drawArgs();
+    const rawInfo = data && Array.isArray(data.other_info) ? data.other_info : [];
+    aiInfo = rawInfo.filter((x) => x && typeof x.summary === "string" && x.summary.trim()).slice(0, 15)
+      .map((x) => ({ summary: x.summary.trim().slice(0, 240), heading: typeof x.heading === "string" ? x.heading.trim().slice(0, 80) : "" }));
+    drawInfo(false);
     mergeBySummary();
     setAi(!links.length ? "Claude read the whole text; there are no links in it." : n ? "Titles written by Claude from the whole text. Hover a title to see the original link text." : "Claude returned no titles, so each title describes the link from the text around it.");
     drawList(false);
@@ -804,10 +839,10 @@ for (const [id, f] of [["fmtPlain", "plain"], ["fmtMd", "md"]]) {
   });
 }
 $("copy").addEventListener("click", () => {
-  if (!items.length && !shownArgs().length) { say("Nothing to copy yet."); return; }
+  if (!items.length && !shownArgs().length && !shownInfo().length) { say("Nothing to copy yet."); return; }
   const shown = items.map((it) => Object.assign({}, it, { title: displayTitle(it), interest: voteOf(it.url),
     foodMark: !!(lastStats && lastStats.foodMarkers && (it.foodMark || LinkCore.isFoodText(displayTitle(it)))) }));
-  const opts = { arguments: shownArgs() };
+  const opts = { arguments: shownArgs(), info: shownInfo() };
   copyText(fmt === "md" ? LinkCore.toMarkdown(shown, opts) : LinkCore.toPlain(shown, opts), "Copied " + plural(items.length, "link") + (fmt === "md" ? " as Markdown." : "."));
 });
 for (const el of [list, $("mktList"), $("promoList")]) el.addEventListener("click", (e) => {
