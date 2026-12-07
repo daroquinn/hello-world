@@ -388,3 +388,25 @@ test("dates, times, prices and other details from the text are kept in the title
   assert.match(by["/rust-june"].title, /June 4/);
   assert.deepEqual(L.detailsOf("We may monitor sat data next week, v2.4.1, EUR 200, 1.5 TB").map((d) => d.text), ["next week", "v2.4.1", "EUR 200", "1.5 TB"]);
 });
+
+test("headlines about a market are grouped first, in their own section", () => {
+  const t = [
+    "Postmortem of last week's checkout outage, must read: https://eng.example.dev/blog/outage",
+    "Stocks slump as Treasury yields climb to a 16-year high: https://www.reuters.com/markets/us/stocks-slump/",
+    "Markets wrap: https://news.example.com/wrap",
+    "Oil prices tumble as OPEC raises output https://news.example.com/oil",
+    "Our go-to-market plan and product-market fit notes https://docs.example.com/gtm",
+    "Saturday farmers market reopens on Main Street https://town.example.gov/news/farmers-market",
+    "Join our marketing webinar https://acme.com/webinars/email",
+  ].join("\n");
+  const { items, stats } = L.condense(t);
+  const market = items.filter((i) => i.market).map((i) => new URL(i.url).pathname);
+  assert.deepEqual(market.sort(), ["/markets/us/stocks-slump/", "/oil", "/wrap"].sort());
+  assert.equal(stats.markets, 3);
+  assert.ok(items.slice(0, 3).every((i) => i.market), "market links come first");
+  const plain = L.toPlain(items);
+  assert.match(plain, /^MARKETS\n\n1\. /);
+  assert.match(plain, /\n\nEVERYTHING ELSE\n\n1\. /);
+  assert.match(L.toMarkdown(items), /^## Markets\n\n1\. \[/);
+  assert.doesNotMatch(L.toPlain(items.filter((i) => !i.market)), /MARKETS/);
+});

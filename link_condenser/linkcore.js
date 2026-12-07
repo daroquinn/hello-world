@@ -830,6 +830,40 @@
     return (2 * common) / (a.length + b.length);
   }
 
+  // ---------- markets ----------
+  // Words that put a headline about a market: stocks, bonds, currencies, commodities, crypto, rates, housing or jobs.
+  const MARKET_TERMS = [
+    /\b(?:stock|bond|equity|equities|commodit(?:y|ies)|forex|crypto(?:currenc(?:y|ies))?|housing|job|jobs|labou?r|real estate|property|energy|oil|gold|currency|currencies|capital|financial|global|emerging|bull|bear) markets?\b/i,
+    /\bmarkets?\b/i, /\bstocks?\b/i, /\bshares?\b/i, /\bequit(?:y|ies)\b/i, /\bbonds?\b/i, /\btreasur(?:y|ies)\b/i, /\byields?\b/i,
+    /\bS&P(?:\s?500)?\b/i, /\bDow(?: Jones)?\b/, /\bNasdaq\b/i, /\b(?:FTSE|Nikkei|DAX|CAC 40|Hang Seng|Sensex|Stoxx)\b/i, /\b(?:index funds?|ETFs?)\b/i,
+    /\b(?:sell-?off|rally|rallies|rallied|slump(?:s|ed)?|plunge[sd]?|surge[sd]?|soar(?:s|ed)?|tumble[sd]?|correction)\b/i,
+    /\b(?:futures|commodit(?:y|ies)|crude|brent|oil prices?|gold prices?|bitcoin|ethereum|crypto(?:currenc(?:y|ies))?|forex|exchange rates?)\b/i,
+    /\b(?:interest rates?|rate (?:cut|hike)s?|inflation|the Fed|Fed\b|central bank|ECB|Bank of England)\b/,
+    /\b(?:earnings|IPOs?|market cap(?:italisation|italization)?|valuations?|dividends?|traders?|trading|investors?|hedge funds?|Wall Street|ticker)\b/i,
+    /\$[A-Z]{1,5}\b/,
+  ];
+  // Phrases with "market" that are about a product or a company, not a market.
+  const NOT_MARKET = /\b(?:go-to-market|product[- ]market fit|market fit|time[- ]to[- ]market|market(?:ing|place)s?|super ?markets?|(?:farmers|flea|night|street|christmas|holiday|craft|fish|food|antiques?) markets?|market (?:research|stalls?|days?)|marketing)\b/gi;
+  const FINANCE_HOST = /(?:^|\.)(?:marketwatch\.com|investing\.com|coindesk\.com|cointelegraph\.com|tradingview\.com|seekingalpha\.com|morningstar\.com|fool\.com|barrons\.com|kiplinger\.com|zacks\.com|nasdaq\.com|nyse\.com|ft\.com|stocktwits\.com|finviz\.com)$/i;
+  const FINANCE_PATH = /^(?:finance\.yahoo\.com|(?:www\.)?(?:bloomberg|reuters|cnbc|wsj|economist|forbes|businessinsider|cnn)\.com\/(?:.*\/)?(?:markets?|investing|stocks?|crypto|finance|business\/markets)\b)/i;
+  // On their own these settle it: "stock market", "Markets wrap", "S&P 500".
+  const MARKET_STRONG = [MARKET_TERMS[0], /\bmarkets\b/i, MARKET_TERMS[8], MARKET_TERMS[9], MARKET_TERMS[10]];
+  const marketHits = (text) => {
+    const t = String(text || "").replace(NOT_MARKET, " ");
+    return MARKET_TERMS.filter((r) => r.test(t)).length + MARKET_STRONG.filter((r) => r.test(t)).length;
+  };
+  /** Is this link's headline primarily about a market? Returns a short reason or null. */
+  function marketOf(it) {
+    if (it.social || it.marketing) return null;
+    const head = marketHits(it.textTitle + " " + (it.pageTitle || ""));
+    const body = marketHits(it.descBase); // empty when the description is just the headline again
+    let host = "", hp = "";
+    try { const u = new URL(it.url); host = u.hostname.replace(/^www\./, ""); hp = u.hostname + u.pathname; } catch (_) {}
+    const site = FINANCE_HOST.test(host) || FINANCE_PATH.test(hp);
+    if (head >= 2 || (head >= 1 && (body >= 1 || site)) || (site && body >= 2)) return site ? "markets site" : "about a market";
+    return null;
+  }
+
   // ---------- main ----------
   function dedupeKey(url) {
     try { const u = new URL(url); return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search + u.hash; }
@@ -958,8 +992,10 @@
       it.title = describeTitle(it);
       Object.assign(it, score(it, it.order, items.length, text.length));
       it.tier = it.score >= 70 ? 1 : it.score >= 45 ? 2 : 3;
+      it.market = marketOf(it);
     });
-    items.sort((a, b) => b.score - a.score || a.order - b.order);
+    // Links about a market get their own section, first in the list.
+    items.sort((a, b) => (b.market ? 1 : 0) - (a.market ? 1 : 0) || b.score - a.score || a.order - b.order);
     const stats = {
       found: links.length,
       unique: items.length,
@@ -973,18 +1009,26 @@
       marketing: items.filter((i) => i.marketing).length,
       social: items.filter((i) => i.social).length,
       setAside: items.filter((i) => i.marketing || i.social).length,
+      markets: items.filter((i) => i.market).length,
     };
     return { items, stats, text };
   }
 
+  /** Markets first under their own heading, then everything else; each part numbered from 1. */
+  function sections(items, head, block, gap) {
+    const m = items.filter((i) => i.market), rest = items.filter((i) => !i.market);
+    if (!m.length) return block(rest);
+    return head("Markets") + block(m) + (rest.length ? gap + head("Everything else") + block(rest) : "");
+  }
   function toPlain(items) {
-    return items.map((it, i) => (i + 1) + ". " + it.title + "\n   " + it.url + "\n   Goes to: " + it.destination +
-      (it.description ? "\n   Context: " + it.description : "")).join("\n\n");
+    return sections(items, (h) => h.toUpperCase() + "\n\n", (list) => list.map((it, i) => (i + 1) + ". " + it.title + "\n   " + it.url + "\n   Goes to: " + it.destination +
+      (it.description ? "\n   Context: " + it.description : "")).join("\n\n"), "\n\n");
   }
   function toMarkdown(items) {
-    return items.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ") — " + it.destination +
-      (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n");
+    return sections(items, (h) => "## " + h + "\n\n", (list) => list.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ") — " + it.destination +
+      (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n"), "\n\n");
   }
 
-  return { condense, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+
+  return { condense, marketOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
