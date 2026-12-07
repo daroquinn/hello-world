@@ -495,3 +495,56 @@ test("pleas for donations and fundraising are set aside", () => {
   assert.match(by("news.example.org").destination, /^Donation/);
   assert.match(by("act.example.com").destination, /^Donation or fundraising page/);
 });
+
+test("the sender's own podcasts and newsletters are set aside; others' are not", () => {
+  const t = `From: The Morning Byte <hello@morningbyte.news>
+Subject: Issue 212
+
+Today: why the cloud bill doubled https://morningbyte.news/2026/12/cloud-bill
+Plus the chip shortage, explained https://morningbyte.news/2026/12/chip-shortage
+New on our podcast: a chat with the Postgres maintainers https://podcasts.apple.com/us/podcast/morning-byte/id123?i=1
+Listen to the Hard Fork episode on AI chips https://podcasts.apple.com/us/podcast/hard-fork/id999?i=2
+Sign up for our weekend digest https://morningbyte.news/newsletters/weekend
+A great newsletter from a friend: Platformer https://www.platformer.news/
+Rust 2027 roadmap https://blog.rust-lang.org/2026/12/roadmap.html
+
+You are receiving this email because you subscribed to The Morning Byte.
+Unsubscribe https://morningbyte.news/unsubscribe?u=1`;
+  const { items, stats } = L.condense(t);
+  assert.ok(stats.sender.sources.includes("morningbyte.news"));
+  const by = (frag) => items.find((i) => i.url.includes(frag));
+  assert.match(by("id123").selfPromo.reason, /sender's own podcast/);
+  assert.match(by("newsletters/weekend").selfPromo.reason, /sender's own newsletter/);
+  for (const own of ["id123", "newsletters/weekend"]) assert.equal(by(own).tier, 3);
+  for (const other of ["id999", "platformer.news", "cloud-bill", "rust-lang"]) assert.equal(by(other).selfPromo, null, other);
+  assert.ok(by("id999").score > by("id123").score);
+  assert.doesNotMatch(by("id999").destination, /Id999/);
+  // Without any sign of who sent it, "our podcast" in the text still names the sender's own show.
+  const lone = L.condense("Catch our podcast this week https://overcast.fm/+abc123\nGreat talk on caching https://www.youtube.com/watch?v=xyz").items;
+  assert.ok(lone.find((i) => i.host === "overcast.fm").selfPromo);
+});
+
+test("summaries written by the tool or by Claude are checked again for the same subject", () => {
+  const t = [
+    "Must read: the write-up from Friday https://eng.example.dev/blog/checkout-outage",
+    "Meanwhile the status page has the details https://status.example.dev/incidents/4412",
+    "Unrelated: the Q1 hiring plan https://docs.example.dev/hiring",
+  ].join("\n");
+  const { items } = L.condense(t);
+  assert.equal(items.length, 3, "the email's own wording doesn't show they're the same");
+  const titles = {
+    "https://eng.example.dev/blog/checkout-outage": "Postmortem of the December checkout outage",
+    "https://status.example.dev/incidents/4412": "Checkout outage postmortem and incident timeline",
+    "https://docs.example.dev/hiring": "Hiring plan for the first quarter",
+  };
+  const r = L.mergeSummaries(items, (i) => titles[i.url]);
+  assert.equal(r.merged, 1);
+  const kept = r.items.find((i) => i.alts.length);
+  assert.equal(kept.altWhy[kept.alts[0]], "summary");
+  // Claude can also say so outright, even when the titles differ.
+  const again = L.condense(t).items;
+  const r2 = L.mergeSummaries(again, (i) => i.url, { sameAs: [["https://eng.example.dev/blog/checkout-outage", "https://docs.example.dev/hiring"]] });
+  assert.equal(r2.items.length, 2);
+  // Site-and-kind fallback titles never match each other.
+  assert.equal(L.condense("https://www.youtube.com/watch?v=one\n\nhttps://www.youtube.com/watch?v=two").items.length, 2);
+});

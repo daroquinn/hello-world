@@ -192,7 +192,7 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       <div><h3>Headings</h3><p>When a link sits in a heading (larger text in a pasted page, a # line, a line underlined with === or ---, or an ALL-CAPS line after a blank line), the heading names it and the smaller text directly under it describes it. Text below that is the same size or larger is not used.</p></div>
       <div><h3>Duplicates</h3><p>The same address after cleaning counts once. Links that share a name are assumed to be duplicates too: the clearest address is kept (not a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across lines, so two links in one sentence stay separate.</p></div>
       <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
-      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) and links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) and pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links.</p></div>
+      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) and links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) and plugs for the sender's own podcasts or newsletters (worked out from the From: line, the unsubscribe and “view in browser” links, the site most links point to, and the copyright line) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links.</p></div>
     </div>
   </div>
 </main>
@@ -230,7 +230,7 @@ const $ = (id) => document.getElementById(id);
 const src = $("src"), list = $("list"), stats = $("stats"), toast = $("toast");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const KEY = "link-condenser-draft-v4";
-const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "marketing, social media, fundraising pleas, subscription offers, footers and account links"] };
+const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "marketing, social media, fundraising pleas, the sender's own podcasts and newsletters, subscription offers, footers and account links"] };
 let fmt = "plain", items = [];
 
 function shortUrl(u) {
@@ -280,11 +280,32 @@ function descShown(it) {
   const t = displayTitle(it).toLowerCase();
   return it.details.every((d) => t.includes(d.text.toLowerCase())) ? "" : it.description;
 }
+// After titles are written (by Claude, or from a linked page's own title), check the summaries for links about
+// the same subject, not just the email's wording. Claude can also say outright that two links are the same subject.
+let lastStats = null;
+const aiSame = [];
+function mergeBySummary() {
+  if (!items.length || !lastStats) { drawStats(); return; }
+  items = LinkCore.mergeSummaries(items, displayTitle, { sameAs: aiSame }).items;
+  drawStats();
+}
+function drawStats() {
+  const s = lastStats;
+  if (!s) return;
+  const setAside = items.filter((i) => i.marketing || i.social || i.fundraising || i.selfPromo).length;
+  stats.innerHTML = [
+    [items.length, items.length === 1 ? "link" : "links", ""],
+    [s.found - items.length, "duplicates merged", ""],
+    [s.paramsRemoved, s.paramsRemoved === 1 ? "tracker removed" : "trackers removed", "g"],
+    [setAside, "marketing, self-promotion, social & fundraising set aside", ""],
+  ].map(([n, l, c]) => `<li class="${c}"><b>${n}</b><span>${l}</span></li>`).join("");
+}
 function altLines(it) {
   const by = (why) => it.alts.filter((a) => (it.altWhy[a] || "name") === why).map((a) => esc(shortUrl(a))).join(", ");
-  const name = by("name"), desc = by("description");
+  const name = by("name"), desc = by("description"), sum = by("summary");
   return (name ? `<p class="alts">Also linked under the same name: ${name}</p>` : "") +
-    (desc ? `<p class="alts">Also linked with a near-identical description: ${desc}</p>` : "");
+    (desc ? `<p class="alts">Also linked with a near-identical description: ${desc}</p>` : "") +
+    (sum ? `<p class="alts">Also linked, about the same subject: ${sum}</p>` : "");
 }
 function thumbHtml(it) {
   if (!previewsOn) return "";
@@ -312,13 +333,8 @@ function render() {
   $("fbRerank").hidden = true;
   showLearn();
   items = r.items;
-  const s = r.stats;
-  stats.innerHTML = [
-    [s.unique, s.unique === 1 ? "link" : "links", ""],
-    [s.merged, "duplicates merged", ""],
-    [s.paramsRemoved, s.paramsRemoved === 1 ? "tracker removed" : "trackers removed", "g"],
-    [s.setAside, "marketing, social & fundraising set aside", ""],
-  ].map(([n, l, c]) => `<li class="${c}"><b>${n}</b><span>${l}</span></li>`).join("");
+  lastStats = r.stats;
+  mergeBySummary();
   $("sampleNote").hidden = value !== SAMPLE;
 
   if (!items.length) {
@@ -345,11 +361,11 @@ function drawList(animate) {
     }
     const chips = [];
     if (it.removed.length) chips.push(`<span class="chip g" title="${esc(it.removed.join(", "))}">removed ${esc(it.removed.slice(0, 2).join(", "))}${it.removed.length > 2 ? " +" + (it.removed.length - 2) : ""}</span>`);
-    if (it.alts.length) chips.push(`<span class="chip" title="${esc("Assumed duplicates:\n" + it.alts.map((a) => a + (it.altWhy[a] === "description" ? "  (description over 60% alike)" : "  (same name)")).join("\n"))}">${it.alts.length === 1 ? "1 duplicate merged" : it.alts.length + " duplicates merged"}</span>`);
+    if (it.alts.length) chips.push(`<span class="chip" title="${esc("Assumed duplicates:\n" + it.alts.map((a) => a + (it.altWhy[a] === "description" ? "  (description over 60% alike)" : it.altWhy[a] === "summary" ? "  (same subject once summarized)" : "  (same name)")).join("\n"))}">${it.alts.length === 1 ? "1 duplicate merged" : it.alts.length + " duplicates merged"}</span>`);
     if (it.headingNote) chips.push(`<span class="chip" title="This link is a heading. Its description comes from the smaller text directly under it.">note under heading</span>`);
     if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
     if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
-    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social || it.fundraising) && w === (it.marketing || it.social || it.fundraising).reason ? " w" : /^you (marked|liked|passed)|^like links you/.test(w) ? " fb" : ""}">${esc(w)}</span>`));
+    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social || it.fundraising || it.selfPromo) && w === (it.marketing || it.social || it.fundraising || it.selfPromo).reason ? " w" : /^you (marked|liked|passed)|^like links you/.test(w) ? " fb" : ""}">${esc(w)}</span>`));
     const v = voteOf(it.url);
     const entry = `<li class="st ${inMkt ? "tm" : "t" + it.tier}${last ? " end" : ""}${v ? " voted-" + v : ""}">
       <span class="dot" aria-hidden="true">${n}</span>
@@ -378,7 +394,7 @@ function drawList(animate) {
 // ---- previews: only through the local server (server.py); the artifact viewer can't load other sites
 const queue = [];
 let active = 0, repaintT = 0;
-function repaint() { clearTimeout(repaintT); repaintT = setTimeout(() => drawList(false), 120); }
+function repaint() { clearTimeout(repaintT); repaintT = setTimeout(() => { mergeBySummary(); drawList(false); }, 120); }
 function loadPreviews() {
   if (!previewsOn) return;
   for (const it of items) {
@@ -414,7 +430,8 @@ const TITLE_PROMPT = `You are titling the links found in a piece of text so a re
 First read the whole text to understand what it is (a newsletter, a team update, a report...), who it is for, and why each link is there.
 For each link in LINKS, write a title of 3 to 9 words that describes what the reader will most likely find at the link. Base it on the words around the link, the address, and the context of the entire text, and make an informed guess about the destination's content.
 Rules: do not copy the link text or the sentence verbatim; summarise and interpret. Sentence case, no quotation marks, no trailing period, no hype. When the text gives a date, deadline, time, price or other specific detail for a link (listed in its "details"), keep the most important ones in the title exactly as written, for example "Registration for the Dec 12 caching webinar, $40". Say plainly when a link is an advert, a discount or subscription offer, social media, a share button, or an unsubscribe or account page (for example "Discount offer on conference tickets").
-Reply with only JSON: {"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"}]} with one entry for every link id.`;
+If a link covers the same subject as an earlier link in the list (the same story, event or page, even if worded differently or on another site), add "same_as" with that earlier link's id.
+Reply with only JSON: {"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"},{"id":2,"title":"Checkout outage write-up","same_as":1}]} with one entry for every link id.`;
 function setAi(msg, busyState) { const n = $("aiNote"); n.textContent = msg; n.classList.toggle("busy", !!busyState); }
 function noteStale() { if (inViewer() && !aiOff) { $("aiBtn").hidden = false; setAi("The text changed. Update titles to have Claude describe the links again."); } }
 let aiCtl = null;
@@ -444,9 +461,12 @@ async function writeTitles() {
       if (title.length > 90) title = title.slice(0, 88).replace(/\s+\S*$/, "") + "…";
       const it = items.find((x) => x.url === l.url);
       aiTitles.set(l.url, it ? LinkCore.withWhen(title, it) : title);
+      const other = links[Number(t.same_as) - 1];
+      if (other && other.url !== l.url && !aiSame.some(([a, b]) => a === other.url && b === l.url)) aiSame.push([other.url, l.url]);
       n++;
     }
     aiFor = forText;
+    mergeBySummary();
     setAi(n ? "Titles written by Claude from the whole text. Hover a title to see the original link text." : "Claude returned no titles, so each title describes the link from the text around it.");
     drawList(false);
   } catch (e) {

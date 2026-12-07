@@ -435,7 +435,7 @@
     const segs = path.split("/").filter(Boolean).map((x) => safeDecode(x));
     for (let i = segs.length - 1; i >= 0; i--) {
       let s = segs[i].replace(/\.(html?|php|aspx?|jsp|csv|tsv|xlsx?|docx?|pptx?|zip|json|pdf|mp[34]|mov|epub|ics)$/i, "");
-      if (s.length < 3 || !/[a-z]{2}/i.test(s) || /^[a-f0-9-]{12,}$/i.test(s) || /^(index|default|home|amp|p|a|post|article|en|us|watch|edit|view|status|dp|gp|product|document|d|j|s|u|item|items|share|shorts|live)$/i.test(s) ||
+      if (s.length < 3 || !/[a-z]{2}/i.test(s) || /^[a-f0-9-]{12,}$/i.test(s) || /^(index|default|home|amp|p|a|post|article|en|us|watch|edit|view|status|dp|gp|product|document|d|j|s|u|item|items|share|shorts|live)$/i.test(s) || /^id\d+$/i.test(s) ||
         (/\d/.test(s) && /[a-z]/i.test(s) && !/[-_+. ]/.test(s) && s.length >= 6) || looksRandom(s)) continue;
       s = s.replace(/[-_+]+/g, " ").replace(/\s+\d{5,}$/, "").trim();
       return s.charAt(0).toUpperCase() + s.slice(1);
@@ -497,6 +497,85 @@
     const m = ctx.match(PLEA_CTX);
     if (m && !(FUNDING_NEWS.test(ctx) && !/\b(?:donat|give|gift|chip in|pledge|help us)/i.test(m[0])))
       return { reason: "plea for donations (“" + m[0].trim().toLowerCase() + "”)" };
+    return null;
+  }
+
+  // ---------- the sender's own podcast or newsletter ----------
+  // Platforms where each show or newsletter has its own subdomain, so the whole host names the source.
+  const PER_SOURCE_HOST = /(?:^|\.)(?:substack\.com|beehiiv\.com|ghost\.io|buttondown\.(?:email|com)|podbean\.com|libsyn\.com|simplecast\.com|buzzsprout\.com|transistor\.fm|captivate\.fm|mailchi\.mp|medium\.com|tumblr\.com|blogspot\.com|wordpress\.com)$/i;
+  // Email-sending services: their links say nothing about who sent the email.
+  const ESP_HOST = /(?:^|\.)(?:list-manage\.com|mailchimp\.com|mcusercontent\.com|campaign-archive\.com|sendgrid\.net|sendgrid\.com|hubspot(?:email)?\.(?:com|net)|hs-sites\.com|constantcontact\.com|ctctcdn\.com|mailerlite\.com|convertkit\.com|ck\.page|kit\.com|klaviyo\.com|exacttarget\.com|marketo\.(?:com|net)|createsend\.com|cmail\d*\.com|mailgun\.org|sparkpostmail\.com|mandrillapp\.com|substackcdn\.com|beehiiv\.net|rs6\.net|e\.customeriomail\.com|google\.com|gmail\.com|outlook\.com|hotmail\.com|yahoo\.com|icloud\.com)$/i;
+  const PODCAST_HOST = /(?:^|\.)(?:podcasts\.apple\.com|overcast\.fm|pca\.st|pocketcasts\.com|castbox\.fm|podcasts\.google\.com|anchor\.fm|podbean\.com|libsyn\.com|simplecast\.com|buzzsprout\.com|transistor\.fm|captivate\.fm|megaphone\.fm|podcastaddict\.com|stitcher\.com|player\.fm|podchaser\.com|art19\.com|omny\.fm|spreaker\.com|rss\.com)$/i;
+  const NEWSLETTER_HOST = /(?:^|\.)(?:substack\.com|beehiiv\.com|buttondown\.(?:email|com)|mailchi\.mp|campaign-archive\.com|revue\.co|tinyletter\.com|ghost\.io)$/i;
+  const SHOW_SEG = /^(?:podcasts?|episodes?|show|shows|listen|newsletters?|subscribe|sign-?up|digest|archive|issues?)$/i;
+  const SHOW_CTX = /\b(?:podcasts?|episodes?|newsletters?|listen (?:now|here|on|to (?:the|our|this|my))|subscribe (?:to|on) (?:our|the|my|this)|sign up for (?:our|the|my) (?:\w+ )?(?:newsletter|digest|emails?)|(?:weekly|daily|monthly) (?:digest|newsletter|roundup|briefing)|our (?:show|digest)|past issues|previous issues|read (?:it )?online)\b/i;
+  const OWN_SHOW = /\b(?:our|my) (?:(?:new|latest|weekly|daily|monthly|other|sister|companion|free) )*(?:podcasts?|show|newsletters?|digest|briefing|weekly|substack|episodes?)\b/i;
+  const SENDER_LINK = /\b(?:unsubscrib\w*|opt[- ]out|manage (?:your )?(?:preferences|subscriptions?|email)|email preferences|update your (?:profile|preferences)|view (?:this email )?in (?:your )?browser|web version|forward (?:this )?to a friend)\b/i;
+
+  /** The site a host belongs to (blog.acme.com → acme.com, news.bbc.co.uk → bbc.co.uk). */
+  function siteOf(host) {
+    const parts = String(host || "").toLowerCase().replace(/^www\./, "").split(".");
+    const keep = parts.length > 2 && /^(?:co|com|org|net|gov|ac|edu|ne|or|go)$/.test(parts[parts.length - 2]) && parts[parts.length - 1].length === 2 ? 3 : 2;
+    return parts.slice(-keep).join(".");
+  }
+  /** Who a link's address belongs to: the site, or the show's own subdomain on a hosting platform. */
+  function sourceKey(host) {
+    const h = String(host || "").toLowerCase().replace(/^www\./, "");
+    return PER_SOURCE_HOST.test(h) && h.split(".").length > 2 ? h : siteOf(h);
+  }
+
+  /**
+   * Who sent this text, as far as the text shows: the From: line, the site its unsubscribe and
+   * "view in browser" links belong to, the site most of its links point to, and the name in its
+   * copyright or "you're receiving this" line. Returns {sources: Set of source keys, names: [..]}.
+   */
+  function senderOf(text, items) {
+    const sources = new Set(), names = [];
+    const addName = (n) => {
+      n = String(n || "").replace(/["<>]/g, "").replace(/\b(?:Inc|LLC|Ltd|Limited|GmbH|Co|Corp|Corporation)\.?$/i, "").replace(/[\s,.;:]+$/, "").trim();
+      if (n.length >= 3 && n.length <= 60 && !/^(?:the|this|our|all|team|newsletter|no-?reply)$/i.test(n) && !names.includes(n)) names.push(n);
+    };
+    for (const m of String(text).matchAll(/^\s*(?:From|Sender|Reply-To)\s*:\s*(.+)$/gim)) {
+      const line = m[1];
+      const em = line.match(/[\w.+-]+@([\w-]+(?:\.[\w-]+)+)/);
+      if (em && !ESP_HOST.test(em[1])) sources.add(sourceKey(em[1].replace(/^(?:mail|email|e|news|newsletter|info|hello|mg|em|send|bounce)\d*\./i, "")));
+      addName(line.replace(/<[^>]*>/g, "").replace(/[\w.+-]+@[\w.-]+/g, "").replace(/\bvia\b.*$/i, ""));
+    }
+    const counts = new Map();
+    let counted = 0;
+    for (const it of items) {
+      const key = sourceKey(it.host);
+      if (SENDER_LINK.test((it.anchor || "") + " " + (it.context || "") + " " + it.url) && !ESP_HOST.test(it.host) && !SHORTENER.test(it.host) && !socialNetwork(it.host)) sources.add(key);
+      if (socialNetwork(it.host) || it.opaque || ESP_HOST.test(it.host) || PODCAST_HOST.test(it.host)) continue;
+      counts.set(key, (counts.get(key) || 0) + it.mentions);
+      counted += it.mentions;
+    }
+    const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+    if (top && top[1] >= 3 && top[1] / counted >= 0.35) sources.add(top[0]);
+    for (const m of String(text).matchAll(/(?:©|\(c\)|copyright)\s*(?:\d{4}(?:\s*[-–]\s*\d{4})?\s*,?\s*)?([A-Z][\w&'’.\- ]{2,50}?)(?=[.,|•·\n]|\s{2}|\s+all rights|$)/gim)) addName(m[1]);
+    for (const m of String(text).matchAll(/receiving this (?:email|newsletter|message) because you (?:subscribed|signed up|opted in) (?:to|for|at|on) (?:the )?([A-Z][\w&'’.\- ]{2,50}?)(?=[.,|\n]|$)/gim)) addName(m[1]);
+    return { sources, names };
+  }
+
+  /** Is this link the sender's own podcast or newsletter? Returns {reason} or null. */
+  function selfPromoOf(item, sender) {
+    if (!sender) return null;
+    let u; try { u = new URL(item.url); } catch (_) { return null; }
+    const h = (item.host || u.hostname).replace(/^www\./, "");
+    const segs = u.pathname.split("/").filter(Boolean).map((x) => safeDecode(x).toLowerCase());
+    const ctx = (item.anchor || "") + " " + (item.context || "");
+    const spotifyShow = /(?:^|\.)spotify\.com$/.test(h) && /^(?:show|episode)$/.test(segs[0] || "");
+    const ytPodcast = /(?:^|\.)youtube\.com$/.test(h) && /podcast/i.test(ctx);
+    const showHost = PODCAST_HOST.test(h) || spotifyShow || ytPodcast;
+    const newsHost = NEWSLETTER_HOST.test(h);
+    const showPath = segs.some((x) => SHOW_SEG.test(x));
+    const showWords = SHOW_CTX.test(ctx);
+    if (!(showHost || newsHost || showPath || showWords)) return null;
+    const what = showHost || /podcast|episode|listen/i.test(ctx + " " + segs.join(" ")) ? "podcast" : "newsletter";
+    const fromSender = sender.sources.has(sourceKey(h)) && (showPath || showWords || newsHost || showHost);
+    const ownWords = OWN_SHOW.test(ctx);
+    const named = sender.names.some((n) => new RegExp("(?:^|[^\\p{L}])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:[^\\p{L}]|$)", "iu").test(ctx + " " + h.replace(/[.-]/g, " ")));
+    if (fromSender || ownWords || (named && (showHost || newsHost || showWords))) return { reason: "the sender's own " + what };
     return null;
   }
 
@@ -635,6 +714,7 @@
     else if (has(/^(docs|documentation|help|support|kb|knowledge-base|guides?|manual|reference|faq)$/)) what = "Help or documentation page";
     else if (has(/^(careers|jobs)$/)) what = "Jobs page";
     else if (item.fundraising) what = "Donation or fundraising page";
+    else if (item.selfPromo) what = /podcast/.test(item.selfPromo.reason) ? "The sender's own podcast" : "The sender's own newsletter";
     else if (has(/^(about|about-us|team|contact)$/)) what = "About or contact page";
     else if (has(/^(podcast|podcasts|episodes?)$/)) what = "Podcast episode";
     else if (/\/(19|20)\d{2}\/\d{1,2}\//.test(path) || has(/^(blog|news|posts?|articles?|stories|story|p|insights|journal|newsletter)$/))
@@ -673,7 +753,7 @@
     if (item.inHeading) add(6, "headline");
     if (total > 3) { const b = Math.round(6 * (1 - idx / (total - 1))); if (b >= 4) add(b, "early in the text"); }
     if (item.start > textLen * 0.85 && s <= 50 && total > 3) add(-6, "in the footer");
-    const setAside = item.marketing || item.social || item.fundraising;
+    const setAside = item.marketing || item.social || item.fundraising || item.selfPromo;
     if (setAside) {
       // Marketing and social media never rank above the "Probably skip" line, and upbeat wording earns nothing.
       s = Math.min(s, 30) - 10;
@@ -942,6 +1022,7 @@
     if (kind !== "web page") f.push("kind:" + kind); // the catch-all kind says nothing about taste
     if (item.marketing) f.push("flag:marketing");
     if (item.fundraising) f.push("flag:fundraising");
+    if (item.selfPromo) f.push("flag:self-promotion");
     if (item.social) f.push("flag:social");
     if (item.vendor) f.push("flag:vendor");
     const words = new Set(bodyWords((item.textTitle || "") + " " + (item.descBase || item.context || ""))
@@ -1014,6 +1095,81 @@
     return { delta: Math.round(delta), why };
   }
 
+  // Merging one assumed duplicate into the entry that is kept.
+  const better = (a, b) => (a.opaque !== b.opaque ? !a.opaque : a.unwrapped !== b.unwrapped ? !a.unwrapped : a.order < b.order);
+  const absorb = (keep, drop, why) => {
+    keep.alts.push(drop.url, ...drop.alts);
+    keep.altWhy[drop.url] = why;
+    Object.assign(keep.altWhy, drop.altWhy);
+    keep.mentions += drop.mentions;
+    keep.lines.push(...drop.lines);
+    drop.removed.forEach((r) => { if (!keep.removed.includes(r)) keep.removed.push(r); });
+    keep.order = Math.min(keep.order, drop.order);
+    keep.start = Math.min(keep.start, drop.start);
+    if (drop.descBase.length > keep.descBase.length) { keep.descBase = drop.descBase; keep.context = drop.context; }
+    drop.details.forEach((d) => { if (!keep.details.some((k) => k.text.toLowerCase() === d.text.toLowerCase())) keep.details.push(d); });
+    keepDetails(keep);
+  };
+
+  // ---------- duplicate subjects, judged from the tool's own summaries ----------
+  /** The subject words of a summary title, without its "Kind: " label or added date. */
+  function summaryWords(title) {
+    let t = String(title || "").replace(/\s+—\s+[^—]*$/, "");
+    const colon = t.match(/^([^:]{2,40}):\s+(.+)$/);
+    if (colon) t = colon[2];
+    return bodyWords(t);
+  }
+  const MIN_SUMMARY_WORDS = 3;
+  // Marketing, social, fundraising, the sender's own shows and account pages are never the same subject as an ordinary link.
+  const setAsideOf = (it) => (it.marketing ? "m" : it.social ? "s" : it.fundraising ? "f" : it.selfPromo ? "p" : NEG_PATH.test(it.url) ? "a" : "");
+  /**
+   * Merge links whose summaries (titles written by this tool or by Claude) are more than 60% alike,
+   * plus any pairs named in opts.sameAs ([[urlKept, urlOther]]). Kept entries take the better score.
+   * Returns {items (sorted), merged: count}.
+   */
+  function mergeSummaries(items, titleOf, opts) {
+    opts = opts || {};
+    const out = [];
+    let merged = 0;
+    const join = (keepIdx, it) => {
+      const prev = out[keepIdx].it;
+      const keep = better(prev, it) ? prev : it, drop = keep === prev ? it : prev;
+      absorb(keep, drop, "summary");
+      if (typeof drop.score === "number") {
+        keep.score = Math.max(keep.score || 0, drop.score);
+        keep.tier = keep.score >= 70 ? 1 : keep.score >= 45 ? 2 : 3;
+      }
+      out[keepIdx] = { it: keep, words: subject(keep) };
+      merged++;
+    };
+    const same = new Map();
+    for (const [a, b] of opts.sameAs || []) { same.set(b, a); }
+    const urlsOf = (it) => [it.url, ...it.alts];
+    // Words that only name the site or the kind of page ("YouTube video (youtube.com)") say nothing about the subject.
+    const subject = (it) => {
+      const noise = new Set(bodyWords((it.host || "") + " " + kindOf(it.destination) + " page site link"));
+      return summaryWords(titleOf(it)).filter((w) => !noise.has(w));
+    };
+    for (const it of items) {
+      const words = subject(it);
+      // Claude said this link covers the same subject as one already kept.
+      const target = urlsOf(it).map((u) => same.get(u)).find(Boolean);
+      let hit = target ? out.findIndex((o) => urlsOf(o.it).includes(target)) : -1;
+      if (hit < 0 && words.length >= MIN_SUMMARY_WORDS) {
+        hit = out.findIndex((o) => o.words.length >= MIN_SUMMARY_WORDS &&
+          !o.it.lines.some((n) => it.lines.includes(n)) &&
+          !datesDiffer(o.it, it) &&
+          // Different sections (vendor markets vs. the rest) or set-aside status mean different things.
+          !!o.it.vendor === !!it.vendor && setAsideOf(o.it) === setAsideOf(it) &&
+          bodySimilarity(o.words, words) > BODY_DUPLICATE);
+      }
+      if (hit >= 0) join(hit, it); else out.push({ it, words });
+    }
+    const list = out.map((o) => o.it);
+    list.sort((a, b) => (b.vendor ? 1 : 0) - (a.vendor ? 1 : 0) || (b.score || 0) - (a.score || 0) || a.order - b.order);
+    return { items: list, merged };
+  }
+
   // ---------- main ----------
   function dedupeKey(url) {
     try { const u = new URL(url); return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search + u.hash; }
@@ -1080,21 +1236,6 @@
       keepDetails(it);
     });
 
-    // Merging one assumed duplicate into the entry that is kept.
-    const better = (a, b) => (a.opaque !== b.opaque ? !a.opaque : a.unwrapped !== b.unwrapped ? !a.unwrapped : a.order < b.order);
-    const absorb = (keep, drop, why) => {
-      keep.alts.push(drop.url, ...drop.alts);
-      keep.altWhy[drop.url] = why;
-      Object.assign(keep.altWhy, drop.altWhy);
-      keep.mentions += drop.mentions;
-      keep.lines.push(...drop.lines);
-      drop.removed.forEach((r) => { if (!keep.removed.includes(r)) keep.removed.push(r); });
-      keep.order = Math.min(keep.order, drop.order);
-      keep.start = Math.min(keep.start, drop.start);
-      if (drop.descBase.length > keep.descBase.length) { keep.descBase = drop.descBase; keep.context = drop.context; }
-      drop.details.forEach((d) => { if (!keep.details.some((k) => k.text.toLowerCase() === d.text.toLowerCase())) keep.details.push(d); });
-      keepDetails(keep);
-    };
     items.forEach((it) => { it.altWhy = {}; });
 
     // Links that share a name are assumed to be the same thing: keep one, remember the others.
@@ -1136,15 +1277,25 @@
     }
     merged = kept.map((k) => k.it);
     items = merged;
-    items.forEach((it) => {
+    const sender = senderOf(text, items);
+    const classify = (it) => {
       it.social = socialOf(it);
       it.marketing = it.social ? null : marketingOf(it);
       // A plea for money is set aside like marketing (and named as what it is, even when it's also a promotion).
       it.fundraising = it.social ? null : fundraisingOf(it);
-      if (it.fundraising) it.marketing = null;
+      // So is the sender plugging its own podcast or newsletter.
+      it.selfPromo = it.social || it.fundraising ? null : selfPromoOf(it, sender);
+      if (it.fundraising || it.selfPromo) it.marketing = null;
       it.destination = destinationOf(it);
       it.title = describeTitle(it);
       it.vendor = vendorOf(it);
+    };
+    items.forEach(classify);
+    // Now that every link has a summary of its own, check those too: two links summed up alike are the same subject.
+    const before = items.length;
+    items = mergeSummaries(items, (it) => it.title).items;
+    if (items.length !== before) items.forEach(classify);
+    items.forEach((it) => {
       Object.assign(it, score(it, it.order, items.length, text.length));
       it.baseScore = it.score;
       if (opts.feedback) {
@@ -1165,6 +1316,7 @@
       merged: links.length - items.length,
       sameName: items.reduce((n, i) => n + i.alts.filter((a) => i.altWhy[a] === "name").length, 0),
       sameDescription: items.reduce((n, i) => n + i.alts.filter((a) => i.altWhy[a] === "description").length, 0),
+      sameSummary: items.reduce((n, i) => n + i.alts.filter((a) => i.altWhy[a] === "summary").length, 0),
       paramsRemoved: items.reduce((n, i) => n + i.removed.length, 0),
       linksCleaned: items.filter((i) => i.removed.length || i.unwrapped).length,
       unwrapped: items.filter((i) => i.unwrapped).length,
@@ -1172,7 +1324,9 @@
       marketing: items.filter((i) => i.marketing).length,
       social: items.filter((i) => i.social).length,
       fundraising: items.filter((i) => i.fundraising).length,
-      setAside: items.filter((i) => i.marketing || i.social || i.fundraising).length,
+      selfPromo: items.filter((i) => i.selfPromo).length,
+      sender: { sources: [...sender.sources], names: sender.names },
+      setAside: items.filter((i) => i.marketing || i.social || i.fundraising || i.selfPromo).length,
       vendors: items.filter((i) => i.vendor).length,
     };
     return { items, stats, text };
@@ -1196,5 +1350,5 @@
   }
 
 
-  return { condense, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
