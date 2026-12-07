@@ -389,24 +389,25 @@ test("dates, times, prices and other details from the text are kept in the title
   assert.deepEqual(L.detailsOf("We may monitor sat data next week, v2.4.1, EUR 200, 1.5 TB").map((d) => d.text), ["next week", "v2.4.1", "EUR 200", "1.5 TB"]);
 });
 
-test("headlines about a market are grouped first, in their own section", () => {
+test("vendor markets and calls for vendors are grouped first, in their own section", () => {
   const t = [
     "Postmortem of last week's checkout outage, must read: https://eng.example.dev/blog/outage",
-    "Stocks slump as Treasury yields climb to a 16-year high: https://www.reuters.com/markets/us/stocks-slump/",
-    "Markets wrap: https://news.example.com/wrap",
-    "Oil prices tumble as OPEC raises output https://news.example.com/oil",
-    "Our go-to-market plan and product-market fit notes https://docs.example.com/gtm",
+    "Call for vendors: apply by March 1 for a table at the Spring Fling https://springfling.example.org/apply",
     "Saturday farmers market reopens on Main Street https://town.example.gov/news/farmers-market",
+    "Holiday craft fair, Dec 13 at the library https://library.example.org/events/craft-fair",
+    "Details for vendors https://maker.example.com/vendor-applications",
+    "Stocks slump as Treasury yields climb https://www.reuters.com/markets/us/stocks-slump/",
+    "Our vendor risk management review and third-party vendors list https://docs.example.com/vendors",
     "Join our marketing webinar https://acme.com/webinars/email",
   ].join("\n");
   const { items, stats } = L.condense(t);
-  const market = items.filter((i) => i.market).map((i) => new URL(i.url).pathname);
-  assert.deepEqual(market.sort(), ["/markets/us/stocks-slump/", "/oil", "/wrap"].sort());
-  assert.equal(stats.markets, 3);
-  assert.ok(items.slice(0, 3).every((i) => i.market), "market links come first");
+  const vendor = items.filter((i) => i.vendor).map((i) => new URL(i.url).pathname);
+  assert.deepEqual(vendor.sort(), ["/apply", "/news/farmers-market", "/events/craft-fair", "/vendor-applications"].sort());
+  assert.equal(stats.vendors, 4);
+  assert.ok(items.slice(0, 4).every((i) => i.vendor), "vendor links come first");
   const plain = L.toPlain(items);
-  assert.match(plain, /^MARKETS\n\n1\. /);
+  assert.match(plain, /^VENDOR MARKETS AND CALLS FOR VENDORS\n\n1\. /);
   assert.match(plain, /\n\nEVERYTHING ELSE\n\n1\. /);
-  assert.match(L.toMarkdown(items), /^## Markets\n\n1\. \[/);
-  assert.doesNotMatch(L.toPlain(items.filter((i) => !i.market)), /MARKETS/);
+  assert.match(L.toMarkdown(items), /^## Vendor markets and calls for vendors\n\n1\. \[/);
+  assert.doesNotMatch(L.toPlain(items.filter((i) => !i.vendor)), /VENDOR MARKETS/);
 });
