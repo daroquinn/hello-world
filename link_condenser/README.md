@@ -1,8 +1,14 @@
 # Link Condenser
 
-Paste any text (an email, newsletter, chat log or web page), or open a PDF, text, Markdown or HTML file, and get every link back as one list, ranked by interest. Each link gets a description taken from the words around it and comes back with its trackers removed. No sign-in, and nothing you paste or open is uploaded: it all runs in the browser. The only network request is the PDF reader ([pdf.js](https://mozilla.github.io/pdf.js/) 4.10.38 from cdnjs), loaded the first time you open a PDF.
+Paste any text (an email, newsletter, chat log or web page), or open a PDF, text, Markdown or HTML file, and get every link back as one list, ranked by interest. Each link gets a description taken from the words around it and comes back with its trackers removed. No sign-in, and nothing you paste or open is uploaded except as described for Claude titles, scans and previews below. The only network request is the PDF reader ([pdf.js](https://mozilla.github.io/pdf.js/) 4.10.38 from cdnjs), loaded the first time you open a PDF.
 
-Open `index.html` in a browser (keep `linkcore.js` next to it). To read scans offline, see "Reads scans and photos" below.
+Open `index.html` in a browser (keep `linkcore.js` next to it). For preview images, run the local server instead:
+
+```bash
+python3 server.py          # then open http://127.0.0.1:8000/
+```
+
+To read scans offline, see "Reads scans and photos" below.
 
 ## What it does
 
@@ -17,6 +23,15 @@ Open `index.html` in a browser (keep `linkcore.js` next to it). To read scans of
   - **In the Claude artifact viewer**, Claude reads the scan (the page's `sample` capability, which asks permission on first use; only the picture is sent, under the viewer's account).
   - **Run from this repo**, [Tesseract.js](https://github.com/naptha/tesseract.js) reads it offline in the browser: run `ocr/fetch-ocr.sh` once, then serve this folder over http (`python3 -m http.server`) and open `index.html` from there.
 - **Merges duplicates:** the same address after cleaning counts once, and links that share a name (link text or the words around them) are assumed to be duplicates. The clearest address is kept (preferring a real address over a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across different lines, so two links in one sentence stay separate. Fallback labels such as "YouTube video" or a bare domain never count as names.
+- **Titles describe the link, not repeat it:** each entry's title is a short description of what the link probably points to, guessed from the whole text, not the exact link text (hover the title to see the original link text).
+  - **In the Claude artifact viewer**, Claude writes the titles from the whole text once when you paste or open something (it asks permission first; your text goes to Claude under your account). If you then edit the text, an "Update titles" button appears instead of re-sending on every keystroke.
+  - **Run locally**, or before Claude answers, titles come from rules: the kind of page plus its topic, e.g. "YouTube video: Talk on caching", "Google Doc: Q1 roadmap draft", "Unsubscribe page (lists.acme.dev)". With the local server, the linked page's own title is used as the topic.
+- **Shows a preview image of each linked page** (local server only): `server.py` reads each page's `og:image` / `twitter:image` (YouTube uses the video thumbnail) and serves the picture back to the page. Safety rules:
+  - listens on 127.0.0.1 only and fetches public addresses only (private, loopback and link-local addresses are refused, rechecked at every redirect);
+  - never opens unsubscribe, confirm, login, tracking, token or other links that could change an account or report a click, nor shorteners and opaque email-click links; those entries say why they have no preview;
+  - sends no cookies; caps size and time; serves only JPEG, PNG, GIF, WebP and AVIF (checked by content, so no SVG), only by IDs it issued.
+  The Claude artifact viewer can't load other sites, so there the entries show no images and a note says so.
+- **Hides link addresses by default:** the address under each entry is hidden; "Show addresses" reveals them (remembered between visits).
 - **Says where each link goes:** a "Goes to" line built from the address itself, such as "Blog post on eng.example.dev: “Outage postmortem”", "Zoom meeting (meeting ID …)", "Unsubscribe page on lists.example.com", "Instagram profile (@name)" or "Shortened link via bit.ly; where it really goes stays hidden until it is opened". Unwrapped redirects are noted.
 - **Sets marketing aside:** subscription offers (subscribe, upgrade, premium, pricing and membership pages, free trials), sales and promotions (% off, discount codes, deals, shop/cart/checkout pages), ad clicks (gclid, msclkid, ad networks), paid campaigns (`utm_medium=cpc`, `paid_social`…), promotional `utm_campaign`s and affiliate links are always capped in "Probably skip", whatever the surrounding wording says.
 - **Sets social media aside:** links to Facebook, Instagram, X/Twitter, TikTok, Threads, Bluesky, LinkedIn, Reddit, Pinterest, Snapchat, Tumblr, Mastodon, VK, Weibo, Truth Social, Nextdoor and Quora are always capped in "Probably skip". Video sites (YouTube, Vimeo) count as content, not social media.
@@ -27,4 +42,5 @@ Open `index.html` in a browser (keep `linkcore.js` next to it). To read scans of
 
 ```bash
 node --test test/linkcore.test.js
+python3 -m pytest test/test_server.py
 ```

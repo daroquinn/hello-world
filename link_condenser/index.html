@@ -70,6 +70,14 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
 .tier span{display:inline-block;color:var(--c)}
 .tier small{font-weight:500;color:var(--mute);font-size:13px;margin-left:8px}
 .st{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:10px 0 16px 64px}
+.thumb{grid-column:2;grid-row:2/span 4;align-self:start;justify-self:end;width:132px;aspect-ratio:1.91/1;border-radius:8px;border:1px solid var(--rule);object-fit:cover;background:var(--panel)}
+div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height:1.3;color:var(--mute);text-align:center}
+.thumb.loading{background:linear-gradient(90deg,var(--panel),color-mix(in srgb,var(--rule) 60%,var(--panel)),var(--panel));background-size:200% 100%}
+@media(prefers-reduced-motion:no-preference){.thumb.loading{animation:shim 1.2s linear infinite}@keyframes shim{to{background-position:-200% 0}}}
+.note{font-size:13px;color:var(--mute);margin:0 0 6px}
+.note.busy::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--blue);margin-right:8px;vertical-align:1px}
+@media(prefers-reduced-motion:no-preference){.note.busy::before{animation:pulse 1s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.25}}}
+.noanim .st{animation:none!important}
 .st::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:8px;background:var(--c)}
 .st.end::before{bottom:auto;height:30px;border-radius:0 0 4px 4px}
 .t1{--c:var(--red)}.t2{--c:var(--blue)}.t3{--c:var(--grey)}
@@ -83,7 +91,8 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
 .ctx{grid-column:1/-1;margin:0;color:var(--mute);font-size:15px;max-width:68ch}
 .alts{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:4px;font-size:13px}
-.url{color:var(--mute);overflow-wrap:anywhere;margin-right:4px}
+.url{color:var(--mute);overflow-wrap:anywhere;margin-right:4px;display:none}
+.show-urls .url{display:inline}
 .chip{border:1px solid var(--rule);border-radius:999px;padding:1px 9px;white-space:nowrap;color:var(--mute)}
 .chip.g{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,transparent)}
 .chip.w{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
@@ -97,7 +106,7 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
 .how h3{font-size:16px;margin:0 0 4px}
 .how p{margin:0;color:var(--mute);font-size:15px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}textarea{min-height:200px}}
-@media(max-width:600px){.st,.tier,.empty{padding-left:52px}.st::before,.tier::before,.empty::before{left:15px}.dot{left:3px;width:32px;height:32px;border-width:4px;font-size:13px}.ttl{font-size:16px}}
+@media(max-width:600px){.st,.tier,.empty{padding-left:52px}.st::before,.tier::before,.empty::before{left:15px}.dot{left:3px;width:32px;height:32px;border-width:4px;font-size:13px}.ttl{font-size:16px}.thumb{width:92px}}
 @media(prefers-reduced-motion:no-preference){.st{animation:in .28s ease-out both}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
 </style>
 </head>
@@ -124,7 +133,7 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
         <button type="button" id="clear">Clear</button>
         <button type="button" id="sample">Load sample</button>
       </div>
-      <p class="hint">Pasting from an email or web page keeps the real link behind each “click here”, and large text becomes a # heading. You can also drop or paste a PDF, a scanned image, a photo or screenshot, or a .txt, .md or .html file here. Scans and photos are read by Claude, which asks your permission the first time: only the scanned picture is sent, under your Claude account. Everything else stays in this page; the only other download is the PDF reader, fetched from cdnjs the first time you open a PDF. Links are only opened if you click them.</p>
+      <p class="hint">Pasting from an email or web page keeps the real link behind each “click here”, and large text becomes a # heading. You can also drop or paste a PDF, a scanned image, a photo or screenshot, or a .txt, .md or .html file here. Claude writes each link’s title from the whole text and reads scans and photos; it asks your permission the first time, and your text (or picture) goes to Claude under your Claude account. Everything else stays in this page; the only other download is the PDF reader, fetched from cdnjs the first time you open a PDF. Links are only opened if you click them.</p>
     </section>
 
     <section aria-labelledby="reslabel">
@@ -138,6 +147,12 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
           <button type="button" class="pri" id="copy">Copy list</button>
         </div>
       </div>
+      <div class="row" style="margin:0 0 6px">
+        <button type="button" id="urlBtn" aria-pressed="false">Show addresses</button>
+        <button type="button" id="aiBtn" hidden>Update titles</button>
+      </div>
+      <p class="note" id="aiNote" aria-live="polite"></p>
+      <p class="note" id="pvNote"></p>
       <p class="toast" id="toast" role="status"></p>
       <div class="fallback" id="fallback">
         <label class="h" for="fbText">Copying was blocked here. Select all and copy:</label>
@@ -201,6 +216,26 @@ function shortUrl(u) {
 }
 function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
 
+// ---- display state that outlives a recompute: Claude's titles and fetched previews, by clean URL
+const aiTitles = new Map();
+const previews = new Map();
+let previewsOn = false, aiFor = null, aiOff = false;
+function displayTitle(it) {
+  const ai = aiTitles.get(it.url);
+  if (ai) return ai;
+  const pv = previews.get(it.url);
+  return pv && pv.title ? LinkCore.describeTitle(Object.assign({}, it, { pageTitle: pv.title })) : it.title;
+}
+function thumbHtml(it) {
+  if (!previewsOn) return "";
+  const block = LinkCore.previewBlockReason(it);
+  if (block) return `<div class="thumb" title="${esc("No preview fetched: " + block)}">No preview: ${esc(block.split(":")[0])}</div>`;
+  const pv = previews.get(it.url);
+  if (!pv || pv.state === "loading") return `<div class="thumb loading" aria-label="Loading preview"></div>`;
+  if (pv.image) return `<img class="thumb" src="${esc(pv.image)}" alt="" loading="lazy" decoding="async">`;
+  return `<div class="thumb" title="${esc(pv.error || "The page has no preview image")}">No preview image</div>`;
+}
+
 function render() {
   const value = src.value;
   const r = LinkCore.condense(value);
@@ -218,6 +253,13 @@ function render() {
     list.innerHTML = `<li class="empty">${value.trim() ? "No web links found in this text." : "No links yet. Paste text that contains web addresses."}</li>`;
     return;
   }
+  if (aiFor !== null && value !== aiFor && aiTitles.size) noteStale();
+  drawList(true);
+  loadPreviews();
+}
+
+function drawList(animate) {
+  if (!items.length) return;
   let html = "", lastTier = 0;
   items.forEach((it, i) => {
     if (it.tier !== lastTier) {
@@ -234,8 +276,9 @@ function render() {
     it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social) && k === 0 ? " w" : ""}">${esc(w)}</span>`));
     html += `<li class="st t${it.tier}${i === items.length - 1 ? " end" : ""}">
       <span class="dot" aria-hidden="true">${i + 1}</span>
-      <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>
+      <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc("Link text: " + it.textTitle)}">${esc(displayTitle(it))}</a>
       <span class="sc" title="Interest score out of 100">${it.score}</span>
+      ${thumbHtml(it)}
       <p class="dest"><b>Goes to</b> ${esc(it.destination)}</p>
       ${it.description ? `<p class="ctx">${esc(it.description)}</p>` : ""}
       ${it.alts.length ? `<p class="alts">Also linked under the same name: ${it.alts.map((a) => esc(shortUrl(a))).join(", ")}</p>` : ""}
@@ -243,7 +286,91 @@ function render() {
         <button type="button" class="copyu" data-i="${i}" aria-label="Copy link ${i + 1}">Copy link</button></div>
     </li>`;
   });
+  list.classList.toggle("noanim", !animate);
   list.innerHTML = html;
+}
+
+// ---- previews: only through the local server (server.py); the artifact viewer can't load other sites
+const queue = [];
+let active = 0, repaintT = 0;
+function repaint() { clearTimeout(repaintT); repaintT = setTimeout(() => drawList(false), 120); }
+function loadPreviews() {
+  if (!previewsOn) return;
+  for (const it of items) {
+    if (previews.has(it.url) || LinkCore.previewBlockReason(it)) continue;
+    previews.set(it.url, { state: "loading" });
+    queue.push(it.url);
+  }
+  pump();
+}
+function pump() {
+  while (active < 4 && queue.length) {
+    const url = queue.shift();
+    active++;
+    fetch("api/preview?url=" + encodeURIComponent(url))
+      .then((r) => r.json())
+      .then((r) => previews.set(url, { state: "done", image: typeof r.image === "string" && r.image.startsWith("api/image?id=") ? r.image : null, title: typeof r.title === "string" ? r.title : "", error: r.error || "" }))
+      .catch(() => previews.set(url, { state: "done", error: "couldn’t reach the preview server" }))
+      .finally(() => { active--; repaint(); pump(); });
+  }
+}
+async function probePreviews() {
+  const pv = $("pvNote");
+  if (!inViewer() && /^https?:$/.test(location.protocol)) {
+    try { const r = await fetch("api/health", { cache: "no-store" }); previewsOn = r.ok && !!(await r.json()).previews; } catch (_) {}
+  }
+  pv.textContent = previewsOn ? "Preview images are fetched by your local server. Account, unsubscribe and tracking links are never opened."
+    : "Preview images need the local version: this page can’t load other websites. Run python3 server.py from the repo (see the README) to see them.";
+  if (previewsOn) { drawList(false); loadPreviews(); }
+}
+
+// ---- titles: Claude reads the whole text and describes where each link most likely leads
+const TITLE_PROMPT = `You are titling the links found in a piece of text so a reader can decide which to open.
+First read the whole text to understand what it is (a newsletter, a team update, a report...), who it is for, and why each link is there.
+For each link in LINKS, write a title of 3 to 9 words that describes what the reader will most likely find at the link. Base it on the words around the link, the address, and the context of the entire text, and make an informed guess about the destination's content.
+Rules: do not copy the link text or the sentence verbatim; summarise and interpret. Sentence case, no quotation marks, no trailing period, no hype. Say plainly when a link is an advert, a discount or subscription offer, social media, a share button, or an unsubscribe or account page (for example "Discount offer on conference tickets").
+Reply with only JSON: {"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"}]} with one entry for every link id.`;
+function setAi(msg, busyState) { const n = $("aiNote"); n.textContent = msg; n.classList.toggle("busy", !!busyState); }
+function noteStale() { if (inViewer() && !aiOff) { $("aiBtn").hidden = false; setAi("The text changed. Update titles to have Claude describe the links again."); } }
+let aiCtl = null;
+async function writeTitles() {
+  if (!inViewer() || aiOff || !items.length) return;
+  sampler = sampler || window.claude.use("sample");
+  const sample = await sampler;
+  if (!sample) { aiOff = true; setAi("Titles describe each link from the text around it."); return; }
+  if (aiCtl) aiCtl.abort();
+  const ctl = aiCtl = new AbortController();
+  const forText = src.value;
+  const links = items.slice(0, 80).map((it, i) => ({ id: i + 1, url: it.url, goes_to: it.destination, link_text: it.textTitle, context: it.description || it.context || "" }));
+  const text = forText.length > 40000 ? forText.slice(0, 30000) + "\n[…]\n" + forText.slice(-10000) : forText;
+  $("aiBtn").hidden = false;
+  $("aiBtn").disabled = true;
+  setAi("Claude is reading the whole text to describe each link…", true);
+  try {
+    const data = await sample.json(TITLE_PROMPT + "\n\nTEXT:\n<<<\n" + text + "\n>>>\n\nLINKS (JSON):\n" + JSON.stringify(links),
+      { signal: ctl.signal, modelTier: "default", cache: { gcTime: 86400000 } });
+    if (ctl !== aiCtl) return;
+    const arr = Array.isArray(data) ? data : data && Array.isArray(data.titles) ? data.titles : [];
+    let n = 0;
+    for (const t of arr) {
+      const l = links[Number(t && t.id) - 1];
+      if (!l || typeof t.title !== "string" || !t.title.trim()) continue;
+      let title = t.title.trim().replace(/^["“'‘]+|["”'’]+$/g, "").replace(/\.$/, "");
+      if (title.length > 90) title = title.slice(0, 88).replace(/\s+\S*$/, "") + "…";
+      aiTitles.set(l.url, title);
+      n++;
+    }
+    aiFor = forText;
+    setAi(n ? "Titles written by Claude from the whole text. Hover a title to see the original link text." : "Claude returned no titles, so each title describes the link from the text around it.");
+    drawList(false);
+  } catch (e) {
+    if (e && e.code === "cancelled") return;
+    const hide = ["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"];
+    if (e && hide.includes(e.code)) { aiOff = true; $("aiBtn").hidden = true; setAi("Titles describe each link from the text around it (Claude wasn’t allowed)."); return; }
+    setAi(e && e.code === "rate_limited" ? "Claude is busy. Try Update titles again in a minute." : "Claude couldn’t write titles this time, so each title describes the link from the text around it.");
+  } finally {
+    if (ctl === aiCtl) { $("aiBtn").disabled = false; aiCtl = null; }
+  }
 }
 
 let timer = 0;
@@ -269,7 +396,13 @@ src.addEventListener("paste", (e) => {
   const text = LinkCore.htmlToText(html);
   const a = src.selectionStart, b = src.selectionEnd;
   src.setRangeText(text, a, b, "end");
-  schedule();
+  render();
+  try { localStorage.setItem(KEY, src.value); } catch (_) {}
+  writeTitles();
+});
+src.addEventListener("paste", (e) => {
+  // Plain-text pastes: describe the links once the pasted text is in the box.
+  if (!e.defaultPrevented) setTimeout(() => { render(); writeTitles(); }, 0);
 });
 // ---- files: PDF through pdf.js (loaded on first use), text/HTML read directly
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
@@ -459,6 +592,7 @@ async function openFile(file) {
     src.value = r.text;
     render();
     try { localStorage.setItem(KEY, src.value); } catch (_) {}
+    writeTitles();
     setStatus("Read " + r.note + ". " + plural(items.length, "link") + " found." +
       (r.conf !== undefined && r.conf < 75 ? " Some text was hard to read, so check the addresses for misread characters." : ""), "ok");
   } catch (e) {
@@ -478,8 +612,20 @@ panel.addEventListener("drop", (e) => {
   if (f) { e.preventDefault(); openFile(f); }
 });
 
-$("clear").addEventListener("click", () => { setStatus(""); src.value = ""; schedule(); src.focus(); });
-$("sample").addEventListener("click", () => { setStatus(""); src.value = SAMPLE; schedule(); });
+$("clear").addEventListener("click", () => { setStatus(""); if (aiCtl) aiCtl.abort(); setAi(""); src.value = ""; schedule(); src.focus(); });
+$("sample").addEventListener("click", () => { setStatus(""); src.value = SAMPLE; render(); try { localStorage.setItem(KEY, src.value); } catch (_) {} writeTitles(); });
+$("aiBtn").addEventListener("click", () => writeTitles());
+const URL_KEY = "link-condenser-show-urls";
+function setShowUrls(on) {
+  list.classList.toggle("show-urls", on);
+  $("urlBtn").setAttribute("aria-pressed", on);
+  $("urlBtn").textContent = on ? "Hide addresses" : "Show addresses";
+}
+$("urlBtn").addEventListener("click", () => {
+  const on = !list.classList.contains("show-urls");
+  setShowUrls(on);
+  try { localStorage.setItem(URL_KEY, on ? "1" : ""); } catch (_) {}
+});
 for (const [id, f] of [["fmtPlain", "plain"], ["fmtMd", "md"]]) {
   $(id).addEventListener("click", () => {
     fmt = f;
@@ -489,7 +635,8 @@ for (const [id, f] of [["fmtPlain", "plain"], ["fmtMd", "md"]]) {
 }
 $("copy").addEventListener("click", () => {
   if (!items.length) { say("Nothing to copy yet."); return; }
-  copyText(fmt === "md" ? LinkCore.toMarkdown(items) : LinkCore.toPlain(items), "Copied " + plural(items.length, "link") + (fmt === "md" ? " as Markdown." : "."));
+  const shown = items.map((it) => Object.assign({}, it, { title: displayTitle(it) }));
+  copyText(fmt === "md" ? LinkCore.toMarkdown(shown) : LinkCore.toPlain(shown), "Copied " + plural(items.length, "link") + (fmt === "md" ? " as Markdown." : "."));
 });
 list.addEventListener("click", (e) => {
   const b = e.target.closest(".copyu");
@@ -499,7 +646,12 @@ list.addEventListener("click", (e) => {
 let saved = null;
 try { saved = localStorage.getItem(KEY); } catch (_) {}
 src.value = saved && saved.trim() ? saved : SAMPLE;
+let showUrls = false;
+try { showUrls = localStorage.getItem(URL_KEY) === "1"; } catch (_) {}
+setShowUrls(showUrls);
 render();
+probePreviews();
+writeTitles(); // once at load; the same text replays Claude's cached answer instead of asking again
 }
 </script>
 </body>

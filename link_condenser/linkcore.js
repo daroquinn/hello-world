@@ -479,6 +479,44 @@
   }
 
   /** A plain description of where the link goes, built from the address itself. */
+  /** The short kind of a destination, from its "Goes to" sentence: "Blog post", "YouTube video", "Unsubscribe page". */
+  function kindOf(destination) {
+    return (destination || "").split(/ on | via |: | \(|\.(\s|$)/)[0].trim() || "Web page";
+  }
+
+  // Openers and tails that say how a link is offered rather than what it is.
+  const LEAD = /^(?:(?:must[- ]read|must[- ]see|must[- ]watch|(?:i |we )?(?:highly |really )?recommend(?:ed)?(?: this| these)?|check(?: it| this| these)? out|see|read|watch|listen to|here(?:'s| is| are)?|also(?: see)?|reminder(?: that)?|fyi|p\.?s\.?|interesting read on|worth (?:a )?read(?:ing)?|don'?t miss|new|link to|the link to|more on|re|about|on|follow us on|follow us|like us on|join us on|find us on|connect with us on)\b[\s,:\-–—]*)+/i;
+  const TAIL = /(?:\s+(?:is|are)\s+(?:here|at|in|on|available|attached|below|now live|ready|up)\b.*|\s+(?:here|below|above|link)|,?\s+(?:if you (?:need|want) (?:it|them|to)\b.*|looks nice|please)|[\s:,;.!—–-]+)$/i;
+
+  /** A descriptive fallback title (used until, or instead of, Claude's): the kind of destination plus its topic. */
+  function describeTitle(item) {
+    const kind = kindOf(item.destination);
+    let topic = (item.pageTitle || item.textTitle || "").replace(/\s+/g, " ").trim();
+    for (let i = 0; i < 3; i++) topic = topic.replace(LEAD, "").replace(TAIL, "").trim();
+    topic = topic.replace(/^(?:the|a|an|this|these|that|those|our|my|your)\s+/i, "").replace(/…$/, "");
+    const slug = slugTitle(new URL(item.url).pathname);
+    const n = topic.split(/\s+/).filter(Boolean).length, sn = slug.split(/\s+/).length;
+    if (!item.pageTitle && !/^[\d\s]+$/.test(slug) && ((n < 2 && sn >= 2) || (n <= 3 && sn >= 3 && sn > n))) topic = slug;
+    const words = (x) => x.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+    const kw = new Set(words(kind));
+    const host = item.host.replace(/^www\./, "");
+    if (!topic || words(topic).every((w) => kw.has(w))) return kind === "Web page" ? "Page on " + host : kind + " (" + host + ")";
+    topic = clip(topic.charAt(0).toUpperCase() + topic.slice(1), 70);
+    return kind === "Web page" || kind === "Article" && /article/i.test(topic) ? topic : kind + ": " + topic;
+  }
+
+  // Links whose page should not be fetched for a preview: fetching could act on an account or report a click.
+  const ACTION_URL = /(unsubscrib|optout|opt-out|confirm|verif|activat|validat|rsvp|accept|decline|approve|reject|vote|log-?in|sign-?in|log-?out|sign-?out|password|reset|delete|remove|cancel|track|click|redirect|token=|auth|magic|one-?click|preferences|manage)/i;
+  /** Why no preview should be fetched for this link, or "" when it is safe to fetch. */
+  function previewBlockReason(item) {
+    if (item.opaque) return "hidden tracking link: opening it would tell the sender you clicked";
+    let u; try { u = new URL(item.url); } catch (_) { return "not a web address"; }
+    if (!/^https?:$/.test(u.protocol)) return "not a web address";
+    if (SHARE.test(item.url)) return "share button";
+    if (ACTION_URL.test(u.pathname + u.search)) return "opening it could change an account or subscription";
+    return "";
+  }
+
   function destinationOf(item) {
     const u = new URL(item.url), h = item.host.replace(/^www\./, "");
     const segs = u.pathname.split("/").filter(Boolean).map((x) => safeDecode(x).toLowerCase());
@@ -762,7 +800,7 @@
       const colon = !it.anchorUseful && t.match(/^(.{6,}?):\s+(.+)$/);
       if (colon && colon[2].split(/\s+/).length >= 3) t = tidy(colon[2]);
       t = t || it.host.replace(/^www\./, "");
-      it.title = clip(t.charAt(0).toUpperCase() + t.slice(1), 110);
+      it.textTitle = it.title = clip(t.charAt(0).toUpperCase() + t.slice(1), 110);
       it.site = site.label;
       const ctx = it.context && tidy(it.context) !== it.title && !it.title.startsWith(tidy(it.context).replace(/…$/, "")) ? it.context : "";
       it.description = clip(ctx, 180);
@@ -797,6 +835,7 @@
       it.social = socialOf(it);
       it.marketing = it.social ? null : marketingOf(it);
       it.destination = destinationOf(it);
+      it.title = describeTitle(it);
       Object.assign(it, score(it, it.order, items.length, text.length));
       it.tier = it.score >= 70 ? 1 : it.score >= 45 ? 2 : 3;
     });
@@ -826,5 +865,5 @@
       (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n");
   }
 
-  return { condense, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

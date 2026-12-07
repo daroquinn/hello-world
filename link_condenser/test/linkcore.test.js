@@ -41,7 +41,7 @@ test("finds plain, markdown, www and parenthesised links with clean ends", () =>
 test("HTML input uses anchor text and decodes entities", () => {
   const html = '<p>Read <a href="https://ex.com/a?x=1&amp;utm_source=n">the full report</a> now.</p><p><a href="https://ex.com/unsubscribe">Unsubscribe</a></p>';
   const { items } = L.condense(html);
-  assert.equal(items[0].title, "The full report");
+  assert.equal(items[0].textTitle, "The full report");
   assert.equal(items[0].url, "https://ex.com/a?x=1");
   assert.equal(items[items.length - 1].url, "https://ex.com/unsubscribe");
 });
@@ -50,9 +50,9 @@ test("descriptions come from context, and a URL alone borrows the line above", (
   const t = "Watch the keynote recording:\nhttps://www.youtube.com/watch?v=k1\n\nThe new pricing page is at https://acme.com/pricing if you need it.";
   const { items } = L.condense(t);
   const yt = items.find((i) => i.host.includes("youtube"));
-  assert.match(yt.title, /keynote recording/);
+  assert.match(yt.textTitle, /keynote recording/);
   const p = items.find((i) => i.url.endsWith("/pricing"));
-  assert.match(p.title + " " + p.description, /new pricing page/);
+  assert.match(p.textTitle + " " + p.description, /new pricing page/);
 });
 
 test("ranking: strong cues and repeats beat footer and share links", () => {
@@ -76,7 +76,7 @@ test("ranking: strong cues and repeats beat footer and share links", () => {
 
 test("generic anchors fall back to sentence context", () => {
   const { items } = L.condense("The conference agenda is ready, [click here](https://conf.io/agenda).");
-  assert.match(items[0].title, /conference agenda/);
+  assert.match(items[0].textTitle, /conference agenda/);
 });
 
 test("copy formats", () => {
@@ -183,7 +183,7 @@ test("HTML: larger text becomes a heading, and the smaller text under it describ
   assert.match(text, /^## \[Summit\]/m);
   const { items } = L.condense(html);
   const rust = items.find((i) => i.url.includes("rust"));
-  assert.equal(rust.title, "Rust in production");
+  assert.equal(rust.textTitle, "Rust in production");
   assert.match(rust.description, /^A three-year retrospective/);
   const summit = items.find((i) => i.url.includes("summit"));
   assert.match(summit.description, /yearly meetup/);
@@ -208,13 +208,13 @@ test("Markdown and underlined headings use the note below; same-size text below 
   ].join("\n");
   const { items } = L.condense(md);
   const p = items.find((i) => i.host === "pricinglab.io");
-  assert.equal(p.title, "Why three tiers win");
+  assert.equal(p.textTitle, "Why three tiers win");
   assert.match(p.description, /anchoring and decoy pricing/);
   const launch = items.find((i) => i.url.includes("launch"));
-  assert.equal(launch.title, "Big Launch");
+  assert.equal(launch.textTitle, "Big Launch");
   assert.match(launch.description, /shipped in version 4/);
   const sec = items.find((i) => i.host === "a.dev");
-  assert.equal(sec.title, "Section with");
+  assert.equal(sec.textTitle, "Section with");
   assert.ok(!/Another heading/.test(sec.description));
 });
 
@@ -318,4 +318,32 @@ test("OCR results become headings, notes and links", () => {
 test("a short label only borrows the line directly above, not across a blank line", () => {
   const { items } = L.condense("An unrelated paragraph about something else.\n\nFollow us: https://instagram.com/acme");
   assert.ok(!/unrelated/.test(items[0].title + items[0].description));
+});
+
+
+test("titles describe the destination instead of repeating the link text", () => {
+  const t = [
+    "I highly recommend this talk on caching: https://www.youtube.com/watch?v=k",
+    "Maya put together [the Q1 roadmap draft](https://docs.google.com/document/d/1A/edit) for review.",
+    "Interesting read on pricing pages: https://pricinglab.io/blog/why-three-tiers-win",
+    "Follow us on Instagram https://instagram.com/acme",
+    "Unsubscribe: https://lists.acme.dev/unsubscribe?id=1",
+  ].join("\n");
+  const by = Object.fromEntries(L.condense(t).items.map((i) => [i.host.replace(/^www\./, ""), i]));
+  assert.equal(by["youtube.com"].title, "YouTube video: Talk on caching");
+  assert.equal(by["docs.google.com"].title, "Google Doc: Q1 roadmap draft");
+  assert.equal(by["pricinglab.io"].title, "Blog post: Why three tiers win");
+  assert.equal(by["instagram.com"].title, "Instagram profile (instagram.com)");
+  assert.equal(by["lists.acme.dev"].title, "Unsubscribe page (lists.acme.dev)");
+  for (const it of Object.values(by)) assert.notEqual(it.title, it.textTitle);
+});
+
+test("previews are never fetched for tracking, account or share links", () => {
+  const t = "a https://bit.ly/x\nb https://acme.com/unsubscribe?u=1\nc https://twitter.com/intent/tweet?text=x\nd https://acme.com/account/confirm?token=abc\ne https://acme.com/blog/real-post";
+  const r = Object.fromEntries(L.condense(t).items.map((i) => [i.url, L.previewBlockReason(i)]));
+  assert.match(r["https://bit.ly/x"], /tracking/);
+  assert.match(r["https://acme.com/unsubscribe?u=1"], /account or subscription/);
+  assert.match(r["https://twitter.com/intent/tweet?text=x"], /share/);
+  assert.match(r["https://acme.com/account/confirm?token=abc"], /account/);
+  assert.equal(r["https://acme.com/blog/real-post"], "");
 });
