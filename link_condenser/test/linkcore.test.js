@@ -223,3 +223,65 @@ test("plain text ALL-CAPS heading after a blank line", () => {
   const it = L.condense(t).items[0];
   assert.match(it.description, /set up your account/);
 });
+
+test("social media links are never interesting, video sites are not social media", () => {
+  const t = [
+    "Must read, highly recommend this thread https://x.com/someone/status/123",
+    "Great discussion https://www.reddit.com/r/programming/comments/abc/some_post/",
+    "Our page https://www.linkedin.com/company/acme",
+    "Essential https://old.reddit.com/r/x",
+    "Must watch https://www.tiktok.com/@a/video/1",
+    "Highly recommend this talk https://www.youtube.com/watch?v=k",
+  ].join("\n");
+  const { items, stats } = L.condense(t);
+  for (const it of items.filter((i) => !i.host.includes("youtube"))) {
+    assert.ok(it.social, it.url);
+    assert.equal(it.tier, 3, it.url);
+    assert.match(it.why[0], /^social media \(/);
+  }
+  const yt = items.find((i) => i.host.includes("youtube"));
+  assert.equal(yt.social, null);
+  assert.equal(items[0], yt);
+  assert.equal(stats.social, 5);
+  assert.match(items.find((i) => i.host === "x.com").destination, /^Post on X \(Twitter\)/);
+});
+
+const item = (str, x, y, h, w) => ({ str, x, y, h, w: w ?? str.length * h * 0.5 });
+
+test("PDF: headings by size, notes, link annotations, wrapped lines and split URLs", () => {
+  const pages = [{
+    items: [
+      item("Quarterly Engineering Review", 72, 720, 24),
+      item("Rust in production", 72, 680, 16),
+      item("A three-year retrospective on memory safety and", 72, 660, 11),
+      item("build times from the payments team.", 72, 647, 11),
+      item("Full data is at https://data.example.org/reports/2026/", 72, 610, 11),
+      item("q4-latency.csv for anyone who wants it, and we keep infor-", 72, 597, 11),
+      item("mation in one place.", 72, 584, 11),
+      item("Click", 72, 550, 11, 25), item(" here", 97, 550, 11, 25), item(" for the agenda.", 122, 550, 11),
+    ],
+    links: [
+      { url: "https://eng.example.org/2026/12/rust-in-production?utm_source=pdf", rect: [70, 676, 220, 698] },
+      { url: "https://example.org/agenda", rect: [70, 548, 148, 562] },
+      { url: "https://example.org/logo-target", rect: [400, 700, 500, 740] },
+    ],
+  }];
+  const text = L.pdfToText(pages);
+  assert.match(text, /^# Quarterly Engineering Review/m);
+  assert.match(text, /^## \[Rust in production\]\(https:\/\/eng\.example\.org/m);
+  assert.match(text, /memory safety and build times/);
+  assert.match(text, /https:\/\/data\.example\.org\/reports\/2026\/q4-latency\.csv for anyone/);
+  assert.match(text, /keep information in one place/);
+  const { items } = L.condense(text);
+  const rust = items.find((i) => i.url.includes("rust"));
+  assert.equal(rust.url, "https://eng.example.org/2026/12/rust-in-production");
+  assert.match(rust.description, /three-year retrospective/);
+  assert.ok(items.find((i) => i.url === "https://data.example.org/reports/2026/q4-latency.csv"));
+  const agenda = items.find((i) => i.url.endsWith("/agenda"));
+  assert.match(agenda.title, /agenda/i);
+  assert.ok(items.find((i) => i.url.endsWith("/logo-target")));
+});
+
+test("PDF with no text gives empty output", () => {
+  assert.equal(L.pdfToText([{ items: [], links: [] }]), "");
+});

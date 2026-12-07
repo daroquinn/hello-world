@@ -388,7 +388,7 @@
   function slugTitle(path) {
     const segs = path.split("/").filter(Boolean).map((x) => safeDecode(x));
     for (let i = segs.length - 1; i >= 0; i--) {
-      let s = segs[i].replace(/\.(html?|php|aspx?|jsp)$/i, "");
+      let s = segs[i].replace(/\.(html?|php|aspx?|jsp|csv|tsv|xlsx?|docx?|pptx?|zip|json|pdf|mp[34]|mov|epub|ics)$/i, "");
       if (s.length < 3 || !/[a-z]{2}/i.test(s) || /^[a-f0-9-]{12,}$/i.test(s) || /^(index|default|home|amp|p|a|post|article|en|us|watch|edit|view|status|dp|gp|product|document|d|j|s|u|item|items|share|shorts|live)$/i.test(s) ||
         (/\d/.test(s) && /[a-z]/i.test(s) && !/[-_+. ]/.test(s) && s.length >= 6)) continue;
       s = s.replace(/[-_+]+/g, " ").replace(/\s+\d{5,}$/, "").trim();
@@ -401,6 +401,9 @@
     const h = host.replace(/^www\./, "");
     for (const [re, label, kind] of SITES) if (re.test(h)) { try { return { label: label(url), kind }; } catch (_) { return { label: h, kind }; } }
     if (/\.pdf($|\?)/i.test(url)) return { label: "PDF", kind: "doc" };
+    const ext = (url.split(/[?#]/)[0].match(/\.([a-z0-9]{2,5})$/i) || [])[1];
+    const FILES = { csv: "CSV data file", tsv: "TSV data file", xlsx: "Excel spreadsheet", xls: "Excel spreadsheet", docx: "Word document", doc: "Word document", pptx: "PowerPoint deck", ppt: "PowerPoint deck", zip: "ZIP archive", json: "JSON data file", mp3: "Audio file", mp4: "Video file", mov: "Video file", epub: "E-book", ics: "Calendar invite file" };
+    if (ext && FILES[ext.toLowerCase()]) return { label: FILES[ext.toLowerCase()], kind: "doc" };
     return { label: "", kind: "" };
   }
 
@@ -447,7 +450,26 @@
   }
 
   const SHORTENER = /^(bit\.ly|t\.co|tinyurl\.com|ow\.ly|buff\.ly|goo\.gl|lnkd\.in|rebrand\.ly|cutt\.ly|is\.gd|shorturl\.at|tiny\.cc|s\.id|dlvr\.it|trib\.al|amzn\.to|bl\.ink|t\.ly|aka\.ms)$/;
-  const NETWORK = { "facebook.com": "Facebook", "twitter.com": "X (Twitter)", "x.com": "X (Twitter)", "instagram.com": "Instagram", "tiktok.com": "TikTok", "threads.net": "Threads", "bsky.app": "Bluesky", "linkedin.com": "LinkedIn", "youtube.com": "YouTube", "pinterest.com": "Pinterest", "reddit.com": "Reddit" };
+  // Social networks. Video sites (YouTube, Vimeo) are treated as content, not social media.
+  const SOCIAL = [
+    [/(^|\.)(facebook\.com|fb\.com|fb\.me|fb\.watch|messenger\.com)$/, "Facebook"], [/(^|\.)(instagram\.com|instagr\.am)$/, "Instagram"],
+    [/(^|\.)(twitter\.com|x\.com)$/, "X (Twitter)"], [/(^|\.)tiktok\.com$/, "TikTok"], [/(^|\.)threads\.(net|com)$/, "Threads"],
+    [/(^|\.)bsky\.(app|social)$/, "Bluesky"], [/(^|\.)(linkedin\.com|lnkd\.in)$/, "LinkedIn"], [/(^|\.)(reddit\.com|redd\.it)$/, "Reddit"],
+    [/(^|\.)(pinterest\.[a-z.]+|pin\.it)$/, "Pinterest"], [/(^|\.)snapchat\.com$/, "Snapchat"], [/(^|\.)tumblr\.com$/, "Tumblr"],
+    [/(^|\.)(mastodon\.social|mastodon\.online|mstdn\.social|mas\.to|fosstodon\.org|hachyderm\.io|techhub\.social|infosec\.exchange)$/, "Mastodon"],
+    [/(^|\.)(vk\.com|ok\.ru)$/, "VK"], [/(^|\.)weibo\.(com|cn)$/, "Weibo"], [/(^|\.)truthsocial\.com$/, "Truth Social"],
+    [/(^|\.)nextdoor\.(com|co\.uk)$/, "Nextdoor"], [/(^|\.)(quora\.com)$/, "Quora"], [/(^|\.)(myspace\.com)$/, "Myspace"],
+  ];
+  function socialNetwork(host) {
+    const h = host.toLowerCase().replace(/^www\./, "");
+    for (const [re, name] of SOCIAL) if (re.test(h)) return name;
+    return "";
+  }
+  /** Links to social media are never "interesting". */
+  function socialOf(item) {
+    const name = socialNetwork(item.host);
+    return name ? { kind: "social", reason: "social media (" + name + ")" } : null;
+  }
 
   /** A plain description of where the link goes, built from the address itself. */
   function destinationOf(item) {
@@ -455,7 +477,7 @@
     const segs = u.pathname.split("/").filter(Boolean).map((x) => safeDecode(x).toLowerCase());
     const path = u.pathname.toLowerCase();
     const slug = slugTitle(u.pathname);
-    const net = NETWORK[h.replace(/^(m|mobile)\./, "")];
+    const net = socialNetwork(h);
     const has = (re) => segs.some((x) => re.test(x));
     let what = "", withSlug = true;
     if (item.opaque) {
@@ -470,7 +492,7 @@
     else if (/^apps\.apple\.com$|^itunes\.apple\.com$/.test(h)) return "App Store listing for an app" + (slug ? ": “" + slug + "”" : "") + ".";
     else if (h === "play.google.com") return "Google Play listing for an app.";
     else if (ASSET.test(path)) { what = "Image or file"; withSlug = false; }
-    else if (net && net !== "YouTube") {
+    else if (net) {
       const first = segs[0] || "";
       if (/status|posts?|p|reel|reels|video|comments|pulse|feed|watch/.test(segs[1] || first) || segs.length > 2) what = "Post on " + net;
       else if (/^(company|in|user|c|channel|r|u)$/.test(first) && segs[1]) return net + " page (" + first + "/" + segs[1] + ").";
@@ -506,8 +528,9 @@
     else what = "Web page";
     let out = what;
     if (!item.site || !/(google|youtube|zoom|github|vimeo|spotify|figma|notion|teams|eventbrite|wikipedia|apple)/i.test(item.site)) out += " on " + h;
-    const title = (item.title || "").toLowerCase();
-    if (withSlug && slug && slug.length > 3 && !what.toLowerCase().includes(slug.toLowerCase()) && !title.includes(slug.toLowerCase()) && !slug.toLowerCase().includes(title)) out += ": “" + slug + "”";
+    const norm = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const title = norm(item.title || ""), sl = norm(slug || "");
+    if (withSlug && sl.length > 3 && !norm(what).includes(sl) && !title.includes(sl) && !(title && sl.includes(title))) out += ": “" + slug + "”";
     if (item.via && item.via.length) out += " (unwrapped from a " + item.via[0] + " redirect)";
     return out + ".";
   }
@@ -534,15 +557,98 @@
     if (item.inHeading) add(6, "headline");
     if (total > 3) { const b = Math.round(6 * (1 - idx / (total - 1))); if (b >= 4) add(b, "early in the text"); }
     if (item.start > textLen * 0.85 && s <= 50 && total > 3) add(-6, "in the footer");
-    if (item.marketing) {
-      // Marketing never ranks above the "Probably skip" line, and its upbeat wording earns nothing.
+    const setAside = item.marketing || item.social;
+    if (setAside) {
+      // Marketing and social media never rank above the "Probably skip" line, and upbeat wording earns nothing.
       s = Math.min(s, 30) - 10;
       why.length = 0;
-      why.push(item.marketing.reason);
+      why.push(setAside.reason);
     } else if (/^(email|e-mail|newsletter)$/.test((item.params || {}).utm_medium || "")) {
       add(-8, "from a mailing-list email");
     }
     return { score: Math.max(0, Math.min(100, s)), why };
+  }
+
+  // ---------- PDF ----------
+  /** Turn text extracted from a PDF into the same Markdown-ish text the rest of the pipeline reads.
+      pages: [{items: [{str, x, y, w, h}], links: [{url, rect: [x1, y1, x2, y2]}]}] in PDF units (y grows upward),
+      as pdf.js getTextContent() and getAnnotations() give them. Link annotations become [text](url);
+      larger-than-body lines become # headings; wrapped lines and URLs split over lines are rejoined. */
+  function pdfToText(pages) {
+    const lines = [];
+    pages.forEach((page, pi) => {
+      const items = (page.items || []).filter((i) => i.str && i.str.length).slice()
+        .sort((a, b) => b.y - a.y || a.x - b.x);
+      const links = (page.links || []).filter((l) => /^https?:\/\//i.test(l.url || "")).map((l) => {
+        const [x1, y1, x2, y2] = l.rect;
+        return { url: l.url, x1: Math.min(x1, x2) - 1, x2: Math.max(x1, x2) + 1, y1: Math.min(y1, y2) - 1, y2: Math.max(y1, y2) + 1, used: false };
+      });
+      const rows = [];
+      for (const it of items) {
+        const row = rows.find((r) => Math.abs(r.y - it.y) <= Math.max(r.h, it.h, 1) * 0.5);
+        if (row) { row.items.push(it); row.h = Math.max(row.h, it.h); } else rows.push({ y: it.y, h: it.h, items: [it] });
+      }
+      rows.sort((a, b) => b.y - a.y);
+      const pageLines = rows.map((row) => {
+        row.items.sort((a, b) => a.x - b.x);
+        const runs = [];
+        let prevEnd = null, size = 0;
+        for (const it of row.items) {
+          const cx = it.x + it.w / 2, cy = it.y + it.h * 0.35;
+          const li = links.findIndex((l) => cx >= l.x1 && cx <= l.x2 && cy >= l.y1 && cy <= l.y2);
+          const last = runs[runs.length - 1];
+          const gap = prevEnd === null ? 0 : it.x - prevEnd;
+          const sep = prevEnd !== null && gap > it.h * 0.12 && !(last && /\s$/.test(last.text)) && !/^\s/.test(it.str) ? " " : "";
+          if (last && last.link === li) last.text += sep + it.str;
+          else { if (sep && last) last.text += sep; runs.push({ text: it.str, link: li }); }
+          prevEnd = it.x + it.w;
+          if (it.str.trim()) size = Math.max(size, it.h);
+        }
+        const text = runs.map((r) => {
+          if (r.link < 0) return r.text;
+          links[r.link].used = true;
+          const t = r.text.trim(), pre = r.text.match(/^\s*/)[0], post = r.text.match(/\s*$/)[0];
+          return pre + "[" + t.replace(/[[\]]/g, (c) => (c === "[" ? "(" : ")")) + "](" + links[r.link].url.replace(/\s/g, "%20").replace(/\)/g, "%29") + ")" + post;
+        }).join("").replace(/\s+/g, " ").trim();
+        return { text, size, y: row.y, page: pi };
+      }).filter((l) => l.text);
+      // Link areas with no text over them (images, buttons): attach the address to the nearest line.
+      for (const l of links) {
+        if (l.used) continue;
+        const cy = (l.y1 + l.y2) / 2;
+        let near = null;
+        for (const pl of pageLines) if (!near || Math.abs(pl.y - cy) < Math.abs(near.y - cy)) near = pl;
+        if (near) near.text += " " + l.url; else pageLines.push({ text: l.url, size: 0, y: cy, page: pi });
+      }
+      lines.push(...pageLines);
+    });
+    if (!lines.length) return "";
+    const tally = new Map();
+    for (const l of lines) { const k = Math.round(l.size * 2) / 2; tally.set(k, (tally.get(k) || 0) + l.text.length); }
+    let base = 0, best = -1;
+    for (const [k, n] of tally) if (n > best || (n === best && k < base)) { base = k; best = n; }
+    const visible = (t) => t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+    const isHead = (l) => base > 0 && l.size >= base * 1.2 && visible(l.text).length <= 200;
+    const join = (a, b) => {
+      if (/(https?:\/\/|www\.)\S*$/.test(a) && (/[/\-._?=&#%]$/.test(a) || /^[/?#&=]/.test(b)) && !/^\[/.test(b)) return a + b;
+      if (/[a-z]-$/.test(a) && /^[a-z]/.test(b) && !/(https?:\/\/|www\.)\S*$/.test(a)) return a.slice(0, -1) + b;
+      return a + " " + b;
+    };
+    const paras = [];
+    let cur = null;
+    for (const l of lines) {
+      const head = isHead(l);
+      const breakHere = !cur || l.page !== cur.page || head !== cur.head ||
+        Math.abs(l.size - cur.size) > Math.max(l.size, cur.size) * 0.15 ||
+        cur.lastY - l.y > Math.max(l.size, cur.size) * 1.75 || cur.lastY < l.y;
+      if (breakHere) { cur = { text: l.text, size: l.size, head, page: l.page, lastY: l.y }; paras.push(cur); }
+      else { cur.text = join(cur.text, l.text); cur.lastY = l.y; }
+    }
+    return paras.map((p) => {
+      if (!p.head) return p.text;
+      const r = p.size / base;
+      return "#".repeat(r >= 1.9 ? 1 : r >= 1.45 ? 2 : 3) + " " + p.text;
+    }).join("\n\n");
   }
 
   // ---------- main ----------
@@ -631,7 +737,8 @@
     }
     items = merged;
     items.forEach((it) => {
-      it.marketing = marketingOf(it);
+      it.social = socialOf(it);
+      it.marketing = it.social ? null : marketingOf(it);
       it.destination = destinationOf(it);
       Object.assign(it, score(it, it.order, items.length, text.length));
       it.tier = it.score >= 70 ? 1 : it.score >= 45 ? 2 : 3;
@@ -647,6 +754,8 @@
       unwrapped: items.filter((i) => i.unwrapped).length,
       opaque: items.filter((i) => i.opaque).length,
       marketing: items.filter((i) => i.marketing).length,
+      social: items.filter((i) => i.social).length,
+      setAside: items.filter((i) => i.marketing || i.social).length,
     };
     return { items, stats, text };
   }
@@ -660,5 +769,5 @@
       (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n");
   }
 
-  return { condense, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, pdfToText, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

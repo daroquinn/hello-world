@@ -42,6 +42,13 @@ label.h{display:block;font-weight:600;margin-bottom:8px}
 textarea{width:100%;min-height:clamp(220px,46vh,520px);resize:vertical;font:15px/1.5 Figtree,system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
 textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.panel.drop{outline:3px dashed var(--blue);outline-offset:-6px}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.file:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.status{font-size:14px;margin:10px 0 0;min-height:1.4em}
+.status.err{color:var(--red)}
+.status.ok{color:var(--green)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--ink)}
@@ -99,7 +106,7 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
   <div class="wrap top">
     <div>
       <h1>Link Condenser</h1>
-      <p class="lede">Paste any text. Every link comes out as one ranked list saying where it goes, with tracking stripped and marketing set aside.</p>
+      <p class="lede">Paste any text or open a PDF. Every link comes out as one ranked list saying where it goes, with tracking stripped and marketing and social media set aside.</p>
     </div>
     <ul class="stats" id="stats" aria-live="polite"></ul>
   </div>
@@ -108,14 +115,16 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
 <main class="band">
   <div class="wrap grid">
     <section class="panel" aria-labelledby="inlabel">
-      <label class="h" id="inlabel" for="src">Your text</label>
+      <label class="h" id="inlabel" for="src">Your text or a PDF</label>
       <textarea id="src" spellcheck="false" placeholder="Paste an email, newsletter, chat log or web page here"></textarea>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
       <p class="hint" id="sampleNote">Sample text: a made-up team update with typical newsletter links.</p>
       <div class="row">
+        <label class="file" id="fileBtn"><button type="button" class="pri" tabindex="-1">Open PDF or file</button><input type="file" id="file" accept=".pdf,application/pdf,.txt,.md,.markdown,.html,.htm,text/plain,text/html,text/markdown" aria-label="Open a PDF, text, Markdown or HTML file"></label>
         <button type="button" id="clear">Clear</button>
         <button type="button" id="sample">Load sample</button>
       </div>
-      <p class="hint">Pasting from an email or web page keeps the real link behind each “click here”, and large text becomes a # heading. Everything runs in this page: nothing you paste is sent anywhere, and links are only opened if you click them.</p>
+      <p class="hint">Pasting from an email or web page keeps the real link behind each “click here”, and large text becomes a # heading. You can also drop a PDF, .txt, .md or .html file onto this box. PDFs are read in this page with their clickable links and heading sizes. Nothing you paste or open is uploaded anywhere: the only download is the PDF reader itself, fetched from cdnjs the first time you open a PDF. Links are only opened if you click them.</p>
     </section>
 
     <section aria-labelledby="reslabel">
@@ -141,10 +150,11 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
   <div class="wrap how band" style="padding-inline:0">
     <div class="cols">
       <div><h3>Trackers removed</h3><p>utm_ tags, fbclid, gclid, Mailchimp and HubSpot IDs, Amazon affiliate tags, YouTube and Spotify share IDs and about 150 others. Google, Outlook Safe Links, Facebook, Proofpoint and similar redirect wrappers are unwrapped to the real address.</p></div>
+      <div><h3>PDFs</h3><p>Clickable links in the PDF are kept with the words they sit on, addresses broken across lines are rejoined, and large text counts as a heading, so the smaller paragraph beneath it describes its link. Scanned PDFs have no text to read. Password-protected PDFs can’t be opened.</p></div>
       <div><h3>Headings</h3><p>When a link sits in a heading (larger text in a pasted page, a # line, a line underlined with === or ---, or an ALL-CAPS line after a blank line), the heading names it and the smaller text directly under it describes it. Text below that is the same size or larger is not used.</p></div>
       <div><h3>Duplicates</h3><p>The same address after cleaning counts once. Links that share a name are assumed to be duplicates too: the clearest address is kept (not a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across lines, so two links in one sentence stay separate.</p></div>
       <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
-      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links.</p></div>
+      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) and links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links.</p></div>
     </div>
   </div>
 </main>
@@ -182,7 +192,7 @@ const $ = (id) => document.getElementById(id);
 const src = $("src"), list = $("list"), stats = $("stats"), toast = $("toast");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const KEY = "link-condenser-draft-v4";
-const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "marketing, subscription offers, footers and account links"] };
+const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "marketing, social media, subscription offers, footers and account links"] };
 let fmt = "plain", items = [];
 
 function shortUrl(u) {
@@ -199,7 +209,7 @@ function render() {
     [s.unique, s.unique === 1 ? "link" : "links", ""],
     [s.merged, "duplicates merged", ""],
     [s.paramsRemoved, s.paramsRemoved === 1 ? "tracker removed" : "trackers removed", "g"],
-    [s.marketing, "marketing set aside", ""],
+    [s.setAside, "marketing & social set aside", ""],
   ].map(([n, l, c]) => `<li class="${c}"><b>${n}</b><span>${l}</span></li>`).join("");
   $("sampleNote").hidden = value !== SAMPLE;
 
@@ -220,7 +230,7 @@ function render() {
     if (it.headingNote) chips.push(`<span class="chip" title="This link is a heading. Its description comes from the smaller text directly under it.">note under heading</span>`);
     if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
     if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
-    it.why.forEach((w, k) => chips.push(`<span class="chip${it.marketing && k === 0 ? " w" : ""}">${esc(w)}</span>`));
+    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social) && k === 0 ? " w" : ""}">${esc(w)}</span>`));
     html += `<li class="st t${it.tier}${i === items.length - 1 ? " end" : ""}">
       <span class="dot" aria-hidden="true">${i + 1}</span>
       <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>
@@ -258,8 +268,87 @@ src.addEventListener("paste", (e) => {
   src.setRangeText(text, a, b, "end");
   schedule();
 });
-$("clear").addEventListener("click", () => { src.value = ""; schedule(); src.focus(); });
-$("sample").addEventListener("click", () => { src.value = SAMPLE; schedule(); });
+// ---- files: PDF through pdf.js (loaded on first use), text/HTML read directly
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
+const status = $("status");
+const setStatus = (msg, cls) => { status.textContent = msg; status.className = "status" + (cls ? " " + cls : ""); };
+let pdfjs = null;
+function loadPdfjs() {
+  if (!pdfjs) {
+    pdfjs = (async () => {
+      // Running pdf.js's worker code on the page avoids needing a cross-site Web Worker.
+      globalThis.pdfjsWorker = await import(PDFJS + "pdf.worker.min.mjs");
+      const lib = await import(PDFJS + "pdf.min.mjs");
+      lib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.mjs";
+      return lib;
+    })();
+    pdfjs.catch(() => { pdfjs = null; });
+  }
+  return pdfjs;
+}
+const MAX_PAGES = 500;
+async function readPdf(file) {
+  setStatus("Loading the PDF reader…");
+  let lib;
+  try { lib = await loadPdfjs(); }
+  catch (_) { throw new Error("Couldn’t load the PDF reader. Check your connection and try again."); }
+  setStatus("Opening " + file.name + "…");
+  let doc;
+  try {
+    doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, enableXfa: false, disableFontFace: true }).promise;
+  } catch (e) {
+    if (e && e.name === "PasswordException") throw new Error("This PDF is password-protected, so it can’t be read here.");
+    throw new Error("That file couldn’t be read as a PDF.");
+  }
+  const n = Math.min(doc.numPages, MAX_PAGES), pages = [];
+  for (let p = 1; p <= n; p++) {
+    setStatus("Reading page " + p + " of " + n + "…");
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    const items = tc.items.filter((i) => typeof i.str === "string").map((i) => ({
+      str: i.str, x: i.transform[4], y: i.transform[5], w: i.width, h: i.height || Math.hypot(i.transform[2], i.transform[3]),
+    }));
+    const ann = await page.getAnnotations();
+    const links = ann.filter((a) => a.subtype === "Link" && a.url).map((a) => ({ url: a.url, rect: a.rect }));
+    pages.push({ items, links });
+    page.cleanup();
+  }
+  const total = doc.numPages;
+  await doc.destroy();
+  const text = LinkCore.pdfToText(pages);
+  if (!text.trim()) throw new Error("No text found in " + file.name + ". It is probably a scanned image, so its links can’t be read.");
+  return { text, note: file.name + ": " + plural(total, "page") + (total > n ? " (first " + n + " read)" : "") };
+}
+async function openFile(file) {
+  if (!file) return;
+  try {
+    let r;
+    if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") r = await readPdf(file);
+    else if (file.size > 20e6) throw new Error("That file is too large to read here.");
+    else {
+      const raw = await file.text();
+      r = { text: /\.html?$/i.test(file.name) || LinkCore.looksLikeHtml(raw) ? LinkCore.htmlToText(raw) : raw, note: file.name };
+    }
+    src.value = r.text;
+    render();
+    try { localStorage.setItem(KEY, src.value); } catch (_) {}
+    setStatus("Read " + r.note + ". " + plural(items.length, "link") + " found.", "ok");
+  } catch (e) {
+    setStatus(e.message || "Something went wrong reading that file.", "err");
+  }
+}
+$("file").addEventListener("change", (e) => { openFile(e.target.files[0]); e.target.value = ""; });
+const panel = document.querySelector(".panel");
+panel.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); panel.classList.add("drop"); } });
+panel.addEventListener("dragleave", (e) => { if (!panel.contains(e.relatedTarget)) panel.classList.remove("drop"); });
+panel.addEventListener("drop", (e) => {
+  panel.classList.remove("drop");
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) { e.preventDefault(); openFile(f); }
+});
+
+$("clear").addEventListener("click", () => { setStatus(""); src.value = ""; schedule(); src.focus(); });
+$("sample").addEventListener("click", () => { setStatus(""); src.value = SAMPLE; schedule(); });
 for (const [id, f] of [["fmtPlain", "plain"], ["fmtMd", "md"]]) {
   $(id).addEventListener("click", () => {
     fmt = f;
