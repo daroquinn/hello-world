@@ -608,3 +608,21 @@ Rust 2027 roadmap https://blog.rust-lang.org/2026/12/roadmap.html`;
   const plain = L.toPlain(items);
   assert.ok(plain.indexOf("VENDOR MARKETS") < plain.indexOf("SELF-PROMOTION AND NEWSLETTERS") && plain.indexOf("SELF-PROMOTION AND NEWSLETTERS") < plain.indexOf("EVERYTHING ELSE"));
 });
+
+test("the word newsletter in a headline or in the tool's own summary puts a link in the newsletters section", () => {
+  const t = [
+    "Why our e-newsletter open rates fell https://blog.example.org/open-rates",
+    "Great piece https://news.example.com/stories/newsletter-economics",
+    "Rust 2027 roadmap https://blog.rust-lang.org/2026/12/roadmap.html",
+    "Deep dive on chips https://a.example.com/x",
+  ].join("\n");
+  const { items } = L.condense(t);
+  const by = (h) => items.find((i) => i.url.includes(h));
+  assert.match(by("open-rates").newsletter.reason, /headline/);
+  assert.match(by("newsletter-economics").newsletter.reason, /summary/);
+  assert.equal(by("rust-lang").section, "");
+  // A summary written later (Claude's title) counts too.
+  const moved = L.sectionBySummary(items, (i) => (i.host === "a.example.com" ? "Weekly newsletter issue on AI chips" : i.title));
+  assert.equal(moved.find((i) => i.host === "a.example.com").section, "promo");
+  assert.equal(moved[moved.length - 1].section, "", "sections still come first");
+});

@@ -297,6 +297,9 @@ const aiSame = [];
 function mergeBySummary() {
   if (!items.length || !lastStats) { drawStats(); return; }
   items = LinkCore.mergeSummaries(items, displayTitle, { sameAs: aiSame }).items;
+  // A summary (Claude's title, or one built from the linked page's own title) that mentions a newsletter
+  // moves that link into the collapsed self-promotion and newsletters section.
+  items = LinkCore.sectionBySummary(items, displayTitle);
   drawStats();
 }
 function drawStats() {
@@ -455,6 +458,7 @@ const TITLE_PROMPT = `You are titling the links found in a piece of text so a re
 First read the whole text to understand what it is (a newsletter, a team update, a report...), who it is for, and why each link is there.
 For each link in LINKS, write a title of 3 to 9 words that describes what the reader will most likely find at the link. Base it on the words around the link, the address, and the context of the entire text, and make an informed guess about the destination's content.
 Rules: do not copy the link text or the sentence verbatim; summarise and interpret. Sentence case, no quotation marks, no trailing period, no hype. When the text gives a date, deadline, time, price or other specific detail for a link (listed in its "details"), keep the most important ones in the title exactly as written, for example "Registration for the Dec 12 caching webinar, $40". Say plainly when a link is an advert, a discount or subscription offer, social media, a share button, or an unsubscribe or account page (for example "Discount offer on conference tickets").
+Use the word "newsletter" only for a link that is itself a newsletter, a newsletter issue or a newsletter sign-up, not for every article a newsletter mentions.
 If a link covers the same subject as an earlier link in the list (the same story, event or page, even if worded differently or on another site), add "same_as" with that earlier link's id.
 Reply with only JSON: {"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"},{"id":2,"title":"Checkout outage write-up","same_as":1}]} with one entry for every link id.`;
 function setAi(msg, busyState) { const n = $("aiNote"); n.textContent = msg; n.classList.toggle("busy", !!busyState); }

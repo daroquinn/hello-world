@@ -619,6 +619,11 @@
   const NEWSLETTER_CTX = /\bnewsletters?\b|\b(?:weekly|daily|monthly|morning|evening|weekend) (?:digest|roundup|briefing|email)\b|\bsubscribe (?:to|on) (?:our|the|my|this|her|his|their)\b|\bsign up for (?:our|the|my|this) (?:\w+ )?(?:newsletter|digest|emails?|briefing|list)\b|\bpast issues\b|\b(?:latest|this week's|today's|previous|full) issue\b|\bread (?:it )?online\b|\bsubstack\b/i;
   /** Is this link a newsletter: a sign-up, an issue or a newsletter's own site? Returns {reason} or null. */
   function newsletterOf(item) {
+    // The word "newsletter" anywhere in the headline (link text, heading, the page's own title) or in the
+    // summary this tool wrote for the link puts it in the section.
+    const head = [item.textTitle, item.anchor, item.headingTitle, item.pageTitle].filter(Boolean).join(" \n ");
+    if (/newsletter/i.test(head)) return { reason: "newsletter in the headline" };
+    if (/newsletter/i.test((item.title || "") + " \n " + (item.destination || ""))) return { reason: "newsletter in the summary" };
     let u; try { u = new URL(item.url); } catch (_) { return null; }
     const h = (item.host || u.hostname).replace(/^www\./, "");
     if (/(?:^|\.)(?:github|gitlab|bitbucket)\.(?:com|org)$/.test(h)) return null; // /issues there are bug trackers
@@ -1175,6 +1180,18 @@
   // Marketing, social, fundraising, the sender's own shows and account pages are never the same subject as an ordinary link.
   const setAsideOf = (it) => (it.marketing ? "m" : it.social ? "s" : it.fundraising ? "f" : it.selfPromo ? "p" : NEG_PATH.test(it.url) ? "a" : "");
   /**
+   * Move links whose summary (from titleOf, e.g. Claude's title) mentions a newsletter into the
+   * self-promotion and newsletters section, unless they are in the vendor section. Returns items, re-sorted.
+   */
+  function sectionBySummary(items, titleOf) {
+    for (const it of items) {
+      if (it.section) continue;
+      if (/newsletter/i.test((titleOf(it) || "") + " \n " + (it.destination || ""))) { it.newsletter = { reason: "newsletter in the summary" }; it.section = "promo"; }
+    }
+    return items.slice().sort((a, b) => sectionRank(a) - sectionRank(b) || (b.score || 0) - (a.score || 0) || a.order - b.order);
+  }
+
+  /**
    * Merge links whose summaries (titles written by this tool or by Claude) are more than 60% alike,
    * plus any pairs named in opts.sameAs ([[urlKept, urlOther]]). Kept entries take the better score.
    * Returns {items (sorted), merged: count}.
@@ -1421,5 +1438,5 @@
   }
 
 
-  return { condense, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
