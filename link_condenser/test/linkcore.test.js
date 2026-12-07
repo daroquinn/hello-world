@@ -663,3 +663,32 @@ Unsubscribe https://platformweekly.dev/unsubscribe`;
   assert.match(L.toMarkdown(L.condense(t).items, { arguments: args }), /^## Arguments in the text\n\n- Most teams/);
   assert.doesNotMatch(L.toPlain(L.condense(t).items), /ARGUMENTS/);
 });
+
+test("food headlines are marked only when most of the text is about something else", () => {
+  const tech = `Hi team,
+
+I think most teams adopted Kubernetes years before they needed it. Here is the write-up https://eng.example.dev/blog/leaving-k8s
+The AI chips shortage, explained https://news.example.com/chips-shortage
+Update the cookie consent banner before launch https://docs.example.dev/cookie-banner
+Pie charts are a trap for dashboards https://viz.example.org/pie-charts
+New lunch menu at the cafeteria starting Monday https://intranet.example.dev/cafeteria
+Taco Tuesday team outing, RSVP by Friday https://intranet.example.dev/tacos
+Postgres 18 release notes https://postgresql.example.org/18
+The roadmap for Q1 is ready for comments by Friday https://docs.example.dev/q1`;
+  const r = L.condense(tech);
+  assert.equal(r.stats.foodMarkers, true);
+  const marked = r.items.filter((i) => i.foodMark).map((i) => new URL(i.url).pathname).sort();
+  assert.deepEqual(marked, ["/cafeteria", "/tacos"], "chips, cookies and pie charts aren't food");
+  assert.match(L.toPlain(r.items), /\[food\]/);
+  const recipes = `This week in the kitchen: three soups for cold nights.
+Our favourite roasted tomato soup recipe https://cook.example.com/tomato-soup
+A five-minute miso ramen for busy weeknights https://cook.example.com/miso-ramen
+Sourdough bread for beginners https://cook.example.com/sourdough
+Our chef explains how to season cast iron https://cook.example.com/cast-iron`;
+  const r2 = L.condense(recipes);
+  assert.equal(r2.stats.foodMarkers, false);
+  assert.ok(r2.items.every((i) => !i.foodMark), "a food newsletter gets no food markers");
+  assert.ok(r2.items.filter((i) => i.food).length >= 3, "but its links are still recognised as food");
+  assert.equal(L.isFoodText("Java cookies and the kitchen sink"), false);
+  assert.equal(L.isFoodText("Fresh fruit and cream in the kitchen"), true);
+});

@@ -1292,6 +1292,44 @@
     return found.slice(0, 6);
   }
 
+  // ---------- food ----------
+  // Words that on their own make a headline about food or drink.
+  const FOOD_STRONG = /\b(?:food(?:ie|s)?|recipes?|restaurants?|caf[eé]s?|bistro|diner|bakery|bakeries|brunch|breakfast|lunch(?:es|eon)?|dinners?|supper|potluck|picnic|barbecue|bbq|catering|caterer|chefs?|cooking|cookbook|cuisine|dining|dine|meals?|meal[- ]prep|snacks?|desserts?|pastr(?:y|ies)|cakes?|cupcakes?|pizzas?|pizzeria|tacos?|burritos?|burgers?|sandwich(?:es)?|sushi|ramen|noodles?|dumplings?|pasta|curry|soups?|salads?|steak|vegan|vegetarian|gluten[- ]free|groceries|grocery|supermarket|bread|sourdough|cheese|chocolate|ice cream|gelato|coffee|espresso|latte|tea ?(?:house|room|time)|wine(?:ry|ries|s)?|brewer(?:y|ies)|craft beer|beers?|cocktails?|happy hour|tasting|food trucks?|farmers'? markets?|baking|bake sale|cookout|feast|thanksgiving dinner|nutrition|calories|kitchen table|takeout|take-away|takeaway|delivery app|doordash|uber eats|grubhub|deliveroo|michelin|bon app[eé]tit|delicious|tasty|yummy|menu tasting|tapas|dim sum|bagels?|donuts?|doughnuts?|pancakes?|waffles?|smoothies?|juice bar|eat(?:s|ing|ery)?)\b/i;
+  // Words that are food only alongside another food word ("menu", "kitchen", "pie", "chips", "beans"...).
+  const FOOD_WEAK = /\b(?:menus?|kitchens?|pies?|chips|beans|jam|nuts|mint|pepper|salt|sugar|taste|flavou?rs?|spicy|sweet|fresh|organic|fruit|vegetables?|veggies|chicken|beef|pork|fish|seafood|rice|eggs?|butter|cream|honey|apples?|lemons?|tomato(?:es)?|potato(?:es)?|cookies?|brew(?:ing)?|cook|cooks|bake|baked|grill(?:ed|ing)?|roast(?:ed)?|fried|hungry|appetite|drinks?|treats?)\b/gi;
+  // Phrases that look like food but aren't: browser cookies, Java, pie charts, AI chips, "food for thought"...
+  const NOT_FOOD = /\b(?:cookie (?:policy|banner|consent|settings|notice|preferences)|(?:third-party|browser|tracking|session|http) cookies?|cookies? (?:policy|banner|consent|settings)|java(?:script)?|coffeescript|pie charts?|(?:ai|gpu|silicon|semiconductor|computer|memory|chip) chips|chips? (?:shortage|maker|makers|design|act|war|export)|raspberry pi|spam|food for thought|dog ?food(?:ing)?|eat (?:your|our) own|bread and butter|bread ?crumbs?|kitchen sink|salt ?stack|homebrew|brew install|pickle|jam session|game jam|traffic jam|apple (?:inc|watch|tv|music|pay|silicon|store|vision)|mint(?:ed|ing) (?:nft|tokens?|coins?)|eats? (?:into|away)|eating (?:into|away)|honey ?pot|nuts and bolts|fresh (?:start|look|eyes|install)|sweet spot|taste of (?:success|victory)|meal ticket|recipe for (?:disaster|success)|(?:design|code|deploy|build|config) recipes?|cooking the books|half-baked|baked in|bake[- ]off|feast or famine|butter(?:fingers|cms)|happy path)\b/gi;
+  /** Is this text about food or drink? One clear food word, or two softer ones together. */
+  function isFoodText(text) {
+    const t = String(text || "").replace(NOT_FOOD, " ");
+    if (FOOD_STRONG.test(t)) return true;
+    return (t.match(FOOD_WEAK) || []).length >= 2;
+  }
+  /** Is this link's headline (its text, heading, page title or the summary written for it) about food? */
+  function foodOf(item) {
+    const head = [item.textTitle, item.title, item.headingTitle, item.pageTitle].filter(Boolean).join(" \n ");
+    if (isFoodText(head)) return true;
+    // A soft word in the headline counts when the words around the link back it up ("New menu" + "for the cafeteria").
+    const soft = (head.replace(NOT_FOOD, " ").match(FOOD_WEAK) || []).length;
+    return soft >= 1 && isFoodText(item.descBase || item.context || "");
+  }
+  /**
+   * How much of the text's substance is about food: the share of its substantial sentences (six words or more,
+   * not boilerplate, not sponsored) that are, plus ordinary links whose headline isn't one of those sentences. 0–1.
+   */
+  function foodShare(text, items, sponsored) {
+    const sents = sentencesOf(text).filter((x) => !sponsored.has(x.line) && x.text.split(/\s+/).length >= 6 && !NOT_ARGUMENT.test(x.text));
+    let food = sents.filter((x) => isFoodText(x.text)).length, all = sents.length;
+    // Links whose headline isn't already one of those sentences (a bare link label, an HTML button) count once each.
+    const covered = new Set(sents.map((x) => x.line));
+    for (const it of items) {
+      if (it.marketing || it.social || it.fundraising || NEG_PATH.test(it.url) || it.lines.some((n) => covered.has(n))) continue;
+      all++;
+      if (it.food) food++;
+    }
+    return all ? food / all : 0;
+  }
+
   // ---------- main ----------
   function dedupeKey(url) {
     try { const u = new URL(url); return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search + u.hash; }
@@ -1425,10 +1463,16 @@
       removed.push({ url: it.url, host: it.host, title: it.textTitle, reason: paid.reason, count: 1 + it.alts.length });
       return false;
     });
+    // Food headlines get a marker, but only when most of the text's substance is about something else
+    // (in a recipe newsletter, marking every link as food would say nothing).
+    items.forEach((it) => { it.food = foodOf(it); });
+    const share = foodShare(text, items, sponsored);
+    const foodMarkers = share < 0.5;
+    items.forEach((it) => { it.foodMark = foodMarkers && it.food; });
     // Now that every link has a summary of its own, check those too: two links summed up alike are the same subject.
     const before = items.length;
     items = mergeSummaries(items, (it) => it.title).items;
-    if (items.length !== before) items.forEach(classify);
+    if (items.length !== before) items.forEach((it) => { classify(it); it.food = foodOf(it); it.foodMark = foodMarkers && it.food; });
     items.forEach((it) => {
       Object.assign(it, score(it, it.order, items.length, text.length));
       it.baseScore = it.score;
@@ -1459,6 +1503,9 @@
       social: items.filter((i) => i.social).length,
       fundraising: items.filter((i) => i.fundraising).length,
       selfPromo: items.filter((i) => i.selfPromo).length,
+      foodShare: Math.round(share * 100) / 100,
+      foodMarkers,
+      food: items.filter((i) => i.foodMark).length,
       removed,
       removedCount: removed.reduce((n, r) => n + r.count, 0),
       sender: { sources: [...sender.sources], names: sender.names },
@@ -1480,7 +1527,7 @@
     return parts.map(([h, l]) => head(h) + block(l)).join(gap);
   }
   // The user's own mark on a link, when the page passes one in (interest: "yes" | "no").
-  const userMark = (it) => (it.interest === "yes" ? " [interesting]" : it.interest === "no" ? " [not for me]" : "");
+  const userMark = (it) => (it.foodMark ? " [food]" : "") + (it.interest === "yes" ? " [interesting]" : it.interest === "no" ? " [not for me]" : "");
   /** The "Arguments in the text" part that opens a copied list, when there are any. */
   function argsBlock(opts, head, line, sep) {
     const args = (opts && opts.arguments) || [];
@@ -1499,5 +1546,5 @@
   }
 
 
-  return { condense, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, isFoodText, foodOf, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
