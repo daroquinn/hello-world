@@ -701,6 +701,11 @@
 
   /** A descriptive fallback title (used until, or instead of, Claude's): the kind of destination plus its topic. */
   function describeTitle(item) {
+    if (item.citation) {
+      const topic = (item.pageTitle || item.textTitle || item.citation.label || item.citation.text || "").replace(/\s+/g, " ").trim();
+      const label = CITE_KIND[item.citation.kind] || "Reference";
+      return withWhen(topic.toLowerCase().startsWith(label.toLowerCase()) ? topic : label + ": " + clip(topic, 90), item);
+    }
     const kind = kindOf(item.destination);
     let topic = (item.pageTitle || item.textTitle || "").replace(/\s+/g, " ").trim();
     for (let i = 0; i < 3; i++) topic = topic.replace(LEAD, "").replace(TAIL, "").trim();
@@ -729,12 +734,13 @@
     let u; try { u = new URL(item.url); } catch (_) { return "not a web address"; }
     if (!/^https?:$/.test(u.protocol)) return "not a web address";
     if (SHARE.test(item.url)) return "share button";
+    if (item.citation && /scholar\.google\./.test(u.hostname)) return "a search for a reference, not a page";
     if (ACTION_URL.test(u.pathname + u.search)) return "opening it could change an account or subscription";
     return "";
   }
 
   /** A plain description of where the link goes, with any random-looking IDs scrubbed out. */
-  function destinationOf(item) { return scrubNoise(destinationRaw(item)); }
+  function destinationOf(item) { return item.citation ? citationDestination(item) : scrubNoise(destinationRaw(item)); }
   function destinationRaw(item) {
     const u = new URL(item.url), h = item.host.replace(/^www\./, "");
     const segs = u.pathname.split("/").filter(Boolean).map((x) => safeDecode(x).toLowerCase());
@@ -822,7 +828,8 @@
     if (item.anchorUseful) add(4);
     if (item.inHeading) add(6, "headline");
     if (total > 3) { const b = Math.round(6 * (1 - idx / (total - 1))); if (b >= 4) add(b, "early in the text"); }
-    if (item.start > textLen * 0.85 && s <= 50 && total > 3) add(-6, "in the footer");
+    if (item.citation) add(4, item.mentions > 1 ? "cited " + item.mentions + "×" : "reference");
+    else if (item.start > textLen * 0.85 && s <= 50 && total > 3) add(-6, "in the footer");
     const setAside = item.marketing || item.fundraising || item.selfPromo;
     if (item.social && !setAside) {
       why.unshift(item.social.reason);
@@ -1322,7 +1329,7 @@
     const headings = findHeadings(text);
     const skip = sponsorLines(text, headings);
     const shown = [];
-    for (const it of items || []) for (const x of [it.textTitle, it.descBase, it.context, it.anchor]) if (x) shown.push(bodyWords(x));
+    for (const it of items || []) for (const x of [it.textTitle, it.descBase, it.context, it.anchor, it.citation && it.citation.text]) if (x) shown.push(bodyWords(x));
     for (const a of args || []) for (const x of [a.summary, a.support, a.quote]) if (x) shown.push(bodyWords(x));
     const covered = (words) => shown.some((w) => w.length && bodySimilarity(w, words) > BODY_DUPLICATE);
     const lines = text.split("\n");
@@ -1394,6 +1401,137 @@
     return all ? food / all : 0;
   }
 
+  // ---------- references and citations ----------
+  const REF_HEADING = /^\s*(?:#{1,6}\s*)?(?:\*\*)?(references?|bibliography|works cited|sources|citations|further reading|reading list|literature cited|notes|footnotes|endnotes)(?:\*\*)?\s*:?\s*$/i;
+  const MONTHS_DAYS = /^(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|monday|tuesday|wednesday|thursday|friday|saturday|sunday|spring|summer|fall|autumn|winter|in|since|by|from|until|through|fy|q[1-4]|est|founded|updated|edited|revised|circa|ca|c|vol|no|version|copyright|from|as of|the|a|an|and|or|see|also|e\.g|i\.e)$/i;
+  const SCHOLAR = (q) => "https://scholar.google.com/scholar?q=" + encodeURIComponent(q.replace(/\s+/g, " ").trim().slice(0, 220));
+  // Identifiers that point at one publication or record: [kind, pattern, url from the match, label].
+  const CITE_IDS = [
+    ["doi", /\b(?:doi:\s*)?(10\.\d{4,9}\/[^\s"<>,;]+[^\s"<>,;.)\]])/gi, (m) => "https://doi.org/" + m[1], (m) => "DOI " + m[1]],
+    ["arxiv", /\barXiv:\s*(\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+(?:\.[A-Z]{2})?\/\d{7}(?:v\d+)?)\b/gi, (m) => "https://arxiv.org/abs/" + m[1], (m) => "arXiv " + m[1]],
+    ["pmid", /\bPMID:?\s*(\d{5,9})\b/g, (m) => "https://pubmed.ncbi.nlm.nih.gov/" + m[1] + "/", (m) => "PMID " + m[1]],
+    ["pmcid", /\b(PMC\d{5,8})\b/g, (m) => "https://www.ncbi.nlm.nih.gov/pmc/articles/" + m[1] + "/", (m) => m[1]],
+    ["isbn", /\bISBN(?:-1[03])?:?\s*((?:97[89][-\s]?)?\d{1,5}[-\s]?\d{1,7}[-\s]?\d{1,7}[-\s]?[\dX])\b/gi, (m) => "https://openlibrary.org/isbn/" + m[1].replace(/[-\s]/g, ""), (m) => "ISBN " + m[1].replace(/\s/g, "-")],
+    ["rfc", /\bRFC\s?(\d{3,5})\b/g, (m) => "https://www.rfc-editor.org/rfc/rfc" + m[1], (m) => "RFC " + m[1]],
+    ["cve", /\b(CVE-\d{4}-\d{4,7})\b/gi, (m) => "https://www.cve.org/CVERecord?id=" + m[1].toUpperCase(), (m) => m[1].toUpperCase()],
+  ];
+  const AUTHORISH = (seg) => /\bet al\b|&|\band\b.*,|^[\p{Lu}][\p{L}'’-]+,\s*(?:[\p{Lu}]\.\s*)+/u.test(seg) || /^(?:[\p{Lu}]\.\s*)+[\p{Lu}][\p{L}'’-]+(?:,|$)/u.test(seg) || /^[\p{Lu}][\p{L}'’-]+,\s+[\p{Lu}][\p{L}'’.-]+(?:\s+[\p{Lu}]\.)*$/u.test(seg);
+  /** The title inside a reference-list entry: quoted or italic text, or the first sentence-like part that isn't the authors or the year. */
+  function citationTitle(entry) {
+    const q = entry.match(/[“"]([^”"]{8,200})[”"]/) || entry.match(/(?:^|\s)[*_]([^*_]{8,200})[*_](?=[\s.,;:]|$)/);
+    if (q) return tidy(q[1]).replace(/[.,]$/, "");
+    const body = entry.replace(/^\s*(?:\[\d+\]|\d+[.)])\s*/, "").replace(/\b(?:https?:\/\/|www\.)\S+/g, "").replace(/\b(?:doi:\s*)?10\.\d{4,9}\/\S+/gi, "");
+    const parts = body.split(/(?<=[.?!])\s+(?=[\p{Lu}\d“"(])|\s*\(\s*(?:19|20)\d{2}[a-z]?\s*\)\.?\s*/u).map((x) => tidy(x).replace(/[.,]$/, "")).filter(Boolean);
+    const pick = parts.find((x) => x.split(/\s+/).length >= 3 && !AUTHORISH(x) && !/^(?:19|20)\d{2}[a-z]?$/.test(x) && !/^(?:in|vol|pp?|retrieved|available|accessed)\b/i.test(x));
+    return clip(pick || tidy(body), 140);
+  }
+  const surnamesOf = (entry) => (entry.match(/[\p{Lu}][\p{Ll}'’-]{1,}(?=,|\s+(?:[\p{Lu}]\.|et al|and|&))/gu) || []).map((x) => x.toLowerCase());
+  const yearOf = (entry) => { const m = entry.match(/\b((?:19|20)\d{2})[a-z]?\b/); return m ? m[1] : ""; };
+  const looksLikeCitation = (line) => /\b(?:19|20)\d{2}[a-z]?\b/.test(line) && (/[“"][^”"]{8,}[”"]|\bet al\b|\b(?:journal|proceedings|press|vol\.|pp\.|doi|university|conference|review|quarterly)\b/i.test(line) || AUTHORISH(line.replace(/^\s*(?:\[\d+\]|\d+[.)])\s*/, "")));
+
+  /**
+   * References and citations in the text that have no web link of their own, as link-like entries for the ranked list:
+   * reference-list entries (under "References", "Bibliography", "Sources"… or numbered like "[3] Smith, J. (2021)…"),
+   * identifiers (DOI, arXiv, PMID, PMCID, ISBN, RFC, CVE), and in-text citations ("(Smith et al., 2023)", "[3]"), which
+   * count as further mentions of the matching reference. Entries with no identifier open a Google Scholar search.
+   * links: the real links already found (their spans are skipped).
+   */
+  function findCitations(text, links) {
+    const out = [];
+    const taken = (a, b) => links.some((l) => a < l.end && b > l.start) || out.some((o) => a < o.end && b > o.start);
+    const lines = text.split("\n");
+    const starts = []; { let p = 0; for (const l of lines) { starts.push(p); p += l.length + 1; } }
+    const idIn = (str) => {
+      for (const [kind, re, url, label] of CITE_IDS) { re.lastIndex = 0; const m = re.exec(str); if (m) return { kind, url: url(m), label: label(m) }; }
+      return null;
+    };
+    // 1. Reference-list entries.
+    const refs = [];
+    let inRefs = false, refKind = "", blank = 0;
+    lines.forEach((line, ln) => {
+      const t = line.trim();
+      const h = t.match(REF_HEADING);
+      if (h) { inRefs = true; refKind = h[1].toLowerCase(); blank = 0; return; }
+      if (!t) { if (inRefs && ++blank >= 2) inRefs = false; return; }
+      if (/^#{1,6}\s/.test(t)) { inRefs = false; return; }
+      blank = 0;
+      const numbered = t.match(/^\s*(?:\[(\d+)\]|(\d+)[.)])\s+(.*)$/);
+      const strictSection = /^(?:notes|footnotes|endnotes)$/.test(refKind);
+      const isRef = (inRefs && t.split(/\s+/).length >= 4 && (!strictSection || looksLikeCitation(t))) || (numbered && looksLikeCitation(numbered[3]));
+      if (!isRef) return;
+      const s0 = starts[ln] + line.indexOf(t), e0 = s0 + t.length;
+      const num = numbered ? Number(numbered[1] || numbered[2]) : null;
+      if (taken(s0, e0)) { refs.push({ num, text: t, url: null, surnames: surnamesOf(t), year: yearOf(t) }); return; } // it has a real link
+      const id = idIn(t);
+      const entry = t.replace(/^\s*(?:\[\d+\]|\d+[.)])\s*/, "").replace(/^[-*•]\s+/, "");
+      const title = citationTitle(entry);
+      const url = id ? id.url : SCHOLAR(entry.replace(/\b(?:19|20)\d{2}\b.*$/, (y) => y.slice(0, 4)).slice(0, 160) + " " + title);
+      refs.push({ num, text: entry, url, surnames: surnamesOf(entry), year: yearOf(entry) });
+      out.push({ raw: url, anchor: title, start: s0, end: e0, ctx: "", citation: { kind: id ? id.kind : "ref", text: entry, label: id ? id.label : "" } });
+    });
+    // 2. Identifiers in running text.
+    for (const [kind, re, url, label] of CITE_IDS) {
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(text))) {
+        const a = m.index, b = m.index + m[0].length;
+        if (taken(a, b)) continue;
+        // Skip identifiers that are part of a web address ("doi.org/10…" is already a link).
+        if (/[\w./-]$/.test(text.slice(Math.max(0, a - 1), a)) && kind === "doi") continue;
+        out.push({ raw: url(m), anchor: label(m), start: a, end: b, citation: { kind, text: m[0], label: label(m) } });
+      }
+    }
+    // 3. In-text citations: "(Smith et al., 2023)", "Smith and Lee (2021)", "[3]".
+    const authorYear = /\(([^()\n]{3,160}?(?:19|20)\d{2}[a-z]?[^()\n]{0,40})\)/g;
+    let m;
+    while ((m = authorYear.exec(text))) {
+      for (const part of m[1].split(/\s*;\s*/)) {
+        const c = part.match(/^(?:see |e\.g\.,? |cf\.? )?([\p{Lu}][\p{L}'’-]+)(?:\s+et al\.?|\s+(?:and|&)\s+[\p{Lu}][\p{L}'’-]+)?,?\s+((?:19|20)\d{2})[a-z]?(?:,\s*p+\.\s*[\d–-]+)?$/u);
+        if (!c || MONTHS_DAYS.test(c[1])) continue;
+        addCite(c[1], c[2], m.index, m.index + m[0].length, part);
+      }
+    }
+    const narrative = /\b([\p{Lu}][\p{L}'’-]+)(?:\s+et al\.?|\s+(?:and|&)\s+[\p{Lu}][\p{L}'’-]+)?\s+\(((?:19|20)\d{2})[a-z]?\)/gu;
+    while ((m = narrative.exec(text))) if (!MONTHS_DAYS.test(m[1])) addCite(m[1], m[2], m.index, m.index + m[0].length, m[0].replace(/[()]/g, ""));
+    if (refs.some((r) => r.num)) {
+      const nums = /\[(\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)\](?!\()/g;
+      while ((m = nums.exec(text))) {
+        const a = m.index, b = a + m[0].length;
+        if (out.some((o) => o.citation.kind !== "intext" && a >= o.start && a < o.end)) continue; // the entry's own number
+        const ids = [];
+        for (const piece of m[1].split(/\s*,\s*/)) {
+          const r = piece.match(/^(\d+)\s*[–-]\s*(\d+)$/);
+          if (r) for (let k = +r[1]; k <= +r[2] && k - +r[1] < 30; k++) ids.push(k); else ids.push(+piece);
+        }
+        for (const k of ids) {
+          const ref = refs.find((x) => x.num === k);
+          if (ref && ref.url) out.push({ raw: ref.url, anchor: m[0], start: a, end: b, citation: { kind: "intext", text: m[0], label: "" } });
+        }
+      }
+    }
+    function addCite(surname, year, a, b, label) {
+      if (taken(a, b)) return;
+      const ref = refs.find((r) => r.year === year && r.surnames.includes(surname.toLowerCase()));
+      if (ref && !ref.url) return; // the reference has a real link; its mention is in the text already
+      const url = ref ? ref.url : SCHOLAR(label.replace(/\bet al\.?/, "") + " " + year);
+      out.push({ raw: url, anchor: text.slice(a, b).replace(/^\(|\)$/g, ""), start: a, end: b, citation: { kind: ref ? "intext" : "ref", text: tidy(label), label: "" } });
+    }
+    return out.sort((x, y) => x.start - y.start);
+  }
+  const CITE_KIND = { ref: "Reference", doi: "Paper", arxiv: "arXiv paper", pmid: "PubMed paper", pmcid: "PubMed Central paper", isbn: "Book", rfc: "RFC", cve: "Vulnerability record", intext: "Reference" };
+  function citationDestination(item) {
+    const c = item.citation, full = clip(c.text, 160);
+    switch (c.kind) {
+      case "doi": return "Publication by its " + c.label + ", resolved at doi.org.";
+      case "arxiv": return "Paper on arXiv (" + c.label + ").";
+      case "pmid": case "pmcid": return "Medical paper record on PubMed (" + c.label + ").";
+      case "isbn": return "Book record on Open Library (" + c.label + ").";
+      case "rfc": return "Internet standard " + c.label + " at the RFC Editor.";
+      case "cve": return "Security vulnerability record " + c.label + " at cve.org.";
+      default: return "Reference with no link in the text: “" + full + "”. Opens a Google Scholar search for it.";
+    }
+  }
+
   // ---------- main ----------
   function dedupeKey(url) {
     try { const u = new URL(url); return u.hostname.replace(/^www\./, "") + u.pathname.replace(/\/+$/, "") + u.search + u.hash; }
@@ -1404,7 +1542,9 @@
   function condense(input, opts) {
     opts = opts || {};
     const text = looksLikeHtml(input) ? htmlToText(input) : input;
-    const links = findLinks(text);
+    const realLinks = findLinks(text);
+    // References and citations become entries too (with a link built from their identifier, or a search).
+    const links = realLinks.concat(findCitations(text, realLinks)).sort((a, b) => a.start - b.start);
     const byKey = new Map();
     const nl = []; for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) nl.push(i);
     const lineOf = (pos) => { let lo = 0, hi = nl.length; while (lo < hi) { const m = (lo + hi) >> 1; if (nl[m] < pos) lo = m + 1; else hi = m; } return lo; };
@@ -1414,8 +1554,10 @@
       if (!c.ok) return;
       const key = dedupeKey(c.url);
       const head = headings.get(lineOf(l.start));
-      let ctx = contextFor(text, l, links).replace(/^#{1,6}\s+/, "");
-      let anchorUseful = !!l.anchor && !GENERIC_ANCHOR.test(l.anchor) && !isUrlish(l.anchor);
+      let ctx = (l.ctx !== undefined ? l.ctx : contextFor(text, l, links)).replace(/^#{1,6}\s+/, "");
+      // An in-text citation ("[2]", "Smith et al., 2023") keeps its words in the sentence but doesn't name the reference.
+      const naming = !(l.citation && l.citation.kind === "intext");
+      let anchorUseful = naming && !!l.anchor && !GENERIC_ANCHOR.test(l.anchor) && !isUrlish(l.anchor);
       if (head) {
         // A link inside a heading is named by the heading and described by the note under it.
         if (!anchorUseful && head.title && !GENERIC_ANCHOR.test(head.title) && !isUrlish(head.title)) { l = Object.assign({}, l, { anchor: head.title }); anchorUseful = true; }
@@ -1427,6 +1569,7 @@
         byKey.set(key, it);
       }
       it.mentions++;
+      if (l.citation && (!it.citation || it.citation.kind === "intext")) it.citation = l.citation;
       it.said.push(ctx, l.anchor || "");
       it.lines.push(lineOf(l.start));
       c.removed.forEach((r) => { if (!it.removed.includes(r)) it.removed.push(r); });
@@ -1434,7 +1577,7 @@
       c.via.forEach((v) => { if (!it.via.includes(v)) it.via.push(v); });
       it.unwrapped = it.unwrapped || c.unwrapped;
       if (anchorUseful && (!it.anchorUseful || l.anchor.length > it.anchor.length)) { it.anchor = l.anchor; it.anchorUseful = true; }
-      else if (!it.anchor && l.anchor) it.anchor = l.anchor;
+      else if (!it.anchor && l.anchor && naming) it.anchor = l.anchor;
       if (head) { it.inHeading = true; if (head.title) it.headingTitle = head.title; }
       if (head && head.note) { if (!it.headingNote) { it.context = ctx; it.headingNote = true; } }
       else if (!it.headingNote && ctx.length > it.context.length) it.context = ctx;
@@ -1616,5 +1759,5 @@
   }
 
 
-  return { condense, otherInfoOf, isFoodText, foodOf, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, findCitations, citationTitle, otherInfoOf, isFoodText, foodOf, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

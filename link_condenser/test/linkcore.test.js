@@ -741,3 +741,22 @@ Unsubscribe https://platformweekly.dev/unsubscribe`;
   const plain = L.toPlain(items, { info });
   assert.match(plain, /\n\nOTHER INFORMATION IN THE TEXT\n\n- Our offsite is March 5 in Lisbon\.\n- Office notes: The office is closed/);
 });
+
+test("references and citations become rated entries", () => {
+  const t = require("fs").readFileSync(require("path").join(__dirname, "cite-sample.txt"), "utf8");
+  const { items } = L.condense(t);
+  const by = (re) => items.find((i) => re.test(i.title));
+  const memcache = by(/Scaling Memcache/);
+  assert.ok(memcache, "reference-list entry without a link gets an entry");
+  assert.equal(memcache.mentions, 2, "in-text (Nishtala et al., 2013) merges with [1]");
+  assert.match(memcache.url, /scholar\.google\.com\/scholar\?q=/);
+  const fifo = by(/FIFO queues/);
+  assert.equal(fifo.url, "https://doi.org/10.1145/3600006.3613147");
+  assert.equal(fifo.mentions, 2, "[2] counts as a citation of the DOI reference");
+  assert.ok(by(/Designing Data-Intensive Applications/));
+  assert.ok(items.some((i) => /rfc9110/i.test(i.url)), "RFC identifier in running text");
+  assert.ok(items.some((i) => /CVE-2024-3094/.test(i.url)), "CVE identifier in running text");
+  assert.ok(items.some((i) => /arxiv\.org\/abs\/2301\.04589/.test(i.url)), "arXiv identifier");
+  assert.ok(!items.some((i) => /March 2025/.test(i.title)), "a dated aside is not a citation");
+  assert.ok(items.every((i) => !/\s,|\s\./.test(i.title)), "titles keep the cited words");
+});
