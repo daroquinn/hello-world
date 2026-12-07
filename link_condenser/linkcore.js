@@ -702,7 +702,10 @@
   /** A descriptive fallback title (used until, or instead of, Claude's): the kind of destination plus its topic. */
   function describeTitle(item) {
     if (item.citation) {
-      const topic = (item.pageTitle || item.textTitle || item.citation.label || item.citation.text || "").replace(/\s+/g, " ").trim();
+      const c = item.citation;
+      // An identifier in running text ("RFC 9110", "arXiv 2301.04589") is its own best name.
+      if (c.label && !item.pageTitle && item.anchor === c.label) return withWhen(c.label, item);
+      const topic = (item.pageTitle || item.textTitle || c.label || c.text || "").replace(/\s+/g, " ").trim();
       const label = CITE_KIND[item.citation.kind] || "Reference";
       return withWhen(topic.toLowerCase().startsWith(label.toLowerCase()) ? topic : label + ": " + clip(topic, 90), item);
     }
@@ -813,7 +816,7 @@
     const add = (n, r) => { s += n; if (r) why.push(r); };
     const sm = ctx.match(STRONG); if (sm) add(20, "“" + sm[0] + "”");
     const mm = ctx.match(MEDIUM); if (mm && !sm) add(10, "“" + mm[0] + "”"); else if (mm) add(5);
-    if (item.mentions > 1) add(Math.min(3, item.mentions - 1) * 8, "mentioned " + item.mentions + "×");
+    if (item.mentions > 1) add(Math.min(3, item.mentions - 1) * 8, item.citation ? "" : "mentioned " + item.mentions + "×");
     const neg = ctx.match(NEG_CTX);
     if (NEG_PATH.test(path + u.search)) add(-35, "account or legal page");
     else if (neg && !(item.social && /^(?:follow us|like us on)$/i.test(neg[0]))) add(-25, "“" + neg[0] + "”");
@@ -1514,7 +1517,7 @@
       const ref = refs.find((r) => r.year === year && r.surnames.includes(surname.toLowerCase()));
       if (ref && !ref.url) return; // the reference has a real link; its mention is in the text already
       const url = ref ? ref.url : SCHOLAR(label.replace(/\bet al\.?/, "") + " " + year);
-      out.push({ raw: url, anchor: text.slice(a, b).replace(/^\(|\)$/g, ""), start: a, end: b, citation: { kind: ref ? "intext" : "ref", text: tidy(label), label: "" } });
+      out.push({ raw: url, anchor: text.slice(a, b), start: a, end: b, citation: { kind: ref ? "intext" : "ref", text: tidy(label), label: "" } });
     }
     return out.sort((x, y) => x.start - y.start);
   }
