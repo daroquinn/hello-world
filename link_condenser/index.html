@@ -126,6 +126,8 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
 .sc{font-weight:800;font-size:15px;color:var(--c);font-variant-numeric:tabular-nums;padding-top:2px}
 .t3 .sc{color:var(--mute)}
 .linkish{border:0;background:none;padding:0 2px;min-height:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
+.acts{display:inline-flex;gap:8px;align-items:center;flex-wrap:nowrap}
+.unmerge{font-size:12px;margin-left:2px}
 .copyu{min-height:32px;padding:0 10px;font-size:13px;font-weight:500}
 .vote{display:inline-flex;gap:0;border:1px solid var(--rule);border-radius:999px;overflow:hidden}
 .vote button{min-height:32px;padding:0 10px;font-size:13px;font-weight:500;border:0;border-radius:0;background:transparent}
@@ -141,6 +143,16 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
 .how h3{font-size:16px;margin:0 0 4px}
 .how p{margin:0;color:var(--mute);font-size:15px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}textarea{min-height:200px}}
+@media(max-width:600px){
+.dest,.ctx{font-size:14px;line-height:1.45}
+.meta{gap:4px 6px;font-size:12px}
+.meta .chip{border:0;padding:0;white-space:normal}
+.meta .chip+.chip::before{content:"· ";color:var(--grey)}
+.acts{flex-basis:100%;gap:6px;margin-top:2px}
+.copyu,.vote button{min-height:36px;padding:0 9px}
+.totop{padding:0;width:44px;height:44px;justify-content:center;font-size:18px}
+.totop .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 @media(max-width:600px){.st,.tier,.empty{padding-left:52px}.st::before,.tier::before,.empty::before{left:15px}.dot{left:3px;width:32px;height:32px;border-width:4px;font-size:13px}.ttl{font-size:16px}.thumb{width:92px}}
 @media(prefers-reduced-motion:no-preference){.st{animation:in .28s ease-out both}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
 .totop{position:fixed;right:max(16px,2vw);bottom:max(16px,2vw);z-index:20;display:flex;align-items:center;gap:6px;padding:10px 16px;border:1px solid var(--rule);border-radius:999px;background:var(--panel);color:var(--ink);font:600 14px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 4px 14px rgb(0 0 0/.15)}
@@ -230,7 +242,7 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       <div><h3>Headings</h3><p>When a link sits in a heading (larger text in a pasted page, a # line, a line underlined with === or ---, or an ALL-CAPS line after a blank line), the heading names it and the smaller text directly under it describes it. Text below that is the same size or larger is not used.</p></div>
       <div><h3>Duplicates</h3><p>The same address after cleaning counts once. Links that share a name are assumed to be duplicates too: the clearest address is kept (not a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across lines, so two links in one sentence stay separate.</p></div>
       <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
-      <div><h3>How interest is scored</h3><p>Links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) are not ranked down; they go in the collapsed “Self-promotion &amp; newsletters” section. Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) and plugs for the sender's own podcasts or newsletters (worked out from the From: line, the unsubscribe and “view in browser” links, the site most links point to, and the copyright line) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links. Ads (ad networks, ad clicks, paid campaigns) and sponsored or paid content (a “Sponsored” or “Together with …” section, or a link tagged sponsored, #ad, “paid post”, “brought to you by”) are removed from the list entirely; a closed note above the list says what was removed.</p></div>
+      <div><h3>How interest is scored</h3><p>Links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) are not ranked down; they go in the collapsed “Self-promotion, newsletters &amp; social” section. Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns), pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) and plugs for the sender's own podcasts or newsletters (worked out from the From: line, the unsubscribe and “view in browser” links, the site most links point to, and the copyright line) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, app-store and footer links. Ads (ad networks, ad clicks, paid campaigns) and sponsored or paid content (a “Sponsored” or “Together with …” section, or a link tagged sponsored, #ad, “paid post”, “brought to you by”) are removed from the list entirely; a closed note above the list says what was removed.</p></div>
     </div>
   </div>
 </main>
@@ -292,15 +304,28 @@ function saveMarks() {
   if (keys.length > 2000) keys.slice(0, keys.length - 2000).forEach((k) => delete marks[k]);
   try { localStorage.setItem(VOTE_KEY, JSON.stringify(marks)); } catch (_) {}
 }
+// Links the reader said are not duplicates ("Unmerge"): pairs of clean addresses, kept on this device
+// and never merged again, in this list or any later one.
+const APART_KEY = "link-condenser-apart";
+let apart = [];
+try { apart = (JSON.parse(localStorage.getItem(APART_KEY) || "[]") || []).filter((p) => Array.isArray(p) && p.length >= 2); } catch (_) { apart = []; }
+function saveApart() {
+  if (apart.length > 1000) apart = apart.slice(-1000);
+  try { localStorage.setItem(APART_KEY, JSON.stringify(apart)); } catch (_) {}
+}
+const keepApart = () => apart.map((p) => [p[0], p[1]]);
 function feedback() {
   const list = Object.values(marks);
   return list.length ? { model: LinkCore.buildFeedback(list), marks } : null;
 }
 function showLearn(msg) {
-  const n = Object.keys(marks).length;
-  $("learnText").textContent = msg || (n ? `Ranking learns from your ${plural(n, "mark")}: links like the ones you found interesting move up, and ones like those you passed on move down.` : "");
-  $("fbNote").hidden = !n && !msg;
-  $("fbForget").hidden = !n;
+  const n = Object.keys(marks).length, u = apart.length;
+  const parts = [];
+  if (n) parts.push(`Ranking learns from your ${plural(n, "mark")}: links like the ones you found interesting move up, and ones like those you passed on move down.`);
+  if (u) parts.push(`${plural(u, "pair")} of links you unmerged ${u === 1 ? "is" : "are"} kept apart.`);
+  $("learnText").textContent = msg || parts.join(" ");
+  $("fbNote").hidden = !parts.length && !msg;
+  $("fbForget").hidden = !n && !u;
 }
 
 const aiTitles = new Map();
@@ -352,7 +377,7 @@ function drawArgs() {
 const aiSame = [];
 function mergeBySummary() {
   if (!items.length || !lastStats) { drawStats(); return; }
-  items = LinkCore.mergeSummaries(items, displayTitle, { sameAs: aiSame }).items;
+  items = LinkCore.mergeSummaries(items, displayTitle, { sameAs: aiSame, keepApart: keepApart() }).items;
   // A summary (Claude's title, or one built from the linked page's own title) that mentions a newsletter
   // moves that link into the collapsed self-promotion and newsletters section.
   items = LinkCore.sectionBySummary(items, displayTitle);
@@ -375,8 +400,9 @@ function drawStats() {
   $("removedSum").textContent = gone.length ? `${plural(s.removedCount, "ad or sponsored link")} removed` : "";
   $("removedList").innerHTML = gone.map((g) => `<li>${esc(g.title || g.host)} <span>(${esc(g.host.replace(/^www\./, ""))}: ${esc(g.reason)})</span></li>`).join("");
 }
-function altLines(it) {
-  const by = (why) => it.alts.filter((a) => (it.altWhy[a] || "name") === why).map((a) => esc(shortUrl(a))).join(", ");
+function altLines(it, i) {
+  const by = (why) => it.alts.filter((a) => (it.altWhy[a] || "name") === why)
+    .map((a) => `${esc(shortUrl(a))} <button type="button" class="linkish unmerge" data-i="${i}" data-alt="${esc(a)}" aria-label="${esc("Unmerge " + shortUrl(a) + ": it is not a duplicate")}">Unmerge</button>`).join(", ");
   const name = by("name"), desc = by("description"), sum = by("summary");
   return (name ? `<p class="alts">Also linked under the same name: ${name}</p>` : "") +
     (desc ? `<p class="alts">Also linked with a near-identical description: ${desc}</p>` : "") +
@@ -400,13 +426,13 @@ function render() {
   // (Only then is the text read twice.)
   let pre = null;
   if (Object.values(marks).some((m) => !m.f.length)) {
-    pre = LinkCore.condense(value);
+    pre = LinkCore.condense(value, { keepApart: keepApart() });
     let filled = false;
     for (const it of pre.items) { const m = marks[it.url]; if (m && !m.f.length) { m.f = LinkCore.featuresOf(it); filled = true; } }
     if (filled) saveMarks();
   }
   const fb = feedback();
-  const r = fb ? LinkCore.condense(value, { feedback: fb }) : pre || LinkCore.condense(value);
+  const r = fb ? LinkCore.condense(value, { feedback: fb, keepApart: keepApart() }) : pre || LinkCore.condense(value, { keepApart: keepApart() });
   $("fbRerank").hidden = true;
   showLearn();
   items = r.items;
@@ -460,12 +486,12 @@ function drawList(animate) {
       <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc("Link text: " + it.textTitle)}">${food ? `<span class="food" role="img" aria-label="About food" title="About food or drink, a place that serves it, or food rules. Marked because most of this text is about other things.">🥪</span> ` : ""}${esc(displayTitle(it))}</a>
       <span class="sc" title="${esc("Interest score out of 100" + (it.learned ? " (" + (it.learned > 0 ? "+" : "") + it.learned + " from your marks)" : ""))}">${it.score}</span>
       ${thumbHtml(it)}
-      <p class="dest"><b>Goes to</b> ${esc(it.destination)}</p>
+      <p class="dest"${it.citation && it.citation.kind !== "intext" && it.citation.text ? ` title="${esc(it.citation.text)}"` : ""}><b>Goes to</b> ${esc(it.destination)}</p>
       ${descShown(it) ? `<p class="ctx">${esc(descShown(it))}</p>` : ""}
-      ${altLines(it)}
+      ${altLines(it, i)}
       <div class="meta"><span class="url">${esc(shortUrl(it.url))}</span>${chips.join("")}
-        <button type="button" class="copyu" data-i="${i}" aria-label="Copy ${label}link ${n}">Copy link</button>
-        <span class="vote" role="group" aria-label="Was ${label}link ${n} of interest?"><button type="button" class="yes" data-vote="yes" data-i="${i}" aria-pressed="${v === "yes"}">Interesting</button><button type="button" class="no" data-vote="no" data-i="${i}" aria-pressed="${v === "no"}">Not for me</button></span></div>
+        <span class="acts"><button type="button" class="copyu" data-i="${i}" aria-label="Copy ${label}link ${n}">Copy link</button>
+        <span class="vote" role="group" aria-label="Was ${label}link ${n} of interest?"><button type="button" class="yes" data-vote="yes" data-i="${i}" aria-pressed="${v === "yes"}">Interesting</button><button type="button" class="no" data-vote="no" data-i="${i}" aria-pressed="${v === "no"}">Not for me</button></span></span></div>
     </li>`;
     html[sec] += entry;
   });
@@ -853,6 +879,16 @@ $("copy").addEventListener("click", () => {
 for (const el of [list, $("mktList"), $("promoList")]) el.addEventListener("click", (e) => {
   const b = e.target.closest(".copyu");
   if (b) copyText(items[+b.dataset.i].url, "Copied clean " + b.getAttribute("aria-label").replace(/^Copy /, "") + ".");
+  const ub = e.target.closest(".unmerge");
+  if (ub) {
+    const it = items[+ub.dataset.i];
+    // Remembered, so these two are never merged again; the list is rebuilt right away to split them.
+    apart.push([it.url, ub.dataset.alt, Date.now()]);
+    saveApart();
+    render();
+    showLearn("Unmerged. Those two links will be kept apart from now on.");
+    return;
+  }
   const vb = e.target.closest("[data-vote]");
   if (vb) {
     const it = items[+vb.dataset.i], want = vb.dataset.vote;
@@ -873,9 +909,10 @@ for (const el of [list, $("mktList"), $("promoList")]) el.addEventListener("clic
 $("fbRerank").addEventListener("click", () => render());
 $("fbForget").addEventListener("click", () => {
   marks = {};
-  try { localStorage.removeItem(VOTE_KEY); } catch (_) {}
+  apart = [];
+  try { localStorage.removeItem(VOTE_KEY); localStorage.removeItem(APART_KEY); } catch (_) {}
   render();
-  showLearn("Your marks are forgotten; ranking is back to the text alone.");
+  showLearn("Your marks and unmerges are forgotten; ranking is back to the text alone.");
 });
 
 let saved = null;
@@ -889,11 +926,20 @@ probePreviews();
 writeTitles(); // once at load; the same text replays Claude's cached answer instead of asking again
 }
 </script>
-<button type="button" class="totop" id="toTop" hidden aria-label="Scroll to top"><span aria-hidden="true">↑</span> Top</button>
+<button type="button" class="totop" id="toTop" hidden aria-label="Scroll to top"><span aria-hidden="true">↑</span><span class="lbl" aria-hidden="true">Top</span></button>
 <script>
 (() => {
   const btn = document.getElementById("toTop");
-  const sync = () => { btn.hidden = window.scrollY < 600; };
+  // Shown once a screen or so down, and only while scrolling back up (or at the very end),
+  // so it doesn't sit on top of the buttons you are reading past.
+  let lastY = window.scrollY;
+  const sync = () => {
+    const y = window.scrollY, atEnd = y + innerHeight >= document.documentElement.scrollHeight - 4;
+    if (y < 600) btn.hidden = true;
+    else if (y < lastY - 2 || atEnd) btn.hidden = false;
+    else if (y > lastY + 2 && !btn.contains(document.activeElement)) btn.hidden = true;
+    lastY = y;
+  };
   addEventListener("scroll", sync, { passive: true }); sync();
   btn.addEventListener("click", () => {
     const smooth = matchMedia("(prefers-reduced-motion: no-preference)").matches;

@@ -1018,7 +1018,8 @@
   const detailIn = (d, text) => String(text || "").toLowerCase().includes(d.text.toLowerCase());
   /** Make sure an entry's description states every detail, adding the ones a cut (or a missing description) lost. */
   function keepDetails(it) {
-    const base = it.descBase || "";
+    // A reference-list entry with no sentence around it is described by the citation itself.
+    const base = it.descBase || (it.citation && it.citation.kind !== "intext" && it.citation.text ? clip(it.citation.text, 180) : "");
     const missing = it.details.filter((d) => !detailIn(d, base));
     it.description = !missing.length ? base : base ? base + " (" + missing.map((d) => d.text).join(", ") + ")" : missing.map((d) => d.text).join(" · ");
   }
@@ -1026,6 +1027,30 @@
   function datesDiffer(a, b) {
     const x = dateSet(a), y = dateSet(b);
     return x.length > 0 && y.length > 0 && !x.some((d) => y.includes(d));
+  }
+  /**
+   * The names and numbers that tell one listing from another: capitalised words that don't start a sentence
+   * ("Stripe", "Berlin") and numbers ("2", "v3"), lowercased. In a Title Case headline only the numbers count.
+   */
+  function namesOf(text) {
+    const out = new Set();
+    const chunks = String(text || "").replace(/\b(?:https?:\/\/|www\.)\S+/g, " ").split(/[.!?:;|()\[\]"“”]+(?:\s+|$)|\n|\s[—–-]\s|,\s/);
+    for (const chunk of chunks) {
+      const words = chunk.split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}$]+|[^\p{L}\p{N}]+$/gu, "").replace(/['’]s$/, "")).filter(Boolean);
+      const long = words.slice(1).filter((w) => w.length > 3 && /^\p{L}/u.test(w) && !MONTHS_DAYS.test(w));
+      const titleCase = long.length >= 3 && long.filter((w) => /^\p{Lu}/u.test(w)).length > long.length * 0.6;
+      words.forEach((w, i) => {
+        if (/\d/.test(w)) { out.add(w.toLowerCase()); return; }
+        if (i === 0 || titleCase || w.length < 2 || !/^\p{Lu}/u.test(w) || MONTHS_DAYS.test(w) || /^(?:I|OK|FAQ|PDF|URL)$/.test(w)) return;
+        out.add(w.toLowerCase());
+      });
+    }
+    return out;
+  }
+  /** Two descriptions name different things: each has a name or number the other lacks ("… at Stripe" / "… at Notion"). */
+  function namesDiffer(a, b) {
+    const x = namesOf(a), y = namesOf(b);
+    return [...x].some((w) => !y.has(w)) && [...y].some((w) => !x.has(w));
   }
   /** The date and time to show in a title: the first of each. */
   function whenOf(it) {
@@ -1178,6 +1203,16 @@
   }
 
   // Merging one assumed duplicate into the entry that is kept.
+  /**
+   * Pairs of addresses the reader said are not duplicates ([[urlA, urlB]], order free). Returns a test that two
+   * entries (with everything already merged into them) must be kept apart.
+   */
+  function apartTest(pairs) {
+    const set = new Set((pairs || []).map(([a, b]) => [a, b].sort().join("\n")));
+    if (!set.size) return () => false;
+    const urls = (it) => [it.url, ...(it.alts || [])];
+    return (x, y) => urls(x).some((a) => urls(y).some((b) => set.has([a, b].sort().join("\n"))));
+  }
   const better = (a, b) => (a.opaque !== b.opaque ? !a.opaque : a.unwrapped !== b.unwrapped ? !a.unwrapped : a.order < b.order);
   const absorb = (keep, drop, why) => {
     keep.alts.push(drop.url, ...drop.alts);
@@ -1240,6 +1275,7 @@
     };
     const same = new Map();
     for (const [a, b] of opts.sameAs || []) { same.set(b, a); }
+    const apart = apartTest(opts.keepApart);
     const urlsOf = (it) => [it.url, ...it.alts];
     // Words that only name the site or the kind of page ("YouTube video (youtube.com)") say nothing about the subject.
     const subject = (it) => {
@@ -1250,13 +1286,15 @@
       const words = subject(it);
       // Claude said this link covers the same subject as one already kept.
       const target = urlsOf(it).map((u) => same.get(u)).find(Boolean);
-      let hit = target ? out.findIndex((o) => urlsOf(o.it).includes(target)) : -1;
+      let hit = target ? out.findIndex((o) => urlsOf(o.it).includes(target) && !apart(o.it, it)) : -1;
       if (hit < 0 && words.length >= MIN_SUMMARY_WORDS) {
         hit = out.findIndex((o) => o.words.length >= MIN_SUMMARY_WORDS &&
           !o.it.lines.some((n) => it.lines.includes(n)) &&
           !datesDiffer(o.it, it) &&
           // Different sections (vendor markets vs. the rest) or set-aside status mean different things.
-          (o.it.section || "") === (it.section || "") && setAsideOf(o.it) === setAsideOf(it) &&
+          (o.it.section || "") === (it.section || "") && setAsideOf(o.it) === setAsideOf(it) && !apart(o.it, it) &&
+          !namesDiffer(titleOf(o.it), titleOf(it)) &&
+          !namesDiffer(o.it.descBase || o.it.context, it.descBase || it.context) &&
           bodySimilarity(o.words, words) > BODY_DUPLICATE);
       }
       if (hit >= 0) join(hit, it); else out.push({ it, words });
@@ -1523,7 +1561,7 @@
   }
   const CITE_KIND = { ref: "Reference", doi: "Paper", arxiv: "arXiv paper", pmid: "PubMed paper", pmcid: "PubMed Central paper", isbn: "Book", rfc: "RFC", cve: "Vulnerability record", intext: "Reference" };
   function citationDestination(item) {
-    const c = item.citation, full = clip(c.text, 160);
+    const c = item.citation;
     switch (c.kind) {
       case "doi": return "Publication by its " + c.label + ", resolved at doi.org.";
       case "arxiv": return "Paper on arXiv (" + c.label + ").";
@@ -1531,7 +1569,7 @@
       case "isbn": return "Book record on Open Library (" + c.label + ").";
       case "rfc": return "Internet standard " + c.label + " at the RFC Editor.";
       case "cve": return "Security vulnerability record " + c.label + " at cve.org.";
-      default: return "Reference with no link in the text: “" + full + "”. Opens a Google Scholar search for it.";
+      default: return "Google Scholar search (the reference has no link)";
     }
   }
 
@@ -1610,19 +1648,20 @@
 
     // Links that share a name are assumed to be the same thing: keep one, remember the others.
     const byName = new Map();
+    const apart = apartTest(opts.keepApart);
     let merged = [];
     for (const it of items) {
       const name = it.nameFrom === "fallback" ? "" : it.title.toLowerCase().replace(/…$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const prev = name.length >= 3 ? byName.get(name) : null;
       // A name taken from surrounding words only counts across lines: two links in one sentence share its words.
-      if (prev && !(it.nameFrom === "context" && prev.lines.some((n) => it.lines.includes(n)))) {
+      if (prev && !(it.nameFrom === "context" && prev.lines.some((n) => it.lines.includes(n))) && !apart(prev, it)) {
         const keep = better(prev, it) ? prev : it, drop = keep === prev ? it : prev;
         absorb(keep, drop, "name");
         if (keep !== prev) { merged[merged.indexOf(prev)] = keep; }
         byName.set(name, keep);
         continue;
       }
-      if (name.length >= 3) byName.set(name, it);
+      if (name.length >= 3 && !(prev && apart(prev, it))) byName.set(name, it);
       merged.push(it);
     }
 
@@ -1636,7 +1675,9 @@
           // The same sentence around two links on one line describes both of them; that isn't a duplicate.
           !k.it.lines.some((n) => it.lines.includes(n)) &&
           // Alike words but different dates (the March and the June meetup) are different things.
-          !datesDiffer(k.it, it) &&
+          !datesDiffer(k.it, it) && !apart(k.it, it) &&
+          // Alike words but different names or numbers (the Stripe and the Notion job) are different things.
+          !namesDiffer(k.it.descBase || k.it.context, it.descBase || it.context) &&
           bodySimilarity(k.words, words) > BODY_DUPLICATE);
       }
       if (hit < 0) { kept.push({ it, words }); continue; }
@@ -1681,7 +1722,7 @@
     items.forEach((it) => { it.foodMark = foodMarkers && it.food; });
     // Now that every link has a summary of its own, check those too: two links summed up alike are the same subject.
     const before = items.length;
-    items = mergeSummaries(items, (it) => it.title).items;
+    items = mergeSummaries(items, (it) => it.title, { keepApart: opts.keepApart }).items;
     if (items.length !== before) items.forEach((it) => { classify(it); it.food = foodOf(it); it.foodMark = foodMarkers && it.food; });
     items.forEach((it) => {
       Object.assign(it, score(it, it.order, items.length, text.length));
@@ -1762,5 +1803,5 @@
   }
 
 
-  return { condense, findCitations, citationTitle, otherInfoOf, isFoodText, foodOf, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, findCitations, citationTitle, otherInfoOf, isFoodText, foodOf, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, namesOf, namesDiffer, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

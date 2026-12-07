@@ -760,3 +760,42 @@ test("references and citations become rated entries", () => {
   assert.ok(!items.some((i) => /March 2025/.test(i.title)), "a dated aside is not a citation");
   assert.ok(items.every((i) => !/\s,|\s\./.test(i.title)), "titles keep the cited words");
 });
+
+test("listings that differ only by a name, place or number stay separate", () => {
+  const t = `Open roles this week:
+Senior backend engineer at Stripe, remote, apply here https://stripe.com/jobs/1
+Senior backend engineer at Notion, remote, apply here https://notion.so/careers/2
+Senior backend engineer at Figma, remote, apply here https://figma.com/careers/3
+Events:
+Rust meetup in Berlin on March 3, register https://meetup.com/rust-berlin/events/1
+Rust meetup in Paris on March 3, register https://meetup.com/rust-paris/events/2
+Read the postmortem of the outage on the main cluster https://eng.example.dev/blog/outage
+Postmortem of the main cluster outage, read it https://bit.ly/3xYz`;
+  const { items } = L.condense(t);
+  assert.equal(items.length, 6, "three jobs, two meetups, one postmortem");
+  assert.ok(items.every((i) => i.mentions === 1 || /postmortem/i.test(i.title)));
+  let big = "";
+  for (let i = 0; i < 50; i++) big += `Item ${i} read https://ex${i}.example.com/post/${i} and more words about topic ${i}.\n`;
+  assert.equal(L.condense(big).items.length, 50);
+  assert.ok(L.namesDiffer("Rust meetup in Berlin", "Rust meetup in Paris"));
+  assert.ok(!L.namesDiffer("Acme Raises Money For Big Expansion", "Acme raises money for expansion"), "Title Case words aren't names");
+});
+
+test("unmerged pairs are kept apart", () => {
+  const t = `Read the postmortem of the outage on the main cluster https://eng.example.dev/blog/outage
+Postmortem of the main cluster outage, read it https://bit.ly/3xYz`;
+  assert.equal(L.condense(t).items.length, 1);
+  const apart = [["https://bit.ly/3xYz", "https://eng.example.dev/blog/outage"]];
+  const r = L.condense(t, { keepApart: apart });
+  assert.equal(r.items.length, 2);
+  assert.equal(L.mergeSummaries(r.items, (i) => i.title, { keepApart: apart }).items.length, 2);
+  assert.equal(L.mergeSummaries(r.items, (i) => i.title, { sameAs: [[r.items[0].url, r.items[1].url]], keepApart: apart }).items.length, 2, "even when Claude calls them the same");
+});
+
+test("a bare reference is described by its citation and goes to a short Scholar line", () => {
+  const t = require("fs").readFileSync(require("path").join(__dirname, "cite-sample.txt"), "utf8");
+  const book = L.condense(t).items.find((i) => /Designing Data-Intensive/.test(i.title));
+  assert.match(book.description, /^Kleppmann, M\. Designing Data-Intensive Applications/);
+  const ref = L.condense("References\n[1] Smith, J. (2020). A study of caches. Journal of Systems.").items[0];
+  assert.equal(ref.destination, "Google Scholar search (the reference has no link)");
+});
