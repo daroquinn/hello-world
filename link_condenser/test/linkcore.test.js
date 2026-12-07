@@ -64,14 +64,15 @@ test("ranking: strong cues and repeats beat footer and share links", () => {
     "Share on Twitter https://twitter.com/intent/tweet?text=hi",
     "Unsubscribe here: https://acme.com/email/unsubscribe?id=1",
   ].join("\n");
-  const { items, stats } = L.condense(t);
+  const { items: all, stats } = L.condense(t);
+  // The share button is social media, so it sits in the collapsed self-promotion section; the rest is the ranked list.
+  assert.equal(all.find((i) => i.url.includes("intent/tweet")).section, "promo");
+  const items = all.filter((i) => !i.section);
   assert.equal(items[0].url, "https://blog.acme.com/2026/12/how-we-cut-costs-by-half");
   assert.equal(items[0].mentions, 2);
   assert.equal(items[0].tier, 1);
   assert.equal(stats.merged, 1);
-  const last2 = items.slice(-2).map((i) => i.url);
-  assert.ok(last2.some((u) => u.includes("unsubscribe")));
-  assert.ok(last2.some((u) => u.includes("intent/tweet")));
+  assert.ok(items[items.length - 1].url.includes("unsubscribe"));
 });
 
 test("generic anchors fall back to sentence context", () => {
@@ -230,7 +231,7 @@ test("plain text ALL-CAPS heading after a blank line", () => {
   assert.match(it.description, /set up your account/);
 });
 
-test("social media links are never interesting, video sites are not social media", () => {
+test("social media links go in the self-promotion section without being ranked down; video sites are not social media", () => {
   const t = [
     "Must read, highly recommend this thread https://x.com/someone/status/123",
     "Great discussion https://www.reddit.com/r/programming/comments/abc/some_post/",
@@ -242,12 +243,14 @@ test("social media links are never interesting, video sites are not social media
   const { items, stats } = L.condense(t);
   for (const it of items.filter((i) => !i.host.includes("youtube"))) {
     assert.ok(it.social, it.url);
-    assert.equal(it.tier, 3, it.url);
+    assert.equal(it.section, "promo", it.url);
     assert.match(it.why[0], /^social media \(/);
   }
+  assert.ok(items.find((i) => i.host === "x.com").score > 30, "a recommended thread isn't capped");
   const yt = items.find((i) => i.host.includes("youtube"));
   assert.equal(yt.social, null);
-  assert.equal(items[0], yt);
+  assert.equal(yt.section, "");
+  assert.equal(items[items.length - 1], yt, "the main list comes after the sections");
   assert.equal(stats.social, 5);
   assert.match(items.find((i) => i.host === "x.com").destination, /^Post on X \(Twitter\)/);
 });

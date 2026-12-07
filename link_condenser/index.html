@@ -145,7 +145,7 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
   <div class="wrap top">
     <div>
       <h1>Link Condenser</h1>
-      <p class="lede">Paste any text, or open a PDF, scan or photo. Every link comes out as one ranked list saying where it goes, with tracking stripped and marketing and social media set aside.</p>
+      <p class="lede">Paste any text, or open a PDF, scan or photo. Every link comes out as one ranked list saying where it goes, with tracking stripped, marketing set aside, and newsletters and social media grouped separately.</p>
     </div>
     <ul class="stats" id="stats" aria-live="polite"></ul>
   </div>
@@ -200,7 +200,7 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
         <ol class="line" id="mktList"></ol>
       </details>
       <details class="mkt promo" id="promo" hidden>
-        <summary><span class="mh">Self-promotion &amp; newsletters</span> <span class="mn" id="promoN"></span><small>newsletters and sign-ups, and the sender's own podcasts and newsletters</small></summary>
+        <summary><span class="mh">Self-promotion, newsletters &amp; social</span> <span class="mn" id="promoN"></span><small>social media, newsletters and sign-ups, and the sender's own podcasts and newsletters</small></summary>
         <ol class="line" id="promoList"></ol>
       </details>
       <ol class="line" id="list"></ol>
@@ -215,7 +215,7 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       <div><h3>Headings</h3><p>When a link sits in a heading (larger text in a pasted page, a # line, a line underlined with === or ---, or an ALL-CAPS line after a blank line), the heading names it and the smaller text directly under it describes it. Text below that is the same size or larger is not used.</p></div>
       <div><h3>Duplicates</h3><p>The same address after cleaning counts once. Links that share a name are assumed to be duplicates too: the clearest address is kept (not a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across lines, so two links in one sentence stay separate.</p></div>
       <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
-      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) and links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) and plugs for the sender's own podcasts or newsletters (worked out from the From: line, the unsubscribe and “view in browser” links, the site most links point to, and the copyright line) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links. Ads (ad networks, ad clicks, paid campaigns) and sponsored or paid content (a “Sponsored” or “Together with …” section, or a link tagged sponsored, #ad, “paid post”, “brought to you by”) are removed from the list entirely; a closed note above the list says what was removed.</p></div>
+      <div><h3>How interest is scored</h3><p>Links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) are not ranked down; they go in the collapsed “Self-promotion &amp; newsletters” section. Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) and plugs for the sender's own podcasts or newsletters (worked out from the From: line, the unsubscribe and “view in browser” links, the site most links point to, and the copyright line) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links. Ads (ad networks, ad clicks, paid campaigns) and sponsored or paid content (a “Sponsored” or “Together with …” section, or a link tagged sponsored, #ad, “paid post”, “brought to you by”) are removed from the list entirely; a closed note above the list says what was removed.</p></div>
     </div>
   </div>
 </main>
@@ -253,7 +253,7 @@ const $ = (id) => document.getElementById(id);
 const src = $("src"), list = $("list"), stats = $("stats"), toast = $("toast");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const KEY = "link-condenser-draft-v4";
-const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "marketing, social media, fundraising pleas, the sender's own podcasts and newsletters, subscription offers, footers and account links"] };
+const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "marketing, fundraising pleas, the sender's own podcasts and newsletters, subscription offers, footers and account links"] };
 let fmt = "plain", items = [];
 
 function shortUrl(u) {
@@ -328,12 +328,12 @@ function mergeBySummary() {
 function drawStats() {
   const s = lastStats;
   if (!s) return;
-  const setAside = items.filter((i) => i.marketing || i.social || i.fundraising || i.selfPromo).length;
+  const setAside = items.filter((i) => i.marketing || i.fundraising || i.selfPromo).length;
   stats.innerHTML = [
     [items.length, items.length === 1 ? "link" : "links", ""],
     [s.found - items.length - (s.removedCount || 0), "duplicates merged", ""],
     [s.paramsRemoved, s.paramsRemoved === 1 ? "tracker removed" : "trackers removed", "g"],
-    [setAside, "marketing, self-promotion, social & fundraising set aside", ""],
+    [setAside, "marketing, self-promotion & fundraising set aside", ""],
     [s.removedCount || 0, "ads & sponsored removed", ""],
   ].map(([n, l, c]) => `<li class="${c}"><b>${n}</b><span>${l}</span></li>`).join("");
   // Ads and sponsored links aren't in the list at all; this closed note says what went, in case one was wrongly caught.
@@ -416,7 +416,7 @@ function drawList(animate) {
     if (it.headingNote) chips.push(`<span class="chip" title="This link is a heading. Its description comes from the smaller text directly under it.">note under heading</span>`);
     if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
     if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
-    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social || it.fundraising || it.selfPromo) && w === (it.marketing || it.social || it.fundraising || it.selfPromo).reason ? " w" : /^you (marked|liked|passed)|^like links you/.test(w) ? " fb" : ""}">${esc(w)}</span>`));
+    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.fundraising || it.selfPromo) && w === (it.marketing || it.fundraising || it.selfPromo).reason ? " w" : /^you (marked|liked|passed)|^like links you/.test(w) ? " fb" : ""}">${esc(w)}</span>`));
     const v = voteOf(it.url);
     // Food marker: only when most of this text is about something else. Claude's title can reveal food too.
     const food = !!(lastStats && lastStats.foodMarkers && (it.foodMark || LinkCore.isFoodText(displayTitle(it))));

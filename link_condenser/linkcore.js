@@ -683,7 +683,7 @@
     for (const [re, name] of SOCIAL) if (re.test(h)) return name;
     return "";
   }
-  /** Links to social media are never "interesting". */
+  /** Links to social media: grouped in the self-promotion section, not ranked down. */
   function socialOf(item) {
     const name = socialNetwork(item.host);
     return name ? { kind: "social", reason: "social media (" + name + ")" } : null;
@@ -810,9 +810,10 @@
     if (item.mentions > 1) add(Math.min(3, item.mentions - 1) * 8, "mentioned " + item.mentions + "×");
     const neg = ctx.match(NEG_CTX);
     if (NEG_PATH.test(path + u.search)) add(-35, "account or legal page");
-    else if (neg) add(-25, "“" + neg[0] + "”");
+    else if (neg && !(item.social && /^(?:follow us|like us on)$/i.test(neg[0]))) add(-25, "“" + neg[0] + "”");
     if (SHARE.test(item.url)) add(-25, "share button");
-    else if (SOCIAL_ROOT.test(h) && path.split("/").filter(Boolean).length <= 2 && !/\/(watch|status|posts?|p|reel|shorts|pulse)\b/.test(path)) add(-18, "social profile");
+    // Social media isn't ranked down; it goes in the collapsed self-promotion section instead. A YouTube channel page still is.
+    if (/^youtube\.com$/.test(h) && path.split("/").filter(Boolean).length <= 2 && !/\/(watch|shorts|live)\b/.test(path)) add(-18, "channel page");
     if (STORE.test(h)) add(-18, "app store");
     if (ASSET.test(path)) add(-25, "image or asset");
     if ((path === "/" || path === "") && !u.search && !item.anchorUseful) add(-10, "homepage");
@@ -822,9 +823,11 @@
     if (item.inHeading) add(6, "headline");
     if (total > 3) { const b = Math.round(6 * (1 - idx / (total - 1))); if (b >= 4) add(b, "early in the text"); }
     if (item.start > textLen * 0.85 && s <= 50 && total > 3) add(-6, "in the footer");
-    const setAside = item.marketing || item.social || item.fundraising || item.selfPromo;
-    if (setAside) {
-      // Marketing and social media never rank above the "Probably skip" line, and upbeat wording earns nothing.
+    const setAside = item.marketing || item.fundraising || item.selfPromo;
+    if (item.social && !setAside) {
+      why.unshift(item.social.reason);
+    } else if (setAside) {
+      // Marketing never ranks above the "Probably skip" line, and upbeat wording earns nothing.
       s = Math.min(s, 30) - 10;
       why.length = 0;
       why.push(setAside.reason);
@@ -1467,7 +1470,7 @@
       it.vendor = vendorOf(it);
       it.newsletter = it.social ? null : newsletterOf(it);
       // Collapsed sections at the top: vendor markets first, then self-promotion and newsletters.
-      it.section = it.vendor ? "vendor" : it.selfPromo || it.newsletter ? "promo" : "";
+      it.section = it.vendor ? "vendor" : it.selfPromo || it.newsletter || it.social ? "promo" : "";
     };
     items.forEach(classify);
     // Ads and sponsored or paid content are removed altogether (listed in stats.removed so the page can show what went).
@@ -1525,7 +1528,7 @@
       removed,
       removedCount: removed.reduce((n, r) => n + r.count, 0),
       sender: { sources: [...sender.sources], names: sender.names },
-      setAside: items.filter((i) => i.marketing || i.social || i.fundraising || i.selfPromo).length,
+      setAside: items.filter((i) => i.marketing || i.fundraising || i.selfPromo).length,
       vendors: items.filter((i) => i.vendor).length,
       promo: items.filter((i) => i.section === "promo").length,
       newsletters: items.filter((i) => i.newsletter).length,
