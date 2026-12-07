@@ -348,7 +348,7 @@ test("previews are never fetched for tracking, account or share links", () => {
   assert.equal(r["https://acme.com/blog/real-post"], "");
 });
 
-test("links whose descriptions are more than 75% alike are merged as duplicates", () => {
+test("links whose descriptions are more than 60% alike are merged as duplicates", () => {
   const t = [
     "Read the new report on how our team cut cloud costs by 40 percent this year: https://a.example.com/report",
     "Later in the issue:",
@@ -364,7 +364,7 @@ test("links whose descriptions are more than 75% alike are merged as duplicates"
   assert.equal(stats.sameDescription, 1);
   for (const u of ["https://c.example.com/hiring", "https://e.example.com/travel", "https://d.example.com/x", "https://d.example.com/y"])
     assert.ok(items.some((i) => i.url === u), u + " kept separate");
-  assert.ok(L.bodySimilarity(L.bodyWords("our team cut cloud costs by 40 percent"), L.bodyWords("our team cut travel costs by 10 percent last spring")) <= 0.75);
+  assert.ok(L.bodySimilarity(L.bodyWords("our team cut cloud costs by 40 percent"), L.bodyWords("our team cut travel costs by 10 percent last spring")) <= 0.6);
 });
 
 test("dates, times, prices and other details from the text are kept in the title and description", () => {
@@ -410,4 +410,30 @@ test("vendor markets and calls for vendors are grouped first, in their own secti
   assert.match(plain, /\n\nEVERYTHING ELSE\n\n1\. /);
   assert.match(L.toMarkdown(items), /^## Vendor markets and calls for vendors\n\n1\. \[/);
   assert.doesNotMatch(L.toPlain(items.filter((i) => !i.vendor)), /VENDOR MARKETS/);
+});
+
+test("random IDs are scrubbed from where a link goes", () => {
+  const junk = "pqvXyIgj1H6K0b2701CAan4r3tQLUDOG8NG87RGJhQNnRT96B4nPY_v1dS-D1YabB9zZL9WGQakHccedz9JZvL8Qy_r4E-QdNGiXnm4pwO85jz4FGaX33qpAslzbSnBu95DwzH4Wp7dBJO96_NK";
+  const t = "Read this https://news.example.com/r/" + junk + "\nTalk notes https://eng.example.dev/blog/why-we-moved-40tb";
+  const { items } = L.condense(t);
+  const bad = items.find((i) => i.host === "news.example.com");
+  assert.equal(bad.destination, "Web page on news.example.com.");
+  assert.doesNotMatch(bad.title, /pqvX|D1Yab/);
+  assert.match(items.find((i) => i.host === "eng.example.dev").destination, /“Why we moved 40tb”/);
+  for (const ok of ["iPhone 15 review", "Q1 roadmap draft", "covid19 data 2026", "PowerPoint tips for LinkedIn", "strengths and rhythms", "GPT4 eval", "Rust 1.83 release notes"])
+    assert.equal(L.looksRandom(ok), false, ok);
+  for (const bad2 of ["x7Gh2kQ", "aB3dE5 notes", junk]) assert.equal(L.looksRandom(bad2), true, bad2);
+  assert.equal(L.scrubNoise("Web page on s3.amazonaws.com: “aB3dE5x9Qz”."), "Web page on s3.amazonaws.com.");
+});
+
+test("descriptions 60% alike merge; the user's interest marks show in copied lists", () => {
+  const a = L.bodyWords("Join the platform team for a deep dive into our new deploy pipeline and rollback tooling");
+  const b = L.bodyWords("Deep dive with the platform team into the new deploy pipeline, plus a live Q&A and lunch");
+  assert.ok(L.bodySimilarity(a, b) > 0.6 && L.bodySimilarity(a, b) <= 0.75);
+  const t = "Join the platform team for a deep dive into our new deploy pipeline and rollback tooling https://a.example.com/x\nLater:\nDeep dive with the platform team into the new deploy pipeline, plus a live Q&A and lunch https://b.example.org/y";
+  const { items } = L.condense(t);
+  assert.equal(items.length, 1);
+  const marked = items.map((i) => Object.assign({}, i, { interest: "yes" }));
+  assert.match(L.toPlain(marked), /\[interesting\]/);
+  assert.match(L.toMarkdown(marked.map((i) => Object.assign(i, { interest: "no" }))), /\) \[not for me\] — /);
 });

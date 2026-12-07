@@ -395,12 +395,48 @@
     [/(^|\.)podcasts\.apple\.com$/, () => "Podcast episode", "audio"],
   ];
 
+  // ---------- nonsense check ----------
+  /** Does one word look like a random ID or token rather than a word? ("pqvXyIgj1H6K", "D1YabB9zZL9WGQ") */
+  function randomWord(w) {
+    if (w.length < 4) return false;
+    if (w.length >= 25) return true;
+    const letters = /\p{L}/u.test(w), digits = /\d/.test(w);
+    if (letters && digits && !/^\p{L}{1,10}\d{1,4}$/u.test(w) && !/^\d{1,4}(?:st|nd|rd|th|s|k|m|bn|gb|tb|mb|px|am|pm|d|p|x)$/i.test(w) && !/^v\d/i.test(w)) return true;
+    if (!letters) return false;
+    // Ordinary case shapes: word, Word, WORD, CamelCase, iPhone, McDonald.
+    const shape = w.replace(/['’]/g, "").replace(/\d+$/, "");
+    if (shape && !/^(?:\p{Lu}+s?|(?:\p{Lu}{0,2}\p{Ll}+)+)$/u.test(shape)) return true;
+    const low = w.toLowerCase();
+    if (/[bcdfghjklmnpqrstvwxz]{6,}/.test(low)) return true;
+    if (low.length >= 5 && /^[a-z]+$/.test(low) && !/[aeiouy]/.test(low)) return true;
+    return false;
+  }
+  /** Is this text mostly random IDs or tokens? */
+  function looksRandom(text) {
+    const words = String(text || "").split(/[\s\-_+.]+/).filter(Boolean);
+    if (!words.length) return false;
+    const bad = words.filter(randomWord).length;
+    return bad / words.length >= 0.3 || (bad >= 1 && words.length <= 2);
+  }
+  /** Remove random-looking quoted names and tokens from a sentence such as a "Goes to" line. */
+  function scrubNoise(text) {
+    return String(text || "")
+      .replace(/:\s*“([^”]*)”/g, (m, q) => (looksRandom(q) ? "" : m))
+      .replace(/\s*“([^”]*)”/g, (m, q) => (looksRandom(q) ? "" : m))
+      // Loose tokens; site names (eng.example.dev), handles (@name) and anything in quotes or brackets stay.
+      .replace(/(?:^|\s)\S+/g, (m) => {
+        const w = m.trim().replace(/[.,;:!?)]+$/, "");
+        return /[“”()@/]/.test(m) || /^[\w-]+(?:\.[\w-]+)+$/.test(w) || !randomWord(w) ? m : "";
+      })
+      .replace(/\s+([.,;:])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  }
+
   function slugTitle(path) {
     const segs = path.split("/").filter(Boolean).map((x) => safeDecode(x));
     for (let i = segs.length - 1; i >= 0; i--) {
       let s = segs[i].replace(/\.(html?|php|aspx?|jsp|csv|tsv|xlsx?|docx?|pptx?|zip|json|pdf|mp[34]|mov|epub|ics)$/i, "");
       if (s.length < 3 || !/[a-z]{2}/i.test(s) || /^[a-f0-9-]{12,}$/i.test(s) || /^(index|default|home|amp|p|a|post|article|en|us|watch|edit|view|status|dp|gp|product|document|d|j|s|u|item|items|share|shorts|live)$/i.test(s) ||
-        (/\d/.test(s) && /[a-z]/i.test(s) && !/[-_+. ]/.test(s) && s.length >= 6)) continue;
+        (/\d/.test(s) && /[a-z]/i.test(s) && !/[-_+. ]/.test(s) && s.length >= 6) || looksRandom(s)) continue;
       s = s.replace(/[-_+]+/g, " ").replace(/\s+\d{5,}$/, "").trim();
       return s.charAt(0).toUpperCase() + s.slice(1);
     }
@@ -525,7 +561,9 @@
     return "";
   }
 
-  function destinationOf(item) {
+  /** A plain description of where the link goes, with any random-looking IDs scrubbed out. */
+  function destinationOf(item) { return scrubNoise(destinationRaw(item)); }
+  function destinationRaw(item) {
     const u = new URL(item.url), h = item.host.replace(/^www\./, "");
     const segs = u.pathname.split("/").filter(Boolean).map((x) => safeDecode(x).toLowerCase());
     const path = u.pathname.toLowerCase();
@@ -577,7 +615,7 @@
     else if (/\/(19|20)\d{2}\/\d{1,2}\//.test(path) || has(/^(blog|news|posts?|articles?|stories|story|p|insights|journal|newsletter)$/))
       what = has(/^blog$/) || /^blog\./.test(h) || /eng(ineering)?\./.test(h) ? "Blog post" : "Article";
     else if (segs.length === 0) { what = "Home page"; withSlug = false; }
-    else if ((segs[segs.length - 1] || "").split(/[-_]/).length >= 4) what = "Article";
+    else if ((segs[segs.length - 1] || "").split(/[-_]/).length >= 4 && !looksRandom(segs[segs.length - 1])) what = "Article";
     else what = "Web page";
     let out = what;
     if (!item.site || !/(google|youtube|zoom|github|vimeo|spotify|figma|notion|teams|eventbrite|wikipedia|apple)/i.test(item.site)) out += " on " + h;
@@ -809,7 +847,7 @@
   }
 
   // ---------- duplicate descriptions ----------
-  const BODY_DUPLICATE = 0.75;
+  const BODY_DUPLICATE = 0.6;
   const MIN_BODY_WORDS = 4;
   const BODY_STOP = new Set("a an the and or but of to in on at for with by from as is are was were be been it its this that these those our your their my we you they i he she here there".split(" "));
   /** The words that carry a description's meaning: lowercased, addresses and filler words dropped, simple plurals folded. */
@@ -962,7 +1000,7 @@
       merged.push(it);
     }
 
-    // Links whose descriptions are more than 75% alike are assumed to be the same thing too.
+    // Links whose descriptions are more than 60% alike are assumed to be the same thing too.
     const kept = [];
     for (const it of merged) {
       const words = bodyWords(it.descBase || it.context);
@@ -1018,15 +1056,17 @@
     if (!m.length) return block(rest);
     return head("Vendor markets and calls for vendors") + block(m) + (rest.length ? gap + head("Everything else") + block(rest) : "");
   }
+  // The user's own mark on a link, when the page passes one in (interest: "yes" | "no").
+  const mark = (it) => (it.interest === "yes" ? " [interesting]" : it.interest === "no" ? " [not for me]" : "");
   function toPlain(items) {
-    return sections(items, (h) => h.toUpperCase() + "\n\n", (list) => list.map((it, i) => (i + 1) + ". " + it.title + "\n   " + it.url + "\n   Goes to: " + it.destination +
+    return sections(items, (h) => h.toUpperCase() + "\n\n", (list) => list.map((it, i) => (i + 1) + ". " + it.title + mark(it) + "\n   " + it.url + "\n   Goes to: " + it.destination +
       (it.description ? "\n   Context: " + it.description : "")).join("\n\n"), "\n\n");
   }
   function toMarkdown(items) {
-    return sections(items, (h) => "## " + h + "\n\n", (list) => list.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ") — " + it.destination +
+    return sections(items, (h) => "## " + h + "\n\n", (list) => list.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ")" + mark(it) + " — " + it.destination +
       (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n"), "\n\n");
   }
 
 
-  return { condense, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

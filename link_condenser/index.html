@@ -107,6 +107,13 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
 .sc{font-weight:800;font-size:15px;color:var(--c);font-variant-numeric:tabular-nums;padding-top:2px}
 .t3 .sc{color:var(--mute)}
 .copyu{min-height:32px;padding:0 10px;font-size:13px;font-weight:500}
+.vote{display:inline-flex;gap:0;border:1px solid var(--rule);border-radius:999px;overflow:hidden}
+.vote button{min-height:32px;padding:0 10px;font-size:13px;font-weight:500;border:0;border-radius:0;background:transparent}
+.vote button+button{border-left:1px solid var(--rule)}
+.vote button[aria-pressed="true"].yes{background:var(--green);color:#fff}
+.vote button[aria-pressed="true"].no{background:var(--ink,#111);color:#fff}
+.st.voted-yes .ttl::after{content:" ★";color:var(--green)}
+.st.voted-no>*:not(.dot):not(.meta){opacity:.5}
 .empty{padding:28px 0 28px 64px;position:relative;color:var(--mute)}
 .empty::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:8px;border-radius:4px;background:repeating-linear-gradient(var(--rule) 0 10px,transparent 10px 18px)}
 .how{border-top:1px solid var(--rule);margin-top:clamp(28px,4vw,48px)}
@@ -229,6 +236,16 @@ function shortUrl(u) {
 function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
 
 // ---- display state that outlives a recompute: Claude's titles and fetched previews, by clean URL
+// Whether the user found each link of interest, by clean address; kept on this device only.
+const VOTE_KEY = "link-condenser-interest";
+let votes = {};
+try { votes = JSON.parse(localStorage.getItem(VOTE_KEY) || "{}") || {}; } catch (_) { votes = {}; }
+function saveVotes() {
+  const keys = Object.keys(votes);
+  if (keys.length > 2000) keys.slice(0, keys.length - 2000).forEach((k) => delete votes[k]);
+  try { localStorage.setItem(VOTE_KEY, JSON.stringify(votes)); } catch (_) {}
+}
+
 const aiTitles = new Map();
 const previews = new Map();
 let previewsOn = false, aiFor = null, aiOff = false;
@@ -297,12 +314,13 @@ function drawList(animate) {
     }
     const chips = [];
     if (it.removed.length) chips.push(`<span class="chip g" title="${esc(it.removed.join(", "))}">removed ${esc(it.removed.slice(0, 2).join(", "))}${it.removed.length > 2 ? " +" + (it.removed.length - 2) : ""}</span>`);
-    if (it.alts.length) chips.push(`<span class="chip" title="${esc("Assumed duplicates:\n" + it.alts.map((a) => a + (it.altWhy[a] === "description" ? "  (description over 75% alike)" : "  (same name)")).join("\n"))}">${it.alts.length === 1 ? "1 duplicate merged" : it.alts.length + " duplicates merged"}</span>`);
+    if (it.alts.length) chips.push(`<span class="chip" title="${esc("Assumed duplicates:\n" + it.alts.map((a) => a + (it.altWhy[a] === "description" ? "  (description over 60% alike)" : "  (same name)")).join("\n"))}">${it.alts.length === 1 ? "1 duplicate merged" : it.alts.length + " duplicates merged"}</span>`);
     if (it.headingNote) chips.push(`<span class="chip" title="This link is a heading. Its description comes from the smaller text directly under it.">note under heading</span>`);
     if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
     if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
-    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.vendoring || it.social) && k === 0 ? " w" : ""}">${esc(w)}</span>`));
-    const entry = `<li class="st ${inMkt ? "tm" : "t" + it.tier}${last ? " end" : ""}">
+    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social) && k === 0 ? " w" : ""}">${esc(w)}</span>`));
+    const v = votes[it.url];
+    const entry = `<li class="st ${inMkt ? "tm" : "t" + it.tier}${last ? " end" : ""}${v ? " voted-" + v : ""}">
       <span class="dot" aria-hidden="true">${n}</span>
       <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc("Link text: " + it.textTitle)}">${esc(displayTitle(it))}</a>
       <span class="sc" title="Interest score out of 100">${it.score}</span>
@@ -311,7 +329,8 @@ function drawList(animate) {
       ${descShown(it) ? `<p class="ctx">${esc(descShown(it))}</p>` : ""}
       ${altLines(it)}
       <div class="meta"><span class="url">${esc(shortUrl(it.url))}</span>${chips.join("")}
-        <button type="button" class="copyu" data-i="${i}" aria-label="Copy ${inMkt ? "vendor-market " : ""}link ${n}">Copy link</button></div>
+        <button type="button" class="copyu" data-i="${i}" aria-label="Copy ${inMkt ? "vendor-market " : ""}link ${n}">Copy link</button>
+        <span class="vote" role="group" aria-label="Was ${inMkt ? "vendor-market " : ""}link ${n} of interest?"><button type="button" class="yes" data-vote="yes" data-i="${i}" aria-pressed="${v === "yes"}">Interesting</button><button type="button" class="no" data-vote="no" data-i="${i}" aria-pressed="${v === "no"}">Not for me</button></span></div>
     </li>`;
     if (inMkt) mhtml += entry; else html += entry;
   });
@@ -672,12 +691,23 @@ for (const [id, f] of [["fmtPlain", "plain"], ["fmtMd", "md"]]) {
 }
 $("copy").addEventListener("click", () => {
   if (!items.length) { say("Nothing to copy yet."); return; }
-  const shown = items.map((it) => Object.assign({}, it, { title: displayTitle(it) }));
+  const shown = items.map((it) => Object.assign({}, it, { title: displayTitle(it), interest: votes[it.url] || "" }));
   copyText(fmt === "md" ? LinkCore.toMarkdown(shown) : LinkCore.toPlain(shown), "Copied " + plural(items.length, "link") + (fmt === "md" ? " as Markdown." : "."));
 });
 for (const el of [list, $("mktList")]) el.addEventListener("click", (e) => {
   const b = e.target.closest(".copyu");
   if (b) copyText(items[+b.dataset.i].url, "Copied clean " + b.getAttribute("aria-label").replace(/^Copy /, "") + ".");
+  const vb = e.target.closest("[data-vote]");
+  if (vb) {
+    const it = items[+vb.dataset.i], want = vb.dataset.vote;
+    // Pressing the same button again clears the mark.
+    if (votes[it.url] === want) delete votes[it.url]; else votes[it.url] = want;
+    saveVotes();
+    const li = vb.closest("li"), v = votes[it.url];
+    li.classList.remove("voted-yes", "voted-no");
+    if (v) li.classList.add("voted-" + v);
+    li.querySelectorAll("[data-vote]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.vote === v)));
+  }
 });
 
 let saved = null;
