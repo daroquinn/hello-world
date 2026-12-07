@@ -18,7 +18,7 @@
 --bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#0d0f12,#eef1f5);--mute:light-dark(#59616c,#9ba5b2);
 --rule:light-dark(#e2e5e9,#252c36);--panel:light-dark(#f4f5f7,#151a21);--field:light-dark(#ffffff,#0b0e12);
 --red:light-dark(#e6261f,#ff5148);--blue:light-dark(#0a5cff,#5b93ff);--grey:light-dark(#a3a9b1,#596370);
---green:light-dark(#00874c,#38c985);--amber:light-dark(#9a6400,#ffc23d)}
+--green:light-dark(#00874c,#38c985);--amber:light-dark(#9a6400,#ffc23d);--violet:light-dark(#7339d6,#a987ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -84,13 +84,14 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
 .noanim .st{animation:none!important}
 .st::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:8px;background:var(--c)}
 .st.end::before{bottom:auto;height:30px;border-radius:0 0 4px 4px}
-.t1{--c:var(--red)}.t2{--c:var(--blue)}.t3{--c:var(--grey)}.tm{--c:var(--green)}
+.t1{--c:var(--red)}.t2{--c:var(--blue)}.t3{--c:var(--grey)}.tm{--c:var(--green)}.tp{--c:var(--violet)}
 .mkt{margin:14px 0 6px;border:1px solid var(--rule);border-radius:12px;padding:0 14px 0 0}
 .mkt>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:12px 0 12px 16px;font-weight:800;font-size:15px;min-height:44px}
 .mkt>summary::-webkit-details-marker{display:none}
-.mkt>summary::before{content:"▸";color:var(--green);transition:transform .15s}
+.mkt>summary::before{content:"▸";color:var(--sc);transition:transform .15s}
 .mkt[open]>summary::before{transform:rotate(90deg)}
-.mkt .mh{color:var(--green)}.mkt .mn{color:var(--mute);font-weight:600}
+.mkt{--sc:var(--green)}.mkt.promo{--sc:var(--violet)}
+.mkt .mh{color:var(--sc)}.mkt .mn{color:var(--mute);font-weight:600}
 .mkt small{flex-basis:100%;padding-left:18px;font-weight:500;color:var(--mute);font-size:13px}
 .mkt ol.line{margin-top:0}
 .dot{position:absolute;left:7px;top:10px;width:36px;height:36px;border-radius:50%;background:var(--bg);border:5px solid var(--c);display:grid;place-items:center;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums}
@@ -184,6 +185,10 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       <details class="mkt" id="mkt" hidden>
         <summary><span class="mh">Vendor markets &amp; calls for vendors</span> <span class="mn" id="mktN"></span><small>craft fairs, farmers and holiday markets, and invitations to sell at one</small></summary>
         <ol class="line" id="mktList"></ol>
+      </details>
+      <details class="mkt promo" id="promo" hidden>
+        <summary><span class="mh">Self-promotion &amp; newsletters</span> <span class="mn" id="promoN"></span><small>newsletters and sign-ups, and the sender's own podcasts and newsletters</small></summary>
+        <ol class="line" id="promoList"></ol>
       </details>
       <ol class="line" id="list"></ol>
     </section>
@@ -350,6 +355,7 @@ function render() {
 
   if (!items.length) {
     $("mkt").hidden = true;
+    $("promo").hidden = true;
     list.innerHTML = `<li class="empty">${value.trim() ? "No web links found in this text." : "No links yet. Paste text that contains web addresses."}</li>`;
     return;
   }
@@ -360,16 +366,22 @@ function render() {
 
 function drawList(animate) {
   if (!items.length) return;
-  let html = "", mhtml = "", lastTier = 0;
-  const mCount = items.filter((x) => x.vendor).length;
+  // Vendor markets, then self-promotion and newsletters, come first in items; each goes in its own collapsed
+  // section, numbered separately. Everything else is the ranked list.
+  const html = { vendor: "", promo: "", "": "" };
+  const count = { vendor: 0, promo: 0, "": 0 };
+  items.forEach((it) => count[it.section || ""]++);
+  const seen = { vendor: 0, promo: 0, "": 0 };
+  let lastTier = 0;
   items.forEach((it, i) => {
-    // Vendor-market headlines (first in items) go in their own collapsed section, numbered separately.
-    const inMkt = !!it.vendor, n = inMkt ? i + 1 : i - mCount + 1, last = inMkt ? i === mCount - 1 : i === items.length - 1;
+    const sec = it.section || "", inMkt = !!sec;
+    const n = ++seen[sec], last = n === count[sec];
     if (!inMkt && it.tier !== lastTier) {
       const [name, note] = TIERS[it.tier];
-      html += `<li class="tier t${it.tier}${i === mCount ? " first" : ""}" aria-hidden="true"><span>${name}</span>${note ? `<small>${note}</small>` : ""}</li>`;
+      html[""] += `<li class="tier t${it.tier}${n === 1 ? " first" : ""}" aria-hidden="true"><span>${name}</span>${note ? `<small>${note}</small>` : ""}</li>`;
       lastTier = it.tier;
     }
+    const label = sec === "vendor" ? "vendor-market " : sec === "promo" ? "newsletter or self-promotion " : "";
     const chips = [];
     if (it.removed.length) chips.push(`<span class="chip g" title="${esc(it.removed.join(", "))}">removed ${esc(it.removed.slice(0, 2).join(", "))}${it.removed.length > 2 ? " +" + (it.removed.length - 2) : ""}</span>`);
     if (it.alts.length) chips.push(`<span class="chip" title="${esc("Assumed duplicates:\n" + it.alts.map((a) => a + (it.altWhy[a] === "description" ? "  (description over 60% alike)" : it.altWhy[a] === "summary" ? "  (same subject once summarized)" : "  (same name)")).join("\n"))}">${it.alts.length === 1 ? "1 duplicate merged" : it.alts.length + " duplicates merged"}</span>`);
@@ -378,7 +390,7 @@ function drawList(animate) {
     if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
     it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social || it.fundraising || it.selfPromo) && w === (it.marketing || it.social || it.fundraising || it.selfPromo).reason ? " w" : /^you (marked|liked|passed)|^like links you/.test(w) ? " fb" : ""}">${esc(w)}</span>`));
     const v = voteOf(it.url);
-    const entry = `<li class="st ${inMkt ? "tm" : "t" + it.tier}${last ? " end" : ""}${v ? " voted-" + v : ""}">
+    const entry = `<li class="st ${sec === "vendor" ? "tm" : sec === "promo" ? "tp" : "t" + it.tier}${last ? " end" : ""}${v ? " voted-" + v : ""}">
       <span class="dot" aria-hidden="true">${n}</span>
       <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc("Link text: " + it.textTitle)}">${esc(displayTitle(it))}</a>
       <span class="sc" title="${esc("Interest score out of 100" + (it.learned ? " (" + (it.learned > 0 ? "+" : "") + it.learned + " from your marks)" : ""))}">${it.score}</span>
@@ -387,16 +399,18 @@ function drawList(animate) {
       ${descShown(it) ? `<p class="ctx">${esc(descShown(it))}</p>` : ""}
       ${altLines(it)}
       <div class="meta"><span class="url">${esc(shortUrl(it.url))}</span>${chips.join("")}
-        <button type="button" class="copyu" data-i="${i}" aria-label="Copy ${inMkt ? "vendor-market " : ""}link ${n}">Copy link</button>
-        <span class="vote" role="group" aria-label="Was ${inMkt ? "vendor-market " : ""}link ${n} of interest?"><button type="button" class="yes" data-vote="yes" data-i="${i}" aria-pressed="${v === "yes"}">Interesting</button><button type="button" class="no" data-vote="no" data-i="${i}" aria-pressed="${v === "no"}">Not for me</button></span></div>
+        <button type="button" class="copyu" data-i="${i}" aria-label="Copy ${label}link ${n}">Copy link</button>
+        <span class="vote" role="group" aria-label="Was ${label}link ${n} of interest?"><button type="button" class="yes" data-vote="yes" data-i="${i}" aria-pressed="${v === "yes"}">Interesting</button><button type="button" class="no" data-vote="no" data-i="${i}" aria-pressed="${v === "no"}">Not for me</button></span></div>
     </li>`;
-    if (inMkt) mhtml += entry; else html += entry;
+    html[sec] += entry;
   });
-  const mkt = $("mkt"), was = !mkt.hidden;
-  mkt.hidden = !mCount;
-  if (animate || !was) mkt.open = false; // collapsed by default, and again for each new text
-  $("mktN").textContent = mCount === 1 ? "1 link" : mCount + " links";
-  for (const [el, h] of [[list, html || `<li class="empty">Every link here is about a vendor market; open the section above.</li>`], [$("mktList"), mhtml]]) {
+  for (const [id, sec] of [["mkt", "vendor"], ["promo", "promo"]]) {
+    const box = $(id), was = !box.hidden;
+    box.hidden = !count[sec];
+    if (animate || !was) box.open = false; // collapsed by default, and again for each new text
+    $(id + "N").textContent = count[sec] === 1 ? "1 link" : count[sec] + " links";
+  }
+  for (const [el, h] of [[list, html[""] || `<li class="empty">Every link here is in a section above; open it to see the links.</li>`], [$("mktList"), html.vendor], [$("promoList"), html.promo]]) {
     el.classList.toggle("noanim", !animate);
     el.innerHTML = h;
   }
@@ -736,6 +750,7 @@ const URL_KEY = "link-condenser-show-urls";
 function setShowUrls(on) {
   list.classList.toggle("show-urls", on);
   $("mktList").classList.toggle("show-urls", on);
+  $("promoList").classList.toggle("show-urls", on);
   $("urlBtn").setAttribute("aria-pressed", on);
   $("urlBtn").textContent = on ? "Hide addresses" : "Show addresses";
 }
@@ -756,7 +771,7 @@ $("copy").addEventListener("click", () => {
   const shown = items.map((it) => Object.assign({}, it, { title: displayTitle(it), interest: voteOf(it.url) }));
   copyText(fmt === "md" ? LinkCore.toMarkdown(shown) : LinkCore.toPlain(shown), "Copied " + plural(items.length, "link") + (fmt === "md" ? " as Markdown." : "."));
 });
-for (const el of [list, $("mktList")]) el.addEventListener("click", (e) => {
+for (const el of [list, $("mktList"), $("promoList")]) el.addEventListener("click", (e) => {
   const b = e.target.closest(".copyu");
   if (b) copyText(items[+b.dataset.i].url, "Copied clean " + b.getAttribute("aria-label").replace(/^Copy /, "") + ".");
   const vb = e.target.closest("[data-vote]");

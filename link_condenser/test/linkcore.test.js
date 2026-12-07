@@ -586,3 +586,25 @@ More reading after the break https://eng.example.dev/blog/more-reading`;
     assert.ok(items.some((i) => i.host === h), h + " kept");
   assert.equal(items.filter((i) => i.host === "eng.example.dev").length, 2, "the section label doesn't reach past its own block");
 });
+
+test("newsletters and self-promotion get their own section, after vendor markets", () => {
+  const t = `From: The Morning Byte <hello@morningbyte.news>
+
+Today: why the cloud bill doubled https://morningbyte.news/2026/12/cloud-bill
+New on our podcast: a chat with the Postgres maintainers https://podcasts.apple.com/us/podcast/morning-byte/id123?i=1
+Sign up for our weekend digest https://morningbyte.news/newsletters/weekend
+Lenny on pricing https://www.lennysnewsletter.com/p/pricing
+Read the latest from Stratechery https://stratechery.substack.com/p/ai-chips
+Holiday craft fair, Dec 13 at the library https://library.example.org/events/craft-fair
+Bug: crash on start https://github.com/acme/app/issues/12
+Rust 2027 roadmap https://blog.rust-lang.org/2026/12/roadmap.html`;
+  const { items, stats } = L.condense(t);
+  const sec = (frag) => items.find((i) => i.url.includes(frag)).section;
+  assert.equal(sec("craft-fair"), "vendor");
+  for (const f of ["id123", "newsletters/weekend", "lennysnewsletter", "stratechery"]) assert.equal(sec(f), "promo", f);
+  for (const f of ["cloud-bill", "github.com", "rust-lang"]) assert.equal(sec(f), "", f);
+  assert.equal(stats.promo, 4);
+  assert.deepEqual([...new Set(items.map((i) => i.section))], ["vendor", "promo", ""], "vendor, then promo, then the rest");
+  const plain = L.toPlain(items);
+  assert.ok(plain.indexOf("VENDOR MARKETS") < plain.indexOf("SELF-PROMOTION AND NEWSLETTERS") && plain.indexOf("SELF-PROMOTION AND NEWSLETTERS") < plain.indexOf("EVERYTHING ELSE"));
+});

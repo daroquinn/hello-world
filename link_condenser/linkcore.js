@@ -615,6 +615,20 @@
     return null;
   }
 
+  const NEWSLETTER_SEG = /^(?:newsletters?|subscribe|digest|briefings?|issues?|signup|sign-up)$/i;
+  const NEWSLETTER_CTX = /\bnewsletters?\b|\b(?:weekly|daily|monthly|morning|evening|weekend) (?:digest|roundup|briefing|email)\b|\bsubscribe (?:to|on) (?:our|the|my|this|her|his|their)\b|\bsign up for (?:our|the|my|this) (?:\w+ )?(?:newsletter|digest|emails?|briefing|list)\b|\bpast issues\b|\b(?:latest|this week's|today's|previous|full) issue\b|\bread (?:it )?online\b|\bsubstack\b/i;
+  /** Is this link a newsletter: a sign-up, an issue or a newsletter's own site? Returns {reason} or null. */
+  function newsletterOf(item) {
+    let u; try { u = new URL(item.url); } catch (_) { return null; }
+    const h = (item.host || u.hostname).replace(/^www\./, "");
+    if (/(?:^|\.)(?:github|gitlab|bitbucket)\.(?:com|org)$/.test(h)) return null; // /issues there are bug trackers
+    if (NEWSLETTER_HOST.test(h) || /newsletter|digest|weekly\b/i.test(h.split(".").slice(0, -1).join("."))) return { reason: "newsletter" };
+    const segs = u.pathname.split("/").filter(Boolean).map((x) => safeDecode(x).toLowerCase());
+    if (segs.some((x) => NEWSLETTER_SEG.test(x))) return { reason: "newsletter" };
+    if (NEWSLETTER_CTX.test((item.textTitle || item.anchor || "") + " " + (item.context || ""))) return { reason: "newsletter" };
+    return null;
+  }
+
   function marketingOf(item) {
     const ctx = item.anchor + " " + item.context;
     const u = new URL(item.url), h = item.host.replace(/^www\./, "");
@@ -1156,6 +1170,8 @@
     return bodyWords(t);
   }
   const MIN_SUMMARY_WORDS = 3;
+  const SECTION_ORDER = { vendor: 0, promo: 1, "": 2 };
+  const sectionRank = (it) => SECTION_ORDER[it.section || ""];
   // Marketing, social, fundraising, the sender's own shows and account pages are never the same subject as an ordinary link.
   const setAsideOf = (it) => (it.marketing ? "m" : it.social ? "s" : it.fundraising ? "f" : it.selfPromo ? "p" : NEG_PATH.test(it.url) ? "a" : "");
   /**
@@ -1196,13 +1212,13 @@
           !o.it.lines.some((n) => it.lines.includes(n)) &&
           !datesDiffer(o.it, it) &&
           // Different sections (vendor markets vs. the rest) or set-aside status mean different things.
-          !!o.it.vendor === !!it.vendor && setAsideOf(o.it) === setAsideOf(it) &&
+          (o.it.section || "") === (it.section || "") && setAsideOf(o.it) === setAsideOf(it) &&
           bodySimilarity(o.words, words) > BODY_DUPLICATE);
       }
       if (hit >= 0) join(hit, it); else out.push({ it, words });
     }
     const list = out.map((o) => o.it);
-    list.sort((a, b) => (b.vendor ? 1 : 0) - (a.vendor ? 1 : 0) || (b.score || 0) - (a.score || 0) || a.order - b.order);
+    list.sort((a, b) => sectionRank(a) - sectionRank(b) || (b.score || 0) - (a.score || 0) || a.order - b.order);
     return { items: list, merged };
   }
 
@@ -1325,6 +1341,9 @@
       it.destination = destinationOf(it);
       it.title = describeTitle(it);
       it.vendor = vendorOf(it);
+      it.newsletter = it.social ? null : newsletterOf(it);
+      // Collapsed sections at the top: vendor markets first, then self-promotion and newsletters.
+      it.section = it.vendor ? "vendor" : it.selfPromo || it.newsletter ? "promo" : "";
     };
     items.forEach(classify);
     // Ads and sponsored or paid content are removed altogether (listed in stats.removed so the page can show what went).
@@ -1354,7 +1373,7 @@
       it.tier = it.score >= 70 ? 1 : it.score >= 45 ? 2 : 3;
     });
     // Vendor markets and calls for vendors get their own section, first in the list.
-    items.sort((a, b) => (b.vendor ? 1 : 0) - (a.vendor ? 1 : 0) || b.score - a.score || a.order - b.order);
+    items.sort((a, b) => sectionRank(a) - sectionRank(b) || b.score - a.score || a.order - b.order);
     const stats = {
       found: links.length,
       unique: items.length,
@@ -1375,27 +1394,32 @@
       sender: { sources: [...sender.sources], names: sender.names },
       setAside: items.filter((i) => i.marketing || i.social || i.fundraising || i.selfPromo).length,
       vendors: items.filter((i) => i.vendor).length,
+      promo: items.filter((i) => i.section === "promo").length,
+      newsletters: items.filter((i) => i.newsletter).length,
     };
     return { items, stats, text };
   }
 
-  /** Vendor markets and calls for vendors first under their own heading, then everything else; each part numbered from 1. */
+  const SECTION_NAMES = { vendor: "Vendor markets and calls for vendors", promo: "Self-promotion and newsletters" };
+  /** The collapsed sections first, each under its own heading, then everything else; each part numbered from 1. */
   function sections(items, head, block, gap) {
-    const m = items.filter((i) => i.vendor), rest = items.filter((i) => !i.vendor);
-    if (!m.length) return block(rest);
-    return head("Vendor markets and calls for vendors") + block(m) + (rest.length ? gap + head("Everything else") + block(rest) : "");
+    const parts = ["vendor", "promo"].map((k) => [SECTION_NAMES[k], items.filter((i) => i.section === k)]).filter(([, l]) => l.length);
+    const rest = items.filter((i) => !i.section);
+    if (!parts.length) return block(rest);
+    if (rest.length) parts.push(["Everything else", rest]);
+    return parts.map(([h, l]) => head(h) + block(l)).join(gap);
   }
   // The user's own mark on a link, when the page passes one in (interest: "yes" | "no").
-  const mark = (it) => (it.interest === "yes" ? " [interesting]" : it.interest === "no" ? " [not for me]" : "");
+  const userMark = (it) => (it.interest === "yes" ? " [interesting]" : it.interest === "no" ? " [not for me]" : "");
   function toPlain(items) {
-    return sections(items, (h) => h.toUpperCase() + "\n\n", (list) => list.map((it, i) => (i + 1) + ". " + it.title + mark(it) + "\n   " + it.url + "\n   Goes to: " + it.destination +
+    return sections(items, (h) => h.toUpperCase() + "\n\n", (list) => list.map((it, i) => (i + 1) + ". " + it.title + userMark(it) + "\n   " + it.url + "\n   Goes to: " + it.destination +
       (it.description ? "\n   Context: " + it.description : "")).join("\n\n"), "\n\n");
   }
   function toMarkdown(items) {
-    return sections(items, (h) => "## " + h + "\n\n", (list) => list.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ")" + mark(it) + " — " + it.destination +
+    return sections(items, (h) => "## " + h + "\n\n", (list) => list.map((it, i) => (i + 1) + ". [" + it.title.replace(/[[\]]/g, "") + "](" + it.url.replace(/\)/g, "%29") + ")" + userMark(it) + " — " + it.destination +
       (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n"), "\n\n");
   }
 
 
-  return { condense, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
