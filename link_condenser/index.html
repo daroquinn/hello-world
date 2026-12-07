@@ -42,7 +42,7 @@ h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spac
 .args li b{font-weight:600}
 .args .why{display:block;color:var(--mute);font-size:14px}
 .args .note{margin:4px 0 6px}
-.food{display:inline-block;vertical-align:2px;margin-right:4px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.02em;background:light-dark(#fff1d6,#3a2a07);color:var(--amber);border:1px solid var(--amber)}
+.food{display:inline-block;margin-right:6px;font-size:1.05em;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;cursor:help}
 .removed{margin:4px 0 6px;font-size:13px;color:var(--mute)}
 .removed>summary{cursor:pointer;min-height:28px;display:inline-flex;align-items:center}
 .removed ul{margin:4px 0 0;padding-left:18px}
@@ -422,7 +422,7 @@ function drawList(animate) {
     const food = !!(lastStats && lastStats.foodMarkers && (it.foodMark || LinkCore.isFoodText(displayTitle(it))));
     const entry = `<li class="st ${sec === "vendor" ? "tm" : sec === "promo" ? "tp" : "t" + it.tier}${last ? " end" : ""}${v ? " voted-" + v : ""}">
       <span class="dot" aria-hidden="true">${n}</span>
-      <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc("Link text: " + it.textTitle)}">${food ? `<span class="food" title="About food or drink. Marked because most of this text is about other things.">Food</span> ` : ""}${esc(displayTitle(it))}</a>
+      <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc("Link text: " + it.textTitle)}">${food ? `<span class="food" role="img" aria-label="About food" title="About food or drink, a place that serves it, or food rules. Marked because most of this text is about other things.">🥪</span> ` : ""}${esc(displayTitle(it))}</a>
       <span class="sc" title="${esc("Interest score out of 100" + (it.learned ? " (" + (it.learned > 0 ? "+" : "") + it.learned + " from your marks)" : ""))}">${it.score}</span>
       ${thumbHtml(it)}
       <p class="dest"><b>Goes to</b> ${esc(it.destination)}</p>

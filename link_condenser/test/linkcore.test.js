@@ -692,3 +692,13 @@ Our chef explains how to season cast iron https://cook.example.com/cast-iron`;
   assert.equal(L.isFoodText("Java cookies and the kitchen sink"), false);
   assert.equal(L.isFoodText("Fresh fruit and cream in the kitchen"), true);
 });
+
+test("food establishments and food regulation count as food; tech look-alikes don't", () => {
+  for (const t of ["FDA bans red dye No. 3 in candy", "Salmonella outbreak linked to cucumbers", "City restaurant inspections now posted online",
+    "New deli opens on Main Street", "Starbucks to close 400 stores", "Raw milk bill passes the state senate", "Food prices rose 3% this year",
+    "Liquor license approved for new bar", "School lunch rules tightened"]) assert.equal(L.isFoodText(t), true, t);
+  for (const t of ["Pub/sub patterns in Kafka", "Software recall for 2M cars", "Security inspection checklist", "MIT license explained",
+    "Progress bars in the CLI", "Tesla recalls vehicles", "Bar charts vs line charts", "Subway line closures this weekend"]) assert.equal(L.isFoodText(t), false, t);
+  // "No. 3" doesn't end the sentence, so the headline stays whole.
+  assert.equal(L.condense("FDA bans red dye No. 3 in candy and cereal https://news.example.com/red-dye").items[0].textTitle, "FDA bans red dye No. 3 in candy and cereal");
+});

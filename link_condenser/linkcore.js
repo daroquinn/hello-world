@@ -339,6 +339,18 @@
   }
   const isUrlish = (s) => /^(https?:\/\/|www\.)/i.test(s) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s);
 
+  // Abbreviations whose full stop doesn't end a sentence ("No. 3", "Dr. Lee", "U.S. rules", "e.g. this").
+  const ABBREV = /(?:^|[\s(])(?:no|nos|vol|pp?|fig|dr|mr|mrs|ms|prof|st|ave|blvd|mt|ft|inc|ltd|co|corp|jr|sr|vs|etc|approx|est|dept|govt|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|e\.g|i\.e|u\.s|u\.k|a\.m|p\.m)\.$/i;
+  /** Split a line into sentences, without breaking after an abbreviation. */
+  function splitSentences(line, re) {
+    const out = [];
+    for (const part of line.split(re)) {
+      if (out.length && ABBREV.test(out[out.length - 1])) out[out.length - 1] += " " + part;
+      else out.push(part);
+    }
+    return out;
+  }
+
   /** The sentence around a link, with links replaced by their anchor text. */
   function contextFor(text, link, all) {
     const ls = text.lastIndexOf("\n", link.start - 1) + 1;
@@ -350,7 +362,7 @@
       pos = l.end;
     }
     line += text.slice(pos, le);
-    const sentences = line.split(/(?<=[.!?…])\s+(?=[^a-z])/);
+    const sentences = splitSentences(line, /(?<=[.!?…])\s+(?=[^a-z])/);
     const si = sentences.findIndex((x) => x.includes(""));
     let sent = si >= 0 ? sentences[si] : line;
     // A link right after a sentence's full stop ("…until Jan 31. https://…") belongs to that sentence.
@@ -1252,7 +1264,7 @@
     String(text).split("\n").forEach((line, ln) => {
       const clean = line.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/g, "").replace(/^#{1,6}\s+|^\s*(?:[-*+•]|\d+[.)])\s+/, "").trim();
       if (!clean) return;
-      for (const sent of clean.split(/(?<=[.!?…])\s+(?=["“(]?[A-Z0-9])/)) { const t = tidy(sent); if (t) out.push({ text: t, line: ln }); }
+      for (const sent of splitSentences(clean, /(?<=[.!?…])\s+(?=["“(]?[A-Z0-9])/)) { const t = tidy(sent); if (t) out.push({ text: t, line: ln }); }
     });
     return out;
   }
@@ -1296,13 +1308,17 @@
   // Words that on their own make a headline about food or drink.
   const FOOD_STRONG = /\b(?:food(?:ie|s)?|recipes?|restaurants?|caf[eé]s?|bistro|diner|bakery|bakeries|brunch|breakfast|lunch(?:es|eon)?|dinners?|supper|potluck|picnic|barbecue|bbq|catering|caterer|chefs?|cooking|cookbook|cuisine|dining|dine|meals?|meal[- ]prep|snacks?|desserts?|pastr(?:y|ies)|cakes?|cupcakes?|pizzas?|pizzeria|tacos?|burritos?|burgers?|sandwich(?:es)?|sushi|ramen|noodles?|dumplings?|pasta|curry|soups?|salads?|steak|vegan|vegetarian|gluten[- ]free|groceries|grocery|supermarket|bread|sourdough|cheese|chocolate|ice cream|gelato|coffee|espresso|latte|tea ?(?:house|room|time)|wine(?:ry|ries|s)?|brewer(?:y|ies)|craft beer|beers?|cocktails?|happy hour|tasting|food trucks?|farmers'? markets?|baking|bake sale|cookout|feast|thanksgiving dinner|nutrition|calories|kitchen table|takeout|take-away|takeaway|delivery app|doordash|uber eats|grubhub|deliveroo|michelin|bon app[eé]tit|delicious|tasty|yummy|menu tasting|tapas|dim sum|bagels?|donuts?|doughnuts?|pancakes?|waffles?|smoothies?|juice bar|eat(?:s|ing|ery)?)\b/i;
   // Words that are food only alongside another food word ("menu", "kitchen", "pie", "chips", "beans"...).
-  const FOOD_WEAK = /\b(?:menus?|kitchens?|pies?|chips|beans|jam|nuts|mint|pepper|salt|sugar|taste|flavou?rs?|spicy|sweet|fresh|organic|fruit|vegetables?|veggies|chicken|beef|pork|fish|seafood|rice|eggs?|butter|cream|honey|apples?|lemons?|tomato(?:es)?|potato(?:es)?|cookies?|brew(?:ing)?|cook|cooks|bake|baked|grill(?:ed|ing)?|roast(?:ed)?|fried|hungry|appetite|drinks?|treats?)\b/gi;
+  const FOOD_WEAK = /\b(?:menus?|kitchens?|pies?|chips|beans|jam|nuts|mint|pepper|salt|sugar|taste|flavou?rs?|spicy|sweet|fresh|organic|fruit|vegetables?|veggies|chicken|beef|pork|fish|seafood|rice|eggs?|butter|cream|honey|apples?|lemons?|tomato(?:es)?|potato(?:es)?|cookies?|brew(?:ing)?|cook|cooks|bake|baked|grill(?:ed|ing)?|roast(?:ed)?|fried|hungry|appetite|drinks?|treats?|pubs?|bars?|grocer|fda|recall(?:s|ed)?|inspections?|inspectors?|permits?|licen[cs]es?|dyes?|additives?|ingredients?|diners?|eateries)\b/gi;
   // Phrases that look like food but aren't: browser cookies, Java, pie charts, AI chips, "food for thought"...
-  const NOT_FOOD = /\b(?:cookie (?:policy|banner|consent|settings|notice|preferences)|(?:third-party|browser|tracking|session|http) cookies?|cookies? (?:policy|banner|consent|settings)|java(?:script)?|coffeescript|pie charts?|(?:ai|gpu|silicon|semiconductor|computer|memory|chip) chips|chips? (?:shortage|maker|makers|design|act|war|export)|raspberry pi|spam|food for thought|dog ?food(?:ing)?|eat (?:your|our) own|bread and butter|bread ?crumbs?|kitchen sink|salt ?stack|homebrew|brew install|pickle|jam session|game jam|traffic jam|apple (?:inc|watch|tv|music|pay|silicon|store|vision)|mint(?:ed|ing) (?:nft|tokens?|coins?)|eats? (?:into|away)|eating (?:into|away)|honey ?pot|nuts and bolts|fresh (?:start|look|eyes|install)|sweet spot|taste of (?:success|victory)|meal ticket|recipe for (?:disaster|success)|(?:design|code|deploy|build|config) recipes?|cooking the books|half-baked|baked in|bake[- ]off|feast or famine|butter(?:fingers|cms)|happy path)\b/gi;
-  /** Is this text about food or drink? One clear food word, or two softer ones together. */
+  const NOT_FOOD = /\b(?:cookie (?:policy|banner|consent|settings|notice|preferences)|(?:third-party|browser|tracking|session|http) cookies?|cookies? (?:policy|banner|consent|settings)|java(?:script)?|coffeescript|pie charts?|(?:ai|gpu|silicon|semiconductor|computer|memory|chip) chips|chips? (?:shortage|maker|makers|design|act|war|export)|raspberry pi|spam|food for thought|dog ?food(?:ing)?|eat (?:your|our) own|bread and butter|bread ?crumbs?|kitchen sink|salt ?stack|homebrew|brew install|pickle|jam session|game jam|traffic jam|apple (?:inc|watch|tv|music|pay|silicon|store|vision)|mint(?:ed|ing) (?:nft|tokens?|coins?)|eats? (?:into|away)|eating (?:into|away)|honey ?pot|nuts and bolts|fresh (?:start|look|eyes|install)|sweet spot|taste of (?:success|victory)|meal ticket|recipe for (?:disaster|success)|(?:design|code|deploy|build|config) recipes?|cooking the books|half-baked|baked in|bake[- ]off|feast or famine|butter(?:fingers|cms)|happy path|pub\/sub|pubsub|pub-sub|progress bars?|status bars?|menu bars?|nav(?:igation)? bars?|sidebars?|tool ?bars?|bar charts?|bar graphs?|(?:software|firmware|vehicle|car|product) recalls?|(?:code|security|home|safety) inspections?|(?:open[- ]source |software |mit |apache |gpl )licen[cs]es?|licen[cs]e keys?|building permits?|subway (?:line|station|map|system|train)s?)\b/gi;
+  // Food establishments: places that sell or serve food and drink, including well-known chains.
+  const FOOD_PLACE = /\b(?:delis?|delicatessens?|food halls?|food courts?|cafeterias?|canteens?|steakhouses?|taverns?|gastropubs?|taprooms?|distiller(?:y|ies)|creamer(?:y|ies)|butchers?|butcher shops?|fishmongers?|patisseries?|chocolatiers?|coffee shops?|coffeehouses?|teahouses?|juice bars?|ice cream shops?|donut shops?|food stalls?|hawker cent(?:er|re)s?|noodle shops?|pizza places?|fast[- ]food|drive[- ]thrus?|grocers?|grocery stores?|supermarkets?|food banks?|soup kitchens?|food pantr(?:y|ies)|mcdonald'?s|starbucks|chipotle|kfc|taco bell|wendy'?s|burger king|domino'?s|dunkin'?|panera|chick-fil-a|in-n-out|shake shack|sweetgreen|pret a manger|whole foods|trader joe'?s|kroger|safeway|aldi|lidl|tesco|sainsbury'?s|instacart|doordash|uber eats|grubhub|deliveroo|just eat)\b/i;
+  // Food regulation: safety, inspections, recalls, labelling, additives, food programmes and taxes.
+  const FOOD_RULES = /\b(?:food safety|food[- ]?borne|food poisoning|salmonella|listeria|e\.? ?coli|botulism|norovirus|health inspections?|restaurant inspections?|health code|health department (?:grades?|inspections?)|food recalls?|recall(?:ed|s)? (?:of )?(?:\w+ ){0,3}(?:meat|beef|chicken|eggs?|cheese|milk|lettuce|spinach|peanut butter|flour|formula|snacks?|cereal|produce)|allergens?|allergen labell?ing|food labell?ing|nutrition labels?|nutrition facts|menu labell?ing|calorie labell?ing|front-of-pack|raw milk|food additives?|food dyes?|(?:red|yellow) (?:dye|no\.?) ?\d*|artificial dyes?|seed oils?|ultra-?processed|school (?:lunch(?:es)?|meals?|nutrition)|snap benefits|food stamps|\bwic\b|soda tax|sugar tax|liquor licen[cs]es?|alcohol licen[cs]es?|food (?:permits?|licen[cs]es?|codes?|standards|inspectors?|regulations?|policy|security|insecurity|prices|inflation)|cottage food|pesticide residues?|gmo labell?ing|usda|fsis|food standards agency|efsa|fda (?:food|ban|bans|banned|warns|approves) (?:\w+ ){0,2}(?:dye|additive|food|snack|drink|beverage|ingredient|formula)s?|tipped minimum wage)\b/i;
+  /** Is this text about food or drink, a place that serves it, or the rules around it? One clear word, or two softer ones together. */
   function isFoodText(text) {
     const t = String(text || "").replace(NOT_FOOD, " ");
-    if (FOOD_STRONG.test(t)) return true;
+    if (FOOD_STRONG.test(t) || FOOD_PLACE.test(t) || FOOD_RULES.test(t)) return true;
     return (t.match(FOOD_WEAK) || []).length >= 2;
   }
   /** Is this link's headline (its text, heading, page title or the summary written for it) about food? */
