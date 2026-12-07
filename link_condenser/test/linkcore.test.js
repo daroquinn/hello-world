@@ -170,3 +170,56 @@ test("fallback labels are not treated as names", () => {
   const { items } = L.condense("https://www.youtube.com/watch?v=one\n\nhttps://www.youtube.com/watch?v=two");
   assert.equal(items.length, 2);
 });
+
+test("HTML: larger text becomes a heading, and the smaller text under it describes its link", () => {
+  const html = `
+    <table><tr><td style="font-family:Arial;font-size:14px">Hi there, here is this week's roundup of things worth your time and a few notes.</td></tr>
+    <tr><td style="font-size:24px;font-weight:bold"><a href="https://ex.com/2026/12/rust-in-production?utm_source=nl">Rust in production</a></td></tr>
+    <tr><td style="font-size:14px">A three-year retrospective from the payments team on memory safety, hiring and build times.</td></tr>
+    <tr><td><h2><a href="https://ex.com/events/summit">Summit</a></h2><p>Our yearly meetup, now with a remote track.</p></td></tr>
+    <tr><td style="font-size:14px">Plain paragraph with <a href="https://ex.com/other">a link</a> in it.</td></tr></table>`;
+  const text = L.htmlToText(html);
+  assert.match(text, /^## \[Rust in production\]/m);
+  assert.match(text, /^## \[Summit\]/m);
+  const { items } = L.condense(html);
+  const rust = items.find((i) => i.url.includes("rust"));
+  assert.equal(rust.title, "Rust in production");
+  assert.match(rust.description, /^A three-year retrospective/);
+  const summit = items.find((i) => i.url.includes("summit"));
+  assert.match(summit.description, /yearly meetup/);
+  const other = items.find((i) => i.url.endsWith("/other"));
+  assert.match(other.description, /Plain paragraph/);
+});
+
+test("Markdown and underlined headings use the note below; same-size text below is not a note", () => {
+  const md = [
+    "# Weekly links",
+    "",
+    "## [Why three tiers win](https://pricinglab.io/blog/why-three-tiers-win)",
+    "A short explainer on anchoring and decoy pricing, with real conversion data.",
+    "",
+    "Big Launch https://acme.dev/launch",
+    "===========",
+    "",
+    "Everything that shipped in version 4.",
+    "",
+    "## Section with https://a.dev/x",
+    "## Another heading right below",
+  ].join("\n");
+  const { items } = L.condense(md);
+  const p = items.find((i) => i.host === "pricinglab.io");
+  assert.equal(p.title, "Why three tiers win");
+  assert.match(p.description, /anchoring and decoy pricing/);
+  const launch = items.find((i) => i.url.includes("launch"));
+  assert.equal(launch.title, "Big Launch");
+  assert.match(launch.description, /shipped in version 4/);
+  const sec = items.find((i) => i.host === "a.dev");
+  assert.equal(sec.title, "Section with");
+  assert.ok(!/Another heading/.test(sec.description));
+});
+
+test("plain text ALL-CAPS heading after a blank line", () => {
+  const t = "Intro paragraph here.\n\nREAD THIS FIRST https://ex.com/start-here-guide\nHow to set up your account in five minutes.";
+  const it = L.condense(t).items[0];
+  assert.match(it.description, /set up your account/);
+});

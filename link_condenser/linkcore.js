@@ -24,28 +24,155 @@
     return /<a\s[^>]*href\s*=|<(p|div|br|table|span|li)\b[^>]*>/i.test(s);
   }
 
-  /** Convert HTML (e.g. a pasted email) to text in which each link is [anchor text](url). */
+  /** Convert HTML (e.g. a pasted email) to text in which each link is [anchor text](url).
+      Text that is larger than the body text, or inside <h1>–<h6>, becomes a Markdown "#" heading,
+      so the heading rules below work the same for pasted HTML and typed Markdown. */
+  const VOID = /^(br|img|hr|meta|link|input|wbr|col|area|base|source|track|embed|param)$/;
+  const BLOCK = /^(p|div|li|tr|td|th|h[1-6]|blockquote|section|article|table|tbody|thead|tfoot|ul|ol|header|footer|center|dd|dt|dl|figure|figcaption|main|nav|aside|pre|address|form|hr)$/;
+  const H_SIZE = { h1: 32, h2: 24, h3: 18.72, h4: 16, h5: 13.28, h6: 10.72 };
+  const FONT_TAG = [0, 10, 13, 16, 18, 24, 32, 48];
+  const SIZE_WORD = { "xx-small": 9, "x-small": 10, small: 13, medium: 16, large: 18, "x-large": 24, "xx-large": 32, "xxx-large": 48 };
+
+  function sizeFor(tag, attrs, parent) {
+    let size = parent.size, h = parent.h;
+    if (H_SIZE[tag]) { size = H_SIZE[tag]; h = +tag[1]; }
+    if (tag === "small") size *= 0.83;
+    if (tag === "big") size *= 1.2;
+    if (tag === "font") {
+      const m = attrs.match(/\bsize\s*=\s*["']?([+-]?\d)/i);
+      if (m) { const v = /^[+-]/.test(m[1]) ? 3 + Number(m[1]) : Number(m[1]); size = FONT_TAG[Math.max(1, Math.min(7, v))]; }
+    }
+    const st = attrs.match(/font-size\s*:\s*([\d.]+)\s*(px|pt|em|rem|%)?/i) || attrs.match(/\bfont\s*:[^;"']*?([\d.]+)(px|pt|em|rem|%)/i);
+    if (st) {
+      const n = Number(st[1]), u = (st[2] || "px").toLowerCase();
+      size = u === "px" ? n : u === "pt" ? n * 4 / 3 : u === "em" ? n * parent.size : u === "rem" ? n * 16 : parent.size * n / 100;
+    } else {
+      const w = attrs.match(/font-size\s*:\s*([a-z-]+)/i);
+      if (w) { const k = w[1].toLowerCase(); size = SIZE_WORD[k] || (k === "larger" ? parent.size * 1.2 : k === "smaller" ? parent.size / 1.2 : size); }
+    }
+    return { size, h };
+  }
+
   function htmlToText(html) {
-    let s = html
+    const src = html
       .replace(/<!--[\s\S]*?-->/g, " ")
-      .replace(/<(script|style|head|title|noscript)\b[\s\S]*?<\/\1\s*>/gi, " ");
-    s = s.replace(/<a\b([^>]*?)>([\s\S]*?)<\/a\s*>/gi, (m, attrs, inner) => {
-      const h = attrs.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-      const href = h ? decodeEntities((h[1] ?? h[2] ?? h[3] ?? "").trim()) : "";
-      let text = decodeEntities(stripTags(inner)).replace(/\s+/g, " ").trim();
-      if (!text) {
-        const alt = inner.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-        text = alt ? decodeEntities(alt[1] ?? alt[2] ?? "").trim() : "";
+      .replace(/<(script|style|head|title|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, " ");
+    const stack = [{ tag: "#root", size: 16, h: 0 }];
+    const top = () => stack[stack.length - 1];
+    const lines = [];
+    let cur = { text: "", size: 0, h: 0 }, block = 0, anchor = null;
+    const mark = (o, f) => { o.size = Math.max(o.size, f.size); if (f.h && (!o.h || f.h < o.h)) o.h = f.h; };
+    const endLine = () => { if (cur.text.trim()) lines.push({ text: cur.text, size: cur.size, h: cur.h, block }); cur = { text: "", size: 0, h: 0 }; };
+    const endBlock = () => { endLine(); block++; };
+    const emit = (t) => {
+      const target = anchor || cur;
+      target.text += t;
+      if (t.trim()) mark(target, top());
+    };
+    const closeAnchor = () => {
+      if (!anchor) return;
+      const text = anchor.text.replace(/\s+/g, " ").trim() || anchor.alt;
+      cur.text += " [" + text.replace(/[[\]]/g, (c) => (c === "[" ? "(" : ")")) + "](" + anchor.href.replace(/\s/g, "%20").replace(/\)/g, "%29") + ") ";
+      if (anchor.size) mark(cur, anchor);
+      anchor = null;
+    };
+    const re = /<(\/?)([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>|([^<]+)|</g;
+    let m;
+    while ((m = re.exec(src))) {
+      if (m[4] !== undefined || m[2] === undefined) { emit(decodeEntities(m[4] ?? "<").replace(/[\s ]+/g, " ")); continue; }
+      const closing = m[1] === "/", tag = m[2].toLowerCase(), attrs = m[3] || "";
+      if (closing) {
+        if (tag === "a") closeAnchor();
+        if (BLOCK.test(tag)) endBlock();
+        const at = stack.map((f) => f.tag).lastIndexOf(tag);
+        if (at > 0) stack.length = at;
+        continue;
       }
-      if (!/^https?:\/\//i.test(href)) return " " + text + " ";
-      return " [" + text.replace(/[[\]]/g, (c) => (c === "[" ? "(" : ")")) + "](" + href.replace(/\s/g, "%20").replace(/\)/g, "%29") + ") ";
+      if (tag === "br") { if (anchor) anchor.text += " "; else endLine(); continue; }
+      if (tag === "img") {
+        const alt = attrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+        if (anchor && alt) anchor.alt = decodeEntities(alt[1] ?? alt[2] ?? "").trim();
+        continue;
+      }
+      if (BLOCK.test(tag)) { closeAnchor(); endBlock(); }
+      if (VOID.test(tag)) continue;
+      const f = sizeFor(tag, attrs, top());
+      if (!/\/\s*$/.test(attrs)) stack.push({ tag, size: f.size, h: f.h });
+      if (tag === "a") {
+        closeAnchor();
+        const hm = attrs.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+        const href = hm ? decodeEntities((hm[1] ?? hm[2] ?? hm[3] ?? "").trim()) : "";
+        if (/^https?:\/\//i.test(href)) anchor = { href, text: "", size: 0, h: 0, alt: "" };
+      }
+    }
+    closeAnchor();
+    endBlock();
+
+    // The body size is the size that carries the most text; clearly larger lines are headings.
+    const tally = new Map();
+    for (const l of lines) { const k = Math.round(l.size * 2) / 2; tally.set(k, (tally.get(k) || 0) + l.text.trim().length); }
+    let base = 16, best = -1;
+    for (const [k, n] of tally) if (n > best || (n === best && k < base)) { base = k; best = n; }
+    let out = "", prevBlock = -1;
+    for (const l of lines) {
+      let t = decodeEntities(l.text).replace(/[ \t ]+/g, " ").trim();
+      const visible = t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+      const big = l.size >= base * 1.2;
+      if ((l.h || big) && visible.length <= 200) {
+        const r = l.size / base;
+        const level = l.h && !big ? l.h : r >= 1.9 ? 1 : r >= 1.45 ? 2 : l.h || 3;
+        t = "#".repeat(Math.min(level, 6)) + " " + t;
+        out += (out ? "\n\n" : "") + t + "\n";
+        prevBlock = -2;
+        continue;
+      }
+      out += (out ? (l.block === prevBlock ? "\n" : "\n\n") : "") + t;
+      prevBlock = l.block;
+    }
+    return out.replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+
+  // ---------- headings ----------
+  const inlineText = (s) => s.replace(/\[([^\]]*)\]\((?:[^()\s]|\([^()\s]*\))*\)/g, "$1").replace(/\b(?:https?:\/\/|www\.)\S+/gi, " ").replace(/\s+/g, " ").trim();
+  const ATX = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+  const SETEXT = /^\s{0,3}(=+|-+)\s*$/;
+
+  /** Find heading lines and the smaller explanatory note directly under each.
+      A heading is a Markdown "#" line, a line underlined with === or ---, or (in plain text)
+      a short ALL-CAPS line set apart by a blank line above. Returns Map(lineIndex -> {level, title, note}). */
+  function findHeadings(text) {
+    const lines = text.split("\n");
+    const kind = lines.map((line, i) => {
+      const a = line.match(ATX);
+      if (a && a[2]) return { level: a[1].length, title: inlineText(a[2]), span: 1 };
+      const next = lines[i + 1];
+      if (line.trim() && next !== undefined && SETEXT.test(next) && !/^\s*([-*+]|\d+\.)\s/.test(line) && !SETEXT.test(line))
+        return { level: next.trim()[0] === "=" ? 1 : 2, title: inlineText(line), span: 2 };
+      const vis = inlineText(line), letters = vis.replace(/[^A-Za-z]/g, "");
+      if ((i === 0 || !lines[i - 1].trim()) && letters.length >= 4 && letters === letters.toUpperCase() && vis.split(/\s+/).length <= 12 && !/[.!?]$/.test(vis))
+        return { level: 3, title: vis, span: 1, caps: true };
+      return null;
     });
-    s = s
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/(p|div|li|tr|h[1-6]|blockquote|section|article|table)\s*>/gi, "\n")
-      .replace(/<(p|div|li|tr|h[1-6]|blockquote)\b[^>]*>/gi, "\n");
-    s = decodeEntities(stripTags(s));
-    return s.replace(/[ \t ]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    const found = new Map();
+    kind.forEach((k, i) => {
+      if (!k || (i > 0 && kind[i - 1] && kind[i - 1].span === 2)) return;
+      let j = i + k.span;
+      while (j < lines.length && !lines[j].trim()) j++;
+      let note = "";
+      if (j < lines.length) {
+        const nk = kind[j];
+        if (nk && !(nk.level > k.level && !nk.caps)) note = ""; // same size or larger: not a note
+        else if (nk) note = nk.title; // a smaller sub-heading reads as a deck under the title
+        else if (!(k.caps && inlineText(lines[j]) === inlineText(lines[j]).toUpperCase())) {
+          const para = [];
+          for (let n = j; n < lines.length && lines[n].trim() && !kind[n] && para.length < 4; n++) para.push(lines[n]);
+          note = inlineText(para.join(" "));
+        }
+      }
+      found.set(i, { level: k.level, title: k.title, note: clip(note, 260) });
+      if (k.span === 2) found.set(i + 1, found.get(i));
+    });
+    return found;
   }
 
   // ---------- finding links ----------
@@ -230,7 +357,7 @@
     sent = tidy(sent.replace(/[[\]()]\s*[[\]()]/g, " "));
     if (sent.split(/\s+/).filter(Boolean).length < 3 && !(link.anchor && sent)) {
       // URL alone on its line: borrow a short label line just above ("Watch the talk:").
-      const before = text.slice(0, ls).split("\n").map((x) => x.trim()).filter(Boolean);
+      const before = text.slice(0, ls).split("\n").map((x) => x.trim().replace(/^#{1,6}\s+/, "")).filter((x) => x && !SETEXT.test(x));
       let prev = before[before.length - 1];
       const prev2 = before[before.length - 2];
       if (prev && prev.split(/\s+/).length <= 5 && /:$/.test(prev) && prev2 && prev2.length < 200 && !/https?:\/\//.test(prev2)) prev = prev2 + " " + prev;
@@ -279,7 +406,7 @@
 
   // ---------- interest ----------
   const STRONG = /\b(must[- ]read|must[- ]see|must[- ]watch|urgent|important|action required|deadline|due (by|on|date)|asap|time[- ]sensitive|rsvp|highly recommend|favou?rite|essential|required reading|game[- ]changer|breaking|top pick|best (of|thing)|(comments?|feedback|reply|respond|replies|sign[- ]off|review|due) (by|before) \w+|by (mon|tues|wednes|thurs|fri|satur|sun)day|by (eod|tomorrow|tonight|end of (day|week)))\b/i;
-  const MEDIUM = /\b(recommend\w*|check (it |this |these )?out|worth (a |the )?(read|watch|look|listen)|interesting|fascinating|insightful|thoughtful|invit\w*|apply|tutorial|guide|meeting|agenda|minutes|notes|draft|proposal|update|report|study|research|paper|video|talk|interview|podcast|slides|recording|postmortem|write-?up|timeline|explainer|analysis)\b/i;
+  const MEDIUM = /\b(recommend\w*|check (it |this |these )?out|worth (a |the )?(read|watch|look|listen)|worth (reading|watching|listening to|your time)|interesting|fascinating|insightful|thoughtful|invit\w*|apply|tutorial|guide|meeting|agenda|minutes|notes|draft|proposal|update|report|study|research|paper|video|talk|interview|podcast|slides|recording|postmortem|write-?up|timeline|explainer|analysis)\b/i;
   const NEG_CTX = /\b(unsubscrib\w*|opt[- ]out|manage (your )?(preferences|subscriptions?|email|notifications)|email preferences|privacy( policy)?|terms( of (service|use))?|cookie\w*|view (this email )?in (your )?browser|web version|forward (this )?to a friend|update your (profile|preferences)|you('re| are) receiving|this email was sent|copyright|©|all rights reserved|follow us|like us on|download (our|the) app|app store|google play|sponsored|advertisement|\bad\b)/i;
   const NEG_PATH = /(unsubscrib|optout|opt-out|\/preferences|email-settings|manage-?subscription|\/privacy|\/terms|\/legal|cookie|webversion|view-?in-?browser|\/forward|\/profile\/edit)/i;
   const SHARE = /(sharer\.php|\/intent\/(tweet|post)|\/share(Article)?\b|\/sharing\/|pinterest\.com\/pin\/create|reddit\.com\/submit)/i;
@@ -404,6 +531,7 @@
     if (item.kind) add(8, item.kind === "meeting" ? "meeting link" : item.kind);
     else if (/\d{4}\/\d{2}\//.test(path) || (path.split("/").pop() || "").split(/[-_]/).length >= 4) add(8, "article");
     if (item.anchorUseful) add(4);
+    if (item.inHeading) add(6, "headline");
     if (total > 3) { const b = Math.round(6 * (1 - idx / (total - 1))); if (b >= 4) add(b, "early in the text"); }
     if (item.start > textLen * 0.85 && s <= 50 && total > 3) add(-6, "in the footer");
     if (item.marketing) {
@@ -430,15 +558,22 @@
     const byKey = new Map();
     const nl = []; for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) nl.push(i);
     const lineOf = (pos) => { let lo = 0, hi = nl.length; while (lo < hi) { const m = (lo + hi) >> 1; if (nl[m] < pos) lo = m + 1; else hi = m; } return lo; };
+    const headings = findHeadings(text);
     links.forEach((l) => {
       const c = cleanUrl(l.raw);
       if (!c.ok) return;
       const key = dedupeKey(c.url);
-      const ctx = contextFor(text, l, links);
-      const anchorUseful = !!l.anchor && !GENERIC_ANCHOR.test(l.anchor) && !isUrlish(l.anchor);
+      const head = headings.get(lineOf(l.start));
+      let ctx = contextFor(text, l, links).replace(/^#{1,6}\s+/, "");
+      let anchorUseful = !!l.anchor && !GENERIC_ANCHOR.test(l.anchor) && !isUrlish(l.anchor);
+      if (head) {
+        // A link inside a heading is named by the heading and described by the note under it.
+        if (!anchorUseful && head.title && !GENERIC_ANCHOR.test(head.title) && !isUrlish(head.title)) { l = Object.assign({}, l, { anchor: head.title }); anchorUseful = true; }
+        if (head.note) ctx = head.note;
+      }
       let it = byKey.get(key);
       if (!it) {
-        it = { url: c.url, host: c.host, raw: l.raw, removed: [], params: {}, via: [], lines: [], alts: [], unwrapped: false, opaque: c.opaque, anchor: "", anchorUseful: false, context: "", mentions: 0, start: l.start, order: byKey.size };
+        it = { url: c.url, host: c.host, raw: l.raw, headingNote: false, inHeading: false, removed: [], params: {}, via: [], lines: [], alts: [], unwrapped: false, opaque: c.opaque, anchor: "", anchorUseful: false, context: "", mentions: 0, start: l.start, order: byKey.size };
         byKey.set(key, it);
       }
       it.mentions++;
@@ -449,7 +584,9 @@
       it.unwrapped = it.unwrapped || c.unwrapped;
       if (anchorUseful && (!it.anchorUseful || l.anchor.length > it.anchor.length)) { it.anchor = l.anchor; it.anchorUseful = true; }
       else if (!it.anchor && l.anchor) it.anchor = l.anchor;
-      if (ctx.length > it.context.length) it.context = ctx;
+      if (head) it.inHeading = true;
+      if (head && head.note) { if (!it.headingNote) { it.context = ctx; it.headingNote = true; } }
+      else if (!it.headingNote && ctx.length > it.context.length) it.context = ctx;
     });
     let items = [...byKey.values()];
     items.forEach((it) => {
@@ -523,5 +660,5 @@
       (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n");
   }
 
-  return { condense, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
