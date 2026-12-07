@@ -192,7 +192,7 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       <div><h3>Headings</h3><p>When a link sits in a heading (larger text in a pasted page, a # line, a line underlined with === or ---, or an ALL-CAPS line after a blank line), the heading names it and the smaller text directly under it describes it. Text below that is the same size or larger is not used.</p></div>
       <div><h3>Duplicates</h3><p>The same address after cleaning counts once. Links that share a name are assumed to be duplicates too: the clearest address is kept (not a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across lines, so two links in one sentence stay separate.</p></div>
       <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
-      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) and links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links.</p></div>
+      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) and links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) and pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links.</p></div>
     </div>
   </div>
 </main>
@@ -230,7 +230,7 @@ const $ = (id) => document.getElementById(id);
 const src = $("src"), list = $("list"), stats = $("stats"), toast = $("toast");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const KEY = "link-condenser-draft-v4";
-const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "marketing, social media, subscription offers, footers and account links"] };
+const TIERS = { 1: ["Top picks", "start here"], 2: ["Worth a look", ""], 3: ["Probably skip", "marketing, social media, fundraising pleas, subscription offers, footers and account links"] };
 let fmt = "plain", items = [];
 
 function shortUrl(u) {
@@ -317,7 +317,7 @@ function render() {
     [s.unique, s.unique === 1 ? "link" : "links", ""],
     [s.merged, "duplicates merged", ""],
     [s.paramsRemoved, s.paramsRemoved === 1 ? "tracker removed" : "trackers removed", "g"],
-    [s.setAside, "marketing & social set aside", ""],
+    [s.setAside, "marketing, social & fundraising set aside", ""],
   ].map(([n, l, c]) => `<li class="${c}"><b>${n}</b><span>${l}</span></li>`).join("");
   $("sampleNote").hidden = value !== SAMPLE;
 
@@ -349,7 +349,7 @@ function drawList(animate) {
     if (it.headingNote) chips.push(`<span class="chip" title="This link is a heading. Its description comes from the smaller text directly under it.">note under heading</span>`);
     if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
     if (it.opaque) chips.push(`<span class="chip w" title="A shortener or email-tracking link. The real address is only revealed by visiting it.">hidden destination</span>`);
-    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social) && w === (it.marketing || it.social).reason ? " w" : /^you (marked|liked|passed)|^like links you/.test(w) ? " fb" : ""}">${esc(w)}</span>`));
+    it.why.forEach((w, k) => chips.push(`<span class="chip${(it.marketing || it.social || it.fundraising) && w === (it.marketing || it.social || it.fundraising).reason ? " w" : /^you (marked|liked|passed)|^like links you/.test(w) ? " fb" : ""}">${esc(w)}</span>`));
     const v = voteOf(it.url);
     const entry = `<li class="st ${inMkt ? "tm" : "t" + it.tier}${last ? " end" : ""}${v ? " voted-" + v : ""}">
       <span class="dot" aria-hidden="true">${n}</span>

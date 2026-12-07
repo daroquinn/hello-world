@@ -476,6 +476,30 @@
   const AD_CLICK = /^(gclid|gclsrc|dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|li_fat_id|s_kwcid|ef_id|hsa_\w+)$/;
 
   /** Returns {kind, reason} when a link is marketing or a subscription offer, else null. */
+  // ---------- pleas for donations and fundraising ----------
+  // Asking the reader for money: "donate", "chip in", "your gift", "help us reach our goal"...
+  const PLEA_CTX = /\b(?:donate|donating|donations?|give (?:today|now|monthly|generously|what you can)|make (?:a|your) (?:gift|donation|pledge)|chip in|pledge (?:today|now|your)|your (?:gift|donation|support) (?:today|will|can|helps?|goes)|(?:support|fund|sustain) (?:our|this|the) (?:work|mission|cause|campaign|journalism|newsroom|reporting|project|show|podcast)|(?:become|join as) a (?:sustaining member|sustainer|monthly donor|donor|patron|supporter)|matching (?:gift|donation)s?|gifts? (?:will be|are) matched|double your (?:gift|impact|donation)|(?:year-end|end-of-year|annual|spring|emergency) (?:appeal|campaign|fund|giving)|giving ?tuesday|help us (?:reach|hit|meet|raise)|every (?:dollar|gift|donation) (?:counts|helps|matters)|tax-deductible|(?:we|they) (?:need|rely on) your (?:help|support|donations?|gifts?)|keep (?:us|this|our \w+) (?:going|independent|free|alive|on the air)|crowdfund(?:ing)?|fundrais(?:e|er|ers|ing) (?:page|campaign|drive|goal|appeal)|(?:our|this|a) fundraiser|back (?:us|this|our) on (?:kickstarter|indiegogo|patreon))\b/i;
+  // News about money being raised isn't a plea: "the startup raised $20M in its Series B".
+  const FUNDING_NEWS = /\b(?:rais(?:ed|es)|funding round|series [a-f]\b|seed round|venture|investors?|valuation|IPO)\b/i;
+  const PLEA_HOST = /(?:^|\.)(?:gofundme\.com|kickstarter\.com|indiegogo\.com|patreon\.com|donorbox\.org|givebutter\.com|classy\.org|actblue\.com|winred\.com|justgiving\.com|every\.org|givelively\.org|fundly\.com|crowdrise\.com|buymeacoffee\.com|ko-fi\.com|opencollective\.com|givecampus\.com|networkforgood\.org|blackbaud\.com|bloomerang\.co|charitynavigator\.org\/donate)$/i;
+  const PLEA_HOST_PART = /^(?:donate|give|giving|support|fundraise|fundraising)\./i;
+  const PLEA_SEG = /^(?:donate|donation|donations|donate-now|give|give-now|giving|make-a-gift|fundraiser|fundraising|support-us|become-a-supporter|pledge|appeal|year-end-appeal)$/i;
+  /** Is this link a plea for money (a donation, fundraiser or crowdfunding page)? Returns {reason} or null. */
+  function fundraisingOf(item) {
+    let u; try { u = new URL(item.url); } catch (_) { return null; }
+    const h = (item.host || u.hostname).replace(/^www\./, "");
+    const segs = u.pathname.split("/").filter(Boolean).map((x) => safeDecode(x).toLowerCase());
+    if (PLEA_HOST.test(h) || (h === "github.com" && segs[0] === "sponsors") || (/(?:^|\.)paypal\.com$/.test(h) && segs.includes("donate")))
+      return { reason: "fundraising or donation site" };
+    if (PLEA_HOST_PART.test(h) || segs.some((x) => PLEA_SEG.test(x)))
+      return { reason: "donation page" };
+    const ctx = (item.anchor || "") + " " + (item.context || "");
+    const m = ctx.match(PLEA_CTX);
+    if (m && !(FUNDING_NEWS.test(ctx) && !/\b(?:donat|give|gift|chip in|pledge|help us)/i.test(m[0])))
+      return { reason: "plea for donations (“" + m[0].trim().toLowerCase() + "”)" };
+    return null;
+  }
+
   function marketingOf(item) {
     const ctx = item.anchor + " " + item.context;
     const u = new URL(item.url), h = item.host.replace(/^www\./, "");
@@ -610,6 +634,7 @@
     else if (has(/^(events?|meetups?|conference)$/)) what = "Event page";
     else if (has(/^(docs|documentation|help|support|kb|knowledge-base|guides?|manual|reference|faq)$/)) what = "Help or documentation page";
     else if (has(/^(careers|jobs)$/)) what = "Jobs page";
+    else if (item.fundraising) what = "Donation or fundraising page";
     else if (has(/^(about|about-us|team|contact)$/)) what = "About or contact page";
     else if (has(/^(podcast|podcasts|episodes?)$/)) what = "Podcast episode";
     else if (/\/(19|20)\d{2}\/\d{1,2}\//.test(path) || has(/^(blog|news|posts?|articles?|stories|story|p|insights|journal|newsletter)$/))
@@ -648,7 +673,7 @@
     if (item.inHeading) add(6, "headline");
     if (total > 3) { const b = Math.round(6 * (1 - idx / (total - 1))); if (b >= 4) add(b, "early in the text"); }
     if (item.start > textLen * 0.85 && s <= 50 && total > 3) add(-6, "in the footer");
-    const setAside = item.marketing || item.social;
+    const setAside = item.marketing || item.social || item.fundraising;
     if (setAside) {
       // Marketing and social media never rank above the "Probably skip" line, and upbeat wording earns nothing.
       s = Math.min(s, 30) - 10;
@@ -916,6 +941,7 @@
     const kind = kindOf(item.destination).toLowerCase();
     if (kind !== "web page") f.push("kind:" + kind); // the catch-all kind says nothing about taste
     if (item.marketing) f.push("flag:marketing");
+    if (item.fundraising) f.push("flag:fundraising");
     if (item.social) f.push("flag:social");
     if (item.vendor) f.push("flag:vendor");
     const words = new Set(bodyWords((item.textTitle || "") + " " + (item.descBase || item.context || ""))
@@ -1113,6 +1139,9 @@
     items.forEach((it) => {
       it.social = socialOf(it);
       it.marketing = it.social ? null : marketingOf(it);
+      // A plea for money is set aside like marketing (and named as what it is, even when it's also a promotion).
+      it.fundraising = it.social ? null : fundraisingOf(it);
+      if (it.fundraising) it.marketing = null;
       it.destination = destinationOf(it);
       it.title = describeTitle(it);
       it.vendor = vendorOf(it);
@@ -1142,7 +1171,8 @@
       opaque: items.filter((i) => i.opaque).length,
       marketing: items.filter((i) => i.marketing).length,
       social: items.filter((i) => i.social).length,
-      setAside: items.filter((i) => i.marketing || i.social).length,
+      fundraising: items.filter((i) => i.fundraising).length,
+      setAside: items.filter((i) => i.marketing || i.social || i.fundraising).length,
       vendors: items.filter((i) => i.vendor).length,
     };
     return { items, stats, text };
@@ -1166,5 +1196,5 @@
   }
 
 
-  return { condense, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });

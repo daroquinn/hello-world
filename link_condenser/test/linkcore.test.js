@@ -469,3 +469,29 @@ test("interest marks teach the ranking: similar links move up or down", () => {
   assert.ok(again.find((i) => i.url === pg.url).why[0] === "you marked it interesting");
   assert.ok(Math.abs(by(learned, "gossip.example.net").learned) <= 20);
 });
+
+test("pleas for donations and fundraising are set aside", () => {
+  const t = [
+    "Must read: our postmortem of last week's checkout outage https://eng.example.dev/blog/outage",
+    "We rely on your support. Donate today to keep our newsroom independent: https://news.example.org/donate",
+    "Our year-end appeal: every dollar counts https://www.example.org/give-now",
+    "Help Maria's family rebuild after the fire https://www.gofundme.com/f/help-maria-rebuild",
+    "Chip in $5 before midnight https://act.example.com/s/c/abc",
+    "Sponsor my open-source work https://github.com/sponsors/someone",
+    "Acme raised $20M in its Series B fundraising round https://technews.example.com/acme-series-b",
+    "Our conference sponsors and the full schedule https://conf.example.com/sponsors",
+  ].join("\n");
+  const { items, stats } = L.condense(t);
+  const by = (h, p) => items.find((i) => i.host.replace(/^www\./, "") === h && (!p || i.url.includes(p)));
+  for (const [h, p] of [["news.example.org"], ["example.org", "give-now"], ["gofundme.com"], ["act.example.com"], ["github.com"]]) {
+    const it = by(h, p);
+    assert.ok(it.fundraising, h + " is a plea");
+    assert.equal(it.tier, 3, h + " is in Probably skip");
+  }
+  assert.equal(stats.fundraising, 5);
+  assert.equal(by("technews.example.com").fundraising, null, "news about a funding round isn't a plea");
+  assert.equal(by("conf.example.com").fundraising, null, "a sponsors page isn't a plea");
+  assert.equal(items[0].host, "eng.example.dev");
+  assert.match(by("news.example.org").destination, /^Donation/);
+  assert.match(by("act.example.com").destination, /^Donation or fundraising page/);
+});
