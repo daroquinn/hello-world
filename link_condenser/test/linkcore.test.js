@@ -98,8 +98,6 @@ test("marketing and subscription offers never rank as interesting", () => {
     ["Don't miss out, upgrade to Premium today: https://news.site/account", "news.site"],
     ["Must read! Become a paid subscriber https://writer.substack.com/subscribe", "substack"],
     ["Check this out https://shop.brand.com/new", "shop.brand.com"],
-    ["Amazing new guide https://brand.com/guide?utm_medium=cpc&utm_source=google", "brand.com"],
-    ["Interesting https://store.com/item?gclid=abc", "store.com"],
     ["Highly recommend https://www.amazon.com/dp/B01?tag=me-20", "amazon.com"],
     ["Register for our free webinar https://acme.io/events/x", "acme.io"],
   ];
@@ -108,6 +106,14 @@ test("marketing and subscription offers never rank as interesting", () => {
     assert.ok(it.marketing, "not flagged: " + text);
     assert.equal(it.tier, 3, text);
     assert.ok(it.score <= 20, text);
+  }
+});
+
+test("ad clicks and paid campaigns are removed from the list, not just ranked low", () => {
+  for (const text of ["Amazing new guide https://brand.com/guide?utm_medium=cpc&utm_source=google", "Interesting https://store.com/item?gclid=abc"]) {
+    const r = L.condense(text);
+    assert.equal(r.items.length, 0, text);
+    assert.equal(r.stats.removedCount, 1, text);
   }
 });
 
@@ -547,4 +553,36 @@ test("summaries written by the tool or by Claude are checked again for the same 
   assert.equal(r2.items.length, 2);
   // Site-and-kind fallback titles never match each other.
   assert.equal(L.condense("https://www.youtube.com/watch?v=one\n\nhttps://www.youtube.com/watch?v=two").items.length, 2);
+});
+
+test("ads, sponsored sections and paid posts are removed; ordinary mentions of sponsors are not", () => {
+  const t = `Hi all, here is this week.
+
+Must read: our postmortem of last week's checkout outage https://eng.example.dev/blog/outage
+
+SPONSORED
+
+Ship faster with Acme CI. Try it free for 30 days https://acme-ci.com/start
+
+## Together with Northwind Cloud
+Spin up GPUs in seconds https://northwind.cloud/gpus
+
+## Reading list
+Rust 2027 roadmap https://blog.rust-lang.org/2026/12/roadmap.html
+Why we left Kubernetes (sponsored) https://cloudco.example/blog/why-we-left
+Talk presented by Jane Doe at RustConf https://www.youtube.com/watch?v=abc
+Brought to you by Linode: the cloud for devs https://linode.example/devs
+Our conference sponsors and the full schedule https://conf.example.com/sponsors
+Hackathon with sponsor booths and prizes https://hack.example.org/
+Ad: Get 50% off https://deal.example/x
+Guide https://brand.com/guide?utm_medium=cpc
+
+More reading after the break https://eng.example.dev/blog/more-reading`;
+  const { items, stats } = L.condense(t);
+  const gone = stats.removed.map((r) => r.host).sort();
+  assert.deepEqual(gone, ["acme-ci.com", "brand.com", "cloudco.example", "deal.example", "linode.example", "northwind.cloud"]);
+  assert.equal(stats.removedCount, 6);
+  for (const h of ["eng.example.dev", "blog.rust-lang.org", "www.youtube.com", "conf.example.com", "hack.example.org"])
+    assert.ok(items.some((i) => i.host === h), h + " kept");
+  assert.equal(items.filter((i) => i.host === "eng.example.dev").length, 2, "the section label doesn't reach past its own block");
 });

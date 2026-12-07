@@ -35,6 +35,10 @@ h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spac
 .stats b{font-weight:800;font-size:clamp(26px,3vw,34px);line-height:1;font-variant-numeric:tabular-nums}
 .stats span{font-size:13px;color:var(--mute);white-space:nowrap}
 .stats .g b{color:var(--green)}
+.removed{margin:4px 0 6px;font-size:13px;color:var(--mute)}
+.removed>summary{cursor:pointer;min-height:28px;display:inline-flex;align-items:center}
+.removed ul{margin:4px 0 0;padding-left:18px}
+.removed li{margin:2px 0;overflow-wrap:anywhere}
 .grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
 .panel{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:18px}
 @media(min-width:901px){.panel{position:sticky;top:16px}}
@@ -170,6 +174,7 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       </div>
       <p class="note" id="aiNote" aria-live="polite"></p>
       <p class="note" id="pvNote"></p>
+      <details class="removed" id="removedBox" hidden><summary id="removedSum"></summary><ul id="removedList"></ul></details>
       <p class="note" id="fbNote" hidden><span id="fbText" aria-live="polite"></span> <button type="button" class="linkish" id="fbRerank" hidden>Re-rank now</button> <button type="button" class="linkish" id="fbForget" hidden>Forget my marks</button></p>
       <p class="toast" id="toast" role="status"></p>
       <div class="fallback" id="fallback">
@@ -192,7 +197,7 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
       <div><h3>Headings</h3><p>When a link sits in a heading (larger text in a pasted page, a # line, a line underlined with === or ---, or an ALL-CAPS line after a blank line), the heading names it and the smaller text directly under it describes it. Text below that is the same size or larger is not used.</p></div>
       <div><h3>Duplicates</h3><p>The same address after cleaning counts once. Links that share a name are assumed to be duplicates too: the clearest address is kept (not a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across lines, so two links in one sentence stay separate.</p></div>
       <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
-      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) and links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) and plugs for the sender's own podcasts or newsletters (worked out from the From: line, the unsubscribe and “view in browser” links, the site most links point to, and the copyright line) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links.</p></div>
+      <div><h3>How interest is scored</h3><p>Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns) and links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) and plugs for the sender's own podcasts or newsletters (worked out from the From: line, the unsubscribe and “view in browser” links, the site most links point to, and the copyright line) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, share and social profile links. Ads (ad networks, ad clicks, paid campaigns) and sponsored or paid content (a “Sponsored” or “Together with …” section, or a link tagged sponsored, #ad, “paid post”, “brought to you by”) are removed from the list entirely; a closed note above the list says what was removed.</p></div>
     </div>
   </div>
 </main>
@@ -295,10 +300,16 @@ function drawStats() {
   const setAside = items.filter((i) => i.marketing || i.social || i.fundraising || i.selfPromo).length;
   stats.innerHTML = [
     [items.length, items.length === 1 ? "link" : "links", ""],
-    [s.found - items.length, "duplicates merged", ""],
+    [s.found - items.length - (s.removedCount || 0), "duplicates merged", ""],
     [s.paramsRemoved, s.paramsRemoved === 1 ? "tracker removed" : "trackers removed", "g"],
     [setAside, "marketing, self-promotion, social & fundraising set aside", ""],
+    [s.removedCount || 0, "ads & sponsored removed", ""],
   ].map(([n, l, c]) => `<li class="${c}"><b>${n}</b><span>${l}</span></li>`).join("");
+  // Ads and sponsored links aren't in the list at all; this closed note says what went, in case one was wrongly caught.
+  const gone = s.removed || [];
+  $("removedBox").hidden = !gone.length;
+  $("removedSum").textContent = gone.length ? `${plural(s.removedCount, "ad or sponsored link")} removed` : "";
+  $("removedList").innerHTML = gone.map((g) => `<li>${esc(g.title || g.host)} <span>(${esc(g.host.replace(/^www\./, ""))}: ${esc(g.reason)})</span></li>`).join("");
 }
 function altLines(it) {
   const by = (why) => it.alts.filter((a) => (it.altWhy[a] || "name") === why).map((a) => esc(shortUrl(a))).join(", ");

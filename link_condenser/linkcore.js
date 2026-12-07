@@ -500,6 +500,42 @@
     return null;
   }
 
+  // ---------- ads, sponsored and paid content (removed from the list) ----------
+  const SPONSOR_WORDS = "(?:sponsored(?: (?:by|content|post|message|link|section))?|sponsors?|our sponsors?|(?:a )?(?:word|message|note) from (?:our|this week's|today's) sponsors?|today's sponsor|this (?:week|issue|episode)'s sponsors?|presented by|brought to you by|together with|in partnership with|paid (?:post|content|partnership|promotion|placement)|partner(?:ed)? (?:content|post)|promoted(?: post| content)?|advertisement|advertorial|ad|ads|#ad|#sponsored|#spon|#paid)";
+  // A short line that labels what follows as paid: "SPONSORED", "— Presented by Acme —", "A word from our sponsor".
+  const SPONSOR_LINE = new RegExp("^\\s*(?:#{1,6}\\s*)?[\\[(\\-–—*_|•·:\\s]*" + SPONSOR_WORDS + "\\b[^\\n]{0,48}$", "i");
+  // Words inside a link's own sentence that mark it as paid: "(sponsored)", "#ad", "Sponsored by Acme".
+  // Only clear markers count: "Sponsor booths" or "our conference sponsors" are not paid content, and "presented by" only as a label line.
+  const SPONSOR_CTX = /[\[(]\s*(?:sponsored|sponsor|ad|ads|paid|promoted|partner|advertisement)\s*[\])]|^\s*(?:sponsored|sponsor|promoted|advertisement|ad|paid post|partner content)\s*[:\-–—|]|(?:^|\s)#(?:ad|ads|sponsored|spon|paid)\b|\b(?:sponsored|brought to you|paid for|underwritten) by\b|\bpaid (?:post|partnership|promotion|placement)\b|\bpartner(?:ed)? content\b|\badvertorial\b|\badvertisement\b|\bin paid partnership with\b/i;
+  /** Line numbers that sit under a "Sponsored" label: to the next blank line, or to the next heading when the label is a heading. */
+  function sponsorLines(text, headings) {
+    const lines = String(text).split("\n"), out = new Set();
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i].trim();
+      if (!l || l.length > 70 || !SPONSOR_LINE.test(l) || /https?:\/\//.test(l)) continue;
+      const isHeading = (headings && headings.has(i)) || /^#{1,6}\s/.test(l) || /^[^a-z]*$/.test(l.replace(/https?:\S+/g, ""));
+      out.add(i);
+      let gaps = 0;
+      for (let j = i + 1; j < lines.length; j++) {
+        const t = lines[j].trim();
+        // A label line without heading markup covers at most the next two paragraphs, so it can't swallow the rest of the email.
+        if (!t && isHeading && !(headings && headings.has(i)) && !/^#{1,6}\s/.test(l) && j > i + 1 && ++gaps >= 2) break;
+        if (isHeading ? (/^#{1,6}\s/.test(t) || (headings && headings.has(j) && j > i + 1)) : !t) break;
+        if (isHeading && !t && j + 1 < lines.length && !lines[j + 1].trim()) break; // two blank lines end a section too
+        out.add(j);
+      }
+    }
+    return out;
+  }
+  /** Is this link an ad, or sponsored or paid content? Returns {reason} or null. */
+  function paidOf(item, sponsored) {
+    if (item.marketing && item.marketing.kind === "advertising") return { reason: item.marketing.reason };
+    if (sponsored && item.lines.some((n) => sponsored.has(n))) return { reason: "in a sponsored section" };
+    const m = ((item.anchor || "") + " " + (item.context || "") + " " + (item.headingTitle || "")).match(SPONSOR_CTX);
+    if (m) return { reason: "marked as paid (“" + m[0].replace(/^[\s([]+|[\s)\]:\-–—|]+$/g, "").toLowerCase() + "”)" };
+    return null;
+  }
+
   // ---------- the sender's own podcast or newsletter ----------
   // Platforms where each show or newsletter has its own subdomain, so the whole host names the source.
   const PER_SOURCE_HOST = /(?:^|\.)(?:substack\.com|beehiiv\.com|ghost\.io|buttondown\.(?:email|com)|podbean\.com|libsyn\.com|simplecast\.com|buzzsprout\.com|transistor\.fm|captivate\.fm|mailchi\.mp|medium\.com|tumblr\.com|blogspot\.com|wordpress\.com)$/i;
@@ -1211,7 +1247,7 @@
       it.unwrapped = it.unwrapped || c.unwrapped;
       if (anchorUseful && (!it.anchorUseful || l.anchor.length > it.anchor.length)) { it.anchor = l.anchor; it.anchorUseful = true; }
       else if (!it.anchor && l.anchor) it.anchor = l.anchor;
-      if (head) it.inHeading = true;
+      if (head) { it.inHeading = true; if (head.title) it.headingTitle = head.title; }
       if (head && head.note) { if (!it.headingNote) { it.context = ctx; it.headingNote = true; } }
       else if (!it.headingNote && ctx.length > it.context.length) it.context = ctx;
     });
@@ -1291,6 +1327,15 @@
       it.vendor = vendorOf(it);
     };
     items.forEach(classify);
+    // Ads and sponsored or paid content are removed altogether (listed in stats.removed so the page can show what went).
+    const sponsored = sponsorLines(text, headings);
+    const removed = [];
+    items = items.filter((it) => {
+      const paid = paidOf(it, sponsored);
+      if (!paid) return true;
+      removed.push({ url: it.url, host: it.host, title: it.textTitle, reason: paid.reason, count: 1 + it.alts.length });
+      return false;
+    });
     // Now that every link has a summary of its own, check those too: two links summed up alike are the same subject.
     const before = items.length;
     items = mergeSummaries(items, (it) => it.title).items;
@@ -1313,7 +1358,7 @@
     const stats = {
       found: links.length,
       unique: items.length,
-      merged: links.length - items.length,
+      merged: links.length - items.length - removed.reduce((n, r) => n + r.count, 0),
       sameName: items.reduce((n, i) => n + i.alts.filter((a) => i.altWhy[a] === "name").length, 0),
       sameDescription: items.reduce((n, i) => n + i.alts.filter((a) => i.altWhy[a] === "description").length, 0),
       sameSummary: items.reduce((n, i) => n + i.alts.filter((a) => i.altWhy[a] === "summary").length, 0),
@@ -1325,6 +1370,8 @@
       social: items.filter((i) => i.social).length,
       fundraising: items.filter((i) => i.fundraising).length,
       selfPromo: items.filter((i) => i.selfPromo).length,
+      removed,
+      removedCount: removed.reduce((n, r) => n + r.count, 0),
       sender: { sources: [...sender.sources], names: sender.names },
       setAside: items.filter((i) => i.marketing || i.social || i.fundraising || i.selfPromo).length,
       vendors: items.filter((i) => i.vendor).length,
@@ -1350,5 +1397,5 @@
   }
 
 
-  return { condense, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
