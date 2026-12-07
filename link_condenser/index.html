@@ -106,7 +106,7 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
   <div class="wrap top">
     <div>
       <h1>Link Condenser</h1>
-      <p class="lede">Paste any text or open a PDF. Every link comes out as one ranked list saying where it goes, with tracking stripped and marketing and social media set aside.</p>
+      <p class="lede">Paste any text, or open a PDF, scan or photo. Every link comes out as one ranked list saying where it goes, with tracking stripped and marketing and social media set aside.</p>
     </div>
     <ul class="stats" id="stats" aria-live="polite"></ul>
   </div>
@@ -115,16 +115,16 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
 <main class="band">
   <div class="wrap grid">
     <section class="panel" aria-labelledby="inlabel">
-      <label class="h" id="inlabel" for="src">Your text or a PDF</label>
+      <label class="h" id="inlabel" for="src">Your text, a PDF or a scan</label>
       <textarea id="src" spellcheck="false" placeholder="Paste an email, newsletter, chat log or web page here"></textarea>
       <p class="status" id="status" role="status" aria-live="polite"></p>
       <p class="hint" id="sampleNote">Sample text: a made-up team update with typical newsletter links.</p>
       <div class="row">
-        <label class="file" id="fileBtn"><button type="button" class="pri" tabindex="-1">Open PDF or file</button><input type="file" id="file" accept=".pdf,application/pdf,.txt,.md,.markdown,.html,.htm,text/plain,text/html,text/markdown" aria-label="Open a PDF, text, Markdown or HTML file"></label>
+        <label class="file" id="fileBtn"><button type="button" class="pri" tabindex="-1">Open PDF, image or file</button><input type="file" id="file" accept=".pdf,application/pdf,image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.txt,.md,.markdown,.html,.htm,text/plain,text/html,text/markdown" aria-label="Open a PDF, scanned image or photo, text, Markdown or HTML file"></label>
         <button type="button" id="clear">Clear</button>
         <button type="button" id="sample">Load sample</button>
       </div>
-      <p class="hint">Pasting from an email or web page keeps the real link behind each “click here”, and large text becomes a # heading. You can also drop a PDF, .txt, .md or .html file onto this box. PDFs are read in this page with their clickable links and heading sizes. Nothing you paste or open is uploaded anywhere: the only download is the PDF reader itself, fetched from cdnjs the first time you open a PDF. Links are only opened if you click them.</p>
+      <p class="hint">Pasting from an email or web page keeps the real link behind each “click here”, and large text becomes a # heading. You can also drop or paste a PDF, a scanned image, a photo or screenshot, or a .txt, .md or .html file here. Scans and photos are read by Claude, which asks your permission the first time: only the scanned picture is sent, under your Claude account. Everything else stays in this page; the only other download is the PDF reader, fetched from cdnjs the first time you open a PDF. Links are only opened if you click them.</p>
     </section>
 
     <section aria-labelledby="reslabel">
@@ -150,7 +150,8 @@ ol.line{list-style:none;margin:8px 0 0;padding:0}
   <div class="wrap how band" style="padding-inline:0">
     <div class="cols">
       <div><h3>Trackers removed</h3><p>utm_ tags, fbclid, gclid, Mailchimp and HubSpot IDs, Amazon affiliate tags, YouTube and Spotify share IDs and about 150 others. Google, Outlook Safe Links, Facebook, Proofpoint and similar redirect wrappers are unwrapped to the real address.</p></div>
-      <div><h3>PDFs</h3><p>Clickable links in the PDF are kept with the words they sit on, addresses broken across lines are rejoined, and large text counts as a heading, so the smaller paragraph beneath it describes its link. Scanned PDFs have no text to read. Password-protected PDFs can’t be opened.</p></div>
+      <div><h3>PDFs</h3><p>Clickable links in the PDF are kept with the words they sit on, addresses broken across lines are rejoined, and large text counts as a heading, so the smaller paragraph beneath it describes its link. Password-protected PDFs can’t be opened.</p></div>
+      <div><h3>Scans and photos</h3><p>Images, screenshots and PDF pages that are only a scanned picture are transcribed by Claude, with larger text marked as headings so their notes still describe their links, and addresses broken across lines joined back up. Common misreads (“https;//”, “www .”) are repaired too. Check addresses from a blurry or tilted scan. HEIC photos need exporting as JPEG or PNG first.</p></div>
       <div><h3>Headings</h3><p>When a link sits in a heading (larger text in a pasted page, a # line, a line underlined with === or ---, or an ALL-CAPS line after a blank line), the heading names it and the smaller text directly under it describes it. Text below that is the same size or larger is not used.</p></div>
       <div><h3>Duplicates</h3><p>The same address after cleaning counts once. Links that share a name are assumed to be duplicates too: the clearest address is kept (not a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across lines, so two links in one sentence stay separate.</p></div>
       <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
@@ -261,6 +262,8 @@ async function copyText(text, label) {
 src.addEventListener("input", schedule);
 src.addEventListener("paste", (e) => {
   const html = e.clipboardData && e.clipboardData.getData("text/html");
+  const img = e.clipboardData && [...(e.clipboardData.files || [])].find((f) => /^image\//.test(f.type));
+  if (img && !(html && /<a\s[^>]*href/i.test(html))) { e.preventDefault(); openFile(img); return; }
   if (!html || !/<a\s[^>]*href/i.test(html)) return;
   e.preventDefault();
   const text = LinkCore.htmlToText(html);
@@ -286,6 +289,103 @@ function loadPdfjs() {
   }
   return pdfjs;
 }
+// ---- scans and photos
+// In the Claude artifact viewer, Claude reads scans (the `sample` capability: asks permission on first use).
+// Run from the repo with the ocr/ files fetched (ocr/fetch-ocr.sh), Tesseract reads them offline in this page.
+const inViewer = () => !!(window.claude && typeof window.claude.use === "function");
+const OCR_BASE = new URL("ocr/", document.baseURI).href;
+const READ_PROMPT = `Transcribe every piece of text in the attached image exactly as written. Reply with Markdown only:
+- Mark text that is clearly larger than the body text as a heading: "# " for the largest, "## " for large, "### " for slightly larger.
+- Separate paragraphs and blocks with a blank line. Keep a line break where a line clearly ends; join lines that only wrapped.
+- Copy every web address character for character. If an address is broken across two lines, join it back into one address.
+- Do not add, summarise, explain, translate or correct anything, and add no code fences. If the image has no text, reply with nothing.`;
+let sampler = null;
+async function claudeRead(blob, label) {
+  sampler = sampler || window.claude.use("sample");
+  const sample = await sampler;
+  if (!sample) throw new Error("Reading scans needs this page’s permission to ask Claude, which isn’t available in this view.");
+  try { const lim = sample.limits ? await sample.limits() : null; if (lim && !lim.images) throw new Error("noimg"); }
+  catch (e) { if (e.message === "noimg") throw new Error("Images can’t be sent to Claude from this view, so scans can’t be read here."); }
+  setStatus(label + " with Claude…");
+  let r;
+  try {
+    r = await sample(READ_PROMPT, { images: [blob], modelTier: "default", onText: ({ text }) => {
+      const words = (text.match(/\S+/g) || []).length;
+      if (words) setStatus(label + " with Claude… " + plural(words, "word") + " so far");
+    } });
+  } catch (e) {
+    if (e && e.code === "not_granted") throw new Error("Reading scans needs your permission for this page to ask Claude. Allow it when asked and try again.");
+    if (e && e.code === "rate_limited") throw new Error("Claude is busy right now. Wait a minute and try again.");
+    throw new Error("Claude couldn’t read that image" + (e && e.message ? " (" + e.message + ")" : "") + ".");
+  }
+  return LinkCore.fixOcrUrls((r.text || "").replace(/^\s*```[a-z]*\s*\n?/i, "").replace(/\n?```\s*$/, "").trim());
+}
+const canvasBlob = (c) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Couldn’t prepare the image."))), "image/jpeg", 0.9));
+
+let ocrWorker = null, ocrLog = () => {};
+function loadScript(url) {
+  return new Promise((res, rej) => { const el = document.createElement("script"); el.src = url; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+}
+function getOcr() {
+  if (!ocrWorker) {
+    ocrWorker = (async () => {
+      if (!window.Tesseract) await loadScript(OCR_BASE + "tesseract.min.js");
+      return window.Tesseract.createWorker("eng", 1, {
+        workerPath: OCR_BASE + "worker.min.js", corePath: OCR_BASE, langPath: OCR_BASE.replace(/\/$/, ""),
+        workerBlobURL: false, cacheMethod: "none", gzip: false, logger: (m) => ocrLog(m),
+      });
+    })();
+    ocrWorker.catch(() => { ocrWorker = null; });
+  }
+  return ocrWorker;
+}
+async function tesseractRead(source, label, scale, links) {
+  setStatus("Loading text recognition…");
+  let w;
+  try { w = await getOcr(); }
+  catch (_) { throw new Error("Text recognition isn’t set up in this copy. Run ocr/fetch-ocr.sh and serve the folder over http (see the README)."); }
+  ocrLog = (m) => { if (m.status === "recognizing text") setStatus(label + "… " + Math.round((m.progress || 0) * 100) + "%"); };
+  const res = await w.recognize(source, {}, { blocks: true, text: true });
+  ocrLog = () => {};
+  return { page: LinkCore.ocrToPage(res, scale, links), conf: res.data.confidence || 0 };
+}
+
+/** Read one scanned picture (a canvas). Returns {md} from Claude or {page, conf} from Tesseract. */
+async function readScan(canvas, label, scale, links) {
+  if (inViewer()) {
+    let md = await claudeRead(await canvasBlob(canvas), label);
+    const extra = (links || []).map((l) => l.url).filter((u) => !md.includes(u));
+    if (extra.length) md += "\n\n" + extra.join("\n");
+    return { md };
+  }
+  return tesseractRead(canvas, label, scale, links);
+}
+
+// Draw an image upright (phone photos carry a rotation flag) at a size that reads well.
+async function imageToCanvas(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const target = inViewer() ? 2000 : 2600;
+  const k = !inViewer() && bmp.width < 1000 ? 2 : Math.max(bmp.width, bmp.height) > target ? target / Math.max(bmp.width, bmp.height) : 1;
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close && bmp.close();
+  return c;
+}
+async function readImage(file) {
+  if (/\.(heic|heif)$/i.test(file.name) || /hei[cf]/i.test(file.type)) throw new Error("HEIC photos can’t be read here. Export it as JPEG or PNG and try again.");
+  let canvas;
+  try { canvas = await imageToCanvas(file); }
+  catch (_) { throw new Error("That image format can’t be opened here. Try PNG or JPEG."); }
+  const name = file.name || "the image";
+  const r = await readScan(canvas, "Reading " + name, 1, []);
+  const text = r.md !== undefined ? r.md : LinkCore.fixOcrUrls(LinkCore.pdfToText([r.page]));
+  if (!text.trim()) throw new Error("No text could be read in " + name + ". Try a sharper, straighter or higher-resolution scan.");
+  return { text, conf: r.conf, note: name + (r.md !== undefined ? ", read by Claude" : " by text recognition (" + Math.round(r.conf) + "% confidence)") };
+}
+
 const MAX_PAGES = 500;
 async function readPdf(file) {
   setStatus("Loading the PDF reader…");
@@ -300,7 +400,11 @@ async function readPdf(file) {
     if (e && e.name === "PasswordException") throw new Error("This PDF is password-protected, so it can’t be read here.");
     throw new Error("That file couldn’t be read as a PDF.");
   }
-  const n = Math.min(doc.numPages, MAX_PAGES), pages = [];
+  const n = Math.min(doc.numPages, MAX_PAGES);
+  // Pages with a text layer (or read by Tesseract) are laid out together; Claude's transcriptions slot in between, in page order.
+  const parts = [];
+  const addPage = (pg) => { const last = parts[parts.length - 1]; if (last && last.pages) last.pages.push(pg); else parts.push({ pages: [pg] }); };
+  let scanned = 0, confSum = 0, byClaude = false;
   for (let p = 1; p <= n; p++) {
     setStatus("Reading page " + p + " of " + n + "…");
     const page = await doc.getPage(p);
@@ -310,20 +414,43 @@ async function readPdf(file) {
     }));
     const ann = await page.getAnnotations();
     const links = ann.filter((a) => a.subtype === "Link" && a.url).map((a) => ({ url: a.url, rect: a.rect }));
-    pages.push({ items, links });
+    if (items.reduce((k, i) => k + i.str.trim().length, 0) < 25) {
+      // No text layer: the page is a scanned picture. Render it and recognise the text.
+      const S = Math.min(2.5, 1600 / page.getViewport({ scale: 1 }).width); // about 180 dpi: larger makes Tesseract miss big headings
+      const vp = page.getViewport({ scale: S });
+      const c = document.createElement("canvas");
+      c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      setStatus("Rendering scanned page " + p + " of " + n + "…");
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const r = await readScan(c, "Reading scanned page " + p + " of " + n, S, links);
+      if (r.md !== undefined) { if (r.md) parts.push({ md: r.md }); byClaude = true; }
+      else { addPage(r.page); confSum += r.conf; }
+      scanned++;
+      c.width = c.height = 0;
+    } else addPage({ items, links });
     page.cleanup();
   }
   const total = doc.numPages;
   await doc.destroy();
-  const text = LinkCore.pdfToText(pages);
-  if (!text.trim()) throw new Error("No text found in " + file.name + ". It is probably a scanned image, so its links can’t be read.");
-  return { text, note: file.name + ": " + plural(total, "page") + (total > n ? " (first " + n + " read)" : "") };
+  let text = parts.map((pt) => (pt.md !== undefined ? pt.md : LinkCore.pdfToText(pt.pages))).filter((t) => t.trim()).join("\n\n");
+  if (scanned) text = LinkCore.fixOcrUrls(text);
+  if (!text.trim()) throw new Error("No text could be found or read in " + file.name + ". Try a sharper scan.");
+  const conf = scanned && !byClaude ? confSum / scanned : undefined;
+  return { text, conf, note: file.name + ": " + plural(total, "page") + (total > n ? " (first " + n + " read)" : "") +
+    (scanned ? ", " + plural(scanned, "scanned page") + (byClaude ? " read by Claude" : " read by text recognition (" + Math.round(conf) + "% confidence)") : "") };
 }
+let busy = false;
 async function openFile(file) {
   if (!file) return;
+  if (busy) { setStatus("Still reading the last file…"); return; }
+  busy = true;
+  $("file").disabled = true;
   try {
     let r;
     if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") r = await readPdf(file);
+    else if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|gif|bmp|tiff?|heic|heif)$/i.test(file.name)) r = await readImage(file);
     else if (file.size > 20e6) throw new Error("That file is too large to read here.");
     else {
       const raw = await file.text();
@@ -332,9 +459,13 @@ async function openFile(file) {
     src.value = r.text;
     render();
     try { localStorage.setItem(KEY, src.value); } catch (_) {}
-    setStatus("Read " + r.note + ". " + plural(items.length, "link") + " found.", "ok");
+    setStatus("Read " + r.note + ". " + plural(items.length, "link") + " found." +
+      (r.conf !== undefined && r.conf < 75 ? " Some text was hard to read, so check the addresses for misread characters." : ""), "ok");
   } catch (e) {
     setStatus(e.message || "Something went wrong reading that file.", "err");
+  } finally {
+    busy = false;
+    $("file").disabled = false;
   }
 }
 $("file").addEventListener("change", (e) => { openFile(e.target.files[0]); e.target.value = ""; });

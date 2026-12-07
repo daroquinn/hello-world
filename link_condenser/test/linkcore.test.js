@@ -285,3 +285,37 @@ test("PDF: headings by size, notes, link annotations, wrapped lines and split UR
 test("PDF with no text gives empty output", () => {
   assert.equal(L.pdfToText([{ items: [], links: [] }]), "");
 });
+
+test("OCR address repair", () => {
+  assert.equal(L.fixOcrUrls("see https;//example.com/a and http : //x.org"), "see https://example.com/a and http://x.org");
+  assert.equal(L.fixOcrUrls("visit www . example.com today"), "visit www.example.com today");
+  assert.equal(L.fixOcrUrls("go to https://example. com/path"), "go to https://example.com/path");
+});
+
+test("OCR results become headings, notes and links", () => {
+  const word = (text, x0, x1, conf = 95) => ({ text, confidence: conf, bbox: { x0, x1, y0: 0, y1: 0 } });
+  const line = (y, h, words) => ({ bbox: { x0: 0, x1: 900, y0: y - h, y1: y }, baseline: { y0: y - h * 0.2, y1: y - h * 0.2 }, rowAttributes: { row_height: h }, words });
+  const result = { data: { imageHeight: 1200, blocks: [{ paragraphs: [
+    { lines: [line(120, 60, [word("Weekly", 50, 250), word("Digest", 270, 450)])] },
+    { lines: [line(220, 40, [word("Read:", 50, 150), word("https://blog.example.org/2026/12/", 160, 700)]),
+              line(265, 40, [word("cache-invalidation-explained", 50, 600)])] },
+    { lines: [line(340, 26, [word("A", 50, 60), word("clear", 70, 140), word("walkthrough", 150, 330), word("of", 340, 370), word("cache", 380, 470), word("keys.", 480, 560)])] },
+    { lines: [line(420, 26, [word("Follow", 50, 140), word("us", 150, 190), word("https://instagram.com/acme", 200, 600)])] },
+    { lines: [line(470, 26, [word("~~", 50, 70, 10)])] },
+  ] }] } };
+  const text = L.fixOcrUrls(L.pdfToText([L.ocrToPage(result, 1)]));
+  assert.match(text, /^# Weekly Digest/m);
+  assert.match(text, /^## Read: https:\/\/blog\.example\.org\/2026\/12\/cache-invalidation-explained$/m);
+  assert.match(text, /^A clear walkthrough of cache keys\.$/m);
+  assert.ok(!/~~/.test(text));
+  const { items } = L.condense(text);
+  const blog = items.find((i) => i.host === "blog.example.org");
+  assert.equal(blog.url, "https://blog.example.org/2026/12/cache-invalidation-explained");
+  assert.match(blog.description, /walkthrough of cache keys/);
+  assert.ok(items.find((i) => i.host === "instagram.com").social);
+});
+
+test("a short label only borrows the line directly above, not across a blank line", () => {
+  const { items } = L.condense("An unrelated paragraph about something else.\n\nFollow us: https://instagram.com/acme");
+  assert.ok(!/unrelated/.test(items[0].title + items[0].description));
+});

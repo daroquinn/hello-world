@@ -357,7 +357,14 @@
     sent = tidy(sent.replace(/[[\]()]\s*[[\]()]/g, " "));
     if (sent.split(/\s+/).filter(Boolean).length < 3 && !(link.anchor && sent)) {
       // URL alone on its line: borrow a short label line just above ("Watch the talk:").
-      const before = text.slice(0, ls).split("\n").map((x) => x.trim().replace(/^#{1,6}\s+/, "")).filter((x) => x && !SETEXT.test(x));
+      // Only lines directly above count: a blank line ends the label.
+      const above = text.slice(0, ls).split("\n").slice(0, -1);
+      const before = [];
+      for (let k = above.length - 1; k >= 0 && before.length < 2; k--) {
+        const x = above[k].trim().replace(/^#{1,6}\s+/, "");
+        if (!x || SETEXT.test(x)) break;
+        before.unshift(x);
+      }
       let prev = before[before.length - 1];
       const prev2 = before[before.length - 2];
       if (prev && prev.split(/\s+/).length <= 5 && /:$/.test(prev) && prev2 && prev2.length < 200 && !/https?:\/\//.test(prev2)) prev = prev2 + " " + prev;
@@ -586,7 +593,7 @@
       const rows = [];
       for (const it of items) {
         const row = rows.find((r) => Math.abs(r.y - it.y) <= Math.max(r.h, it.h, 1) * 0.5);
-        if (row) { row.items.push(it); row.h = Math.max(row.h, it.h); } else rows.push({ y: it.y, h: it.h, items: [it] });
+        if (row) { row.items.push(it); row.h = Math.max(row.h, it.h); } else rows.push({ y: it.y, h: it.h, items: [it], para: it.para });
       }
       rows.sort((a, b) => b.y - a.y);
       const pageLines = rows.map((row) => {
@@ -610,7 +617,8 @@
           const t = r.text.trim(), pre = r.text.match(/^\s*/)[0], post = r.text.match(/\s*$/)[0];
           return pre + "[" + t.replace(/[[\]]/g, (c) => (c === "[" ? "(" : ")")) + "](" + links[r.link].url.replace(/\s/g, "%20").replace(/\)/g, "%29") + ")" + post;
         }).join("").replace(/\s+/g, " ").trim();
-        return { text, size, y: row.y, page: pi };
+        const x0 = row.items[0].x, x1 = Math.max(...row.items.map((i) => i.x + i.w));
+        return { text, size, y: row.y, page: pi, para: row.para, x0, x1 };
       }).filter((l) => l.text);
       // Link areas with no text over them (images, buttons): attach the address to the nearest line.
       for (const l of links) {
@@ -627,12 +635,24 @@
     for (const l of lines) { const k = Math.round(l.size * 2) / 2; tally.set(k, (tally.get(k) || 0) + l.text.length); }
     let base = 0, best = -1;
     for (const [k, n] of tally) if (n > best || (n === best && k < base)) { base = k; best = n; }
+    // A body line reaching (nearly) the right edge of the body text on its page wrapped onto the next line.
+    const byPage = new Map();
+    for (const l of lines) { if (!byPage.has(l.page)) byPage.set(l.page, []); byPage.get(l.page).push(l); }
+    for (const pl of byPage.values()) {
+      const body = pl.filter((l) => l.x1 !== undefined && l.size < base * 1.2);
+      if (!body.length) continue;
+      const left = Math.min(...body.map((l) => l.x0)), right = Math.max(...body.map((l) => l.x1));
+      for (const l of body) l.full = (l.x1 - left) >= (right - left) * 0.8;
+    }
     const visible = (t) => t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
     const isHead = (l) => base > 0 && l.size >= base * 1.2 && visible(l.text).length <= 200;
-    const join = (a, b) => {
+    // Join a line onto the paragraph so far: rejoin split addresses and hyphenated words, run wrapped
+    // lines together, but keep a line break where a line clearly ended (short line, or a new sentence after it).
+    const join = (a, b, prevFull, allowBreak = true) => {
       if (/(https?:\/\/|www\.)\S*$/.test(a) && (/[/\-._?=&#%]$/.test(a) || /^[/?#&=]/.test(b)) && !/^\[/.test(b)) return a + b;
       if (/[a-z]-$/.test(a) && /^[a-z]/.test(b) && !/(https?:\/\/|www\.)\S*$/.test(a)) return a.slice(0, -1) + b;
-      return a + " " + b;
+      const ended = /[.!?:)”"]$|(https?:\/\/|www\.)\S+$|\)$/.test(a) && /^[A-Z0-9\[“"(]/.test(b);
+      return a + (allowBreak && (prevFull === false || ended) ? "\n" : " ") + b;
     };
     const paras = [];
     let cur = null;
@@ -640,15 +660,52 @@
       const head = isHead(l);
       const breakHere = !cur || l.page !== cur.page || head !== cur.head ||
         Math.abs(l.size - cur.size) > Math.max(l.size, cur.size) * 0.15 ||
-        cur.lastY - l.y > Math.max(l.size, cur.size) * 1.75 || cur.lastY < l.y;
-      if (breakHere) { cur = { text: l.text, size: l.size, head, page: l.page, lastY: l.y }; paras.push(cur); }
-      else { cur.text = join(cur.text, l.text); cur.lastY = l.y; }
+        cur.lastY - l.y > Math.max(l.size, cur.size) * 1.75 || cur.lastY < l.y ||
+        (l.para !== undefined && l.para !== cur.para);
+      if (breakHere) { cur = { text: l.text, size: l.size, head, page: l.page, lastY: l.y, para: l.para, full: l.full }; paras.push(cur); }
+      else { cur.text = join(cur.text, l.text, cur.full, !head); cur.lastY = l.y; cur.full = l.full; }
     }
     return paras.map((p) => {
       if (!p.head) return p.text;
       const r = p.size / base;
       return "#".repeat(r >= 1.9 ? 1 : r >= 1.45 ? 2 : 3) + " " + p.text;
     }).join("\n\n");
+  }
+
+  // ---------- OCR (scanned images) ----------
+  /** Repair the ways OCR usually mangles web addresses: "https;//", "http: //", "www .example". */
+  function fixOcrUrls(text) {
+    return text
+      .replace(/\b(h\s?t\s?t\s?p\s?s?)\s*[:;.,]\s*[\/\\|l1I]\s*[\/\\|l1I]\s*/gi, (m, p) => p.replace(/\s/g, "").toLowerCase() + "://")
+      .replace(/\bwww\s*[.,]\s*(?=[a-z0-9])/gi, "www.")
+      .replace(/((?:https?:\/\/|www\.)[^\s]*?)\s*([.\/])\s+(?=(?:com|org|net|io|dev|app|co|edu|gov|uk|html?|php)\b)/gi, "$1$2");
+  }
+
+  /** Convert Tesseract.js results into pdfToText pages. Coordinates are scaled by `scale`
+      (pixels per PDF unit for a rendered PDF page, 1 for an image) so pages share one size scale. */
+  function ocrToPage(result, scale, extraLinks) {
+    const data = result && (result.data || result);
+    const H = (data && data.imageHeight) || 0;
+    const items = [];
+    let top = 0;
+    for (const block of (data && data.blocks) || []) {
+      for (const p of block.paragraphs || []) {
+
+        for (const line of p.lines || []) {
+          if (!/[A-Za-z0-9]{2}/.test(line.text || (line.words || []).map((w) => w.text).join(" "))) continue;
+          const lb = line.bbox;
+          const size = (line.rowAttributes && line.rowAttributes.row_height) || (lb.y1 - lb.y0);
+          const base = line.baseline && Number.isFinite(line.baseline.y0) ? (line.baseline.y0 + line.baseline.y1) / 2 : lb.y1;
+          top = Math.max(top, lb.y1);
+          for (const w of line.words || []) {
+            const t = (w.text || "").trim();
+            if (!t || (w.confidence < 25 && !/[A-Za-z0-9]{2}/.test(t))) continue;
+            items.push({ str: t, x: w.bbox.x0 / scale, y: ((H || 1e5) - base) / scale, w: (w.bbox.x1 - w.bbox.x0) / scale, h: size / scale });
+          }
+        }
+      }
+    }
+    return { items, links: extraLinks || [] };
   }
 
   // ---------- main ----------
@@ -769,5 +826,5 @@
       (it.description ? "  \n   _" + it.description.replace(/[_*]/g, "") + "_" : "")).join("\n");
   }
 
-  return { condense, pdfToText, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
