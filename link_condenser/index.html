@@ -246,7 +246,7 @@ body:not(.explain-on) .explain{display:none}
       <div><h3>Headings</h3><p>When a link sits in a heading (larger text in a pasted page, a # line, a line underlined with === or ---, or an ALL-CAPS line after a blank line), the heading names it and the smaller text directly under it describes it. Text below that is the same size or larger is not used.</p></div>
       <div><h3>Duplicates</h3><p>The same address after cleaning counts once. Links that share a name are assumed to be duplicates too: the clearest address is kept (not a shortener or redirect) and the others are listed under it. Names taken from the surrounding sentence only merge across lines, so two links in one sentence stay separate.</p></div>
       <div><h3>What it can’t clean</h3><p>Shortened and email-click links (bit.ly, list-manage, sendgrid) hide their destination. Revealing it means visiting the link, which this page never does, so they are marked “hidden destination”.</p></div>
-      <div><h3>How interest is scored</h3><p>Links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) are not ranked down; they go in the collapsed “Self-promotion, newsletters &amp; social” section. Words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, the kind of page (article, video, doc, meeting), and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns), pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) and plugs for the sender's own podcasts or newsletters (worked out from the From: line, the unsubscribe and “view in browser” links, the site most links point to, and the copyright line) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, app-store and footer links. Ads (ad networks, ad clicks, paid campaigns) and sponsored or paid content (a “Sponsored” or “Together with …” section, or a link tagged sponsored, #ad, “paid post”, “brought to you by”) are removed from the list entirely; a closed note above the list says what was removed.</p></div>
+      <div><h3>How interest is scored</h3><p>Links to social media (Facebook, Instagram, X, TikTok, LinkedIn, Reddit, Threads, Bluesky, Mastodon and others; video sites like YouTube count as content) are not ranked down; they go in the collapsed “Self-promotion, newsletters &amp; social” section. Subject matter counts most: a link whose subject the rest of the text keeps returning to (“main topic”) moves up by as much as 16, a clearly described, specific subject adds up to 9, and a link with no real subject (“here”, a bare page name) drops by 10. In the Claude viewer, Claude also rates each link’s subject from 1 to 5, worth up to ±12. Then come words around the link (“must read”, “by Friday”, “recommend”), repeat mentions, and, lightly, the kind of page (article, video, doc, meeting) and position. Marketing and subscription offers (sales, discount codes, upgrade and pricing pages, ad clicks, affiliate links, paid campaigns), pleas for donations or fundraising (donate buttons, appeals, “chip in”, GoFundMe, Kickstarter, Patreon and similar; news about a company raising money doesn't count) and plugs for the sender's own podcasts or newsletters (worked out from the From: line, the unsubscribe and “view in browser” links, the site most links point to, and the copyright line) always go to “Probably skip”, however excited the wording, along with unsubscribe, legal, app-store and footer links. Ads (ad networks, ad clicks, paid campaigns) and sponsored or paid content (a “Sponsored” or “Together with …” section, or a link tagged sponsored, #ad, “paid post”, “brought to you by”) are removed from the list entirely; a closed note above the list says what was removed.</p></div>
     </div>
   </div>
 </main>
@@ -396,8 +396,25 @@ function drawArgs() {
     "Picked from the text by rule: sentences where the writer argues a point." + (inViewer() && !aiOff ? " Claude’s summaries replace these once it has read the text." : "");
 }
 const aiSame = [];
+// Claude's 1–5 rating of each link's subject, for the text it read (aiFor); it moves scores by up to ±12.
+const aiSubject = new Map();
+function applySubjects() {
+  if (aiFor === null || aiFor !== src.value) return;
+  for (const it of items) {
+    if (it.subjectAi !== undefined) continue;
+    const r = [it.url, ...it.alts].map((u) => aiSubject.get(u)).find((x) => x !== undefined);
+    if (r === undefined) continue;
+    const adj = LinkCore.subjectAdjust(it, r);
+    it.subjectAi = adj.delta;
+    if (!adj.delta) continue;
+    it.score = Math.max(0, Math.min(100, it.score + adj.delta));
+    it.tier = it.score >= 70 ? 1 : it.score >= 45 ? 2 : 3;
+    it.why = it.why.filter((w) => !/^(?:substantive|slight) subject$/.test(w)).concat(adj.why);
+  }
+}
 function mergeBySummary() {
   if (!items.length || !lastStats) { drawStats(); return; }
+  applySubjects();
   items = LinkCore.mergeSummaries(items, displayTitle, { sameAs: aiSame, keepApart: keepApart() }).items;
   // A summary (Claude's title, or one built from the linked page's own title) that mentions a newsletter
   // moves that link into the collapsed self-promotion and newsletters section.
@@ -505,7 +522,7 @@ function drawList(animate) {
     const entry = `<li class="st ${sec === "vendor" ? "tm" : sec === "promo" ? "tp" : "t" + it.tier}${last ? " end" : ""}${v ? " voted-" + v : ""}">
       <span class="dot" aria-hidden="true">${n}</span>
       <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc("Link text: " + it.textTitle)}">${food ? `<span class="food" role="img" aria-label="About food" title="About food or drink, a place that serves it, or food rules. Marked because most of this text is about other things.">🥪</span> ` : ""}${esc(displayTitle(it))}</a>
-      <span class="sc" title="${esc("Interest score out of 100" + (it.learned ? " (" + (it.learned > 0 ? "+" : "") + it.learned + " from your marks)" : ""))}">${it.score}</span>
+      <span class="sc" title="${esc("Interest score out of 100" + (it.learned ? " (" + (it.learned > 0 ? "+" : "") + it.learned + " from your marks)" : "") + (it.subjectAi ? " (" + (it.subjectAi > 0 ? "+" : "") + it.subjectAi + " from Claude’s rating of its subject)" : ""))}">${it.score}</span>
       ${thumbHtml(it)}
       <p class="dest"${it.citation && it.citation.kind !== "intext" && it.citation.text ? ` title="${esc(it.citation.text)}"` : ""}><b>Goes to</b> ${esc(it.destination)}</p>
       ${descShown(it) ? `<p class="ctx">${esc(descShown(it))}</p>` : ""}
@@ -568,10 +585,11 @@ First read the whole text to understand what it is (a newsletter, a team update,
 For each link in LINKS, write a title of 3 to 9 words that describes what the reader will most likely find at the link. Base it on the words around the link, the address, and the context of the entire text, and make an informed guess about the destination's content.
 Rules: do not copy the link text or the sentence verbatim; summarise and interpret. Sentence case, no quotation marks, no trailing period, no hype. When the text gives a date, deadline, time, price or other specific detail for a link (listed in its "details"), keep the most important ones in the title exactly as written, for example "Registration for the Dec 12 caching webinar, $40". Say plainly when a link is an advert, a discount or subscription offer, social media, a share button, or an unsubscribe or account page (for example "Discount offer on conference tickets").
 Use the word "newsletter" only for a link that is itself a newsletter, a newsletter issue or a newsletter sign-up, not for every article a newsletter mentions.
+Also rate each link's subject with "subject", a number from 1 to 5, judging only what the link is about, not how the text promotes it: 5 = substantive for this reader (findings, analysis, a decision, an important event, a real how-to), 4 = clearly worthwhile, 3 = ordinary, 2 = slight (a generic page, small talk, a passing aside), 1 = no real subject (a homepage, an account or legal page, boilerplate).
 If a link covers the same subject as an earlier link in the list (the same story, event or page, even if worded differently or on another site), add "same_as" with that earlier link's id.
 Also list the arguments the text itself makes: points the writer argues for or against, positions, recommendations and conclusions. Leave out plain news, event details, link descriptions, ads, sponsored sections and email boilerplate. For each argument, write one sentence in your own words summarising the claim (at most 30 words) and, if the text gives a reason or evidence, a short "why" (at most 25 words). Keep them in the order they appear, at most 8. If the text makes no arguments, return an empty list.
 Also report the other information in the text that the arguments and the link titles don't cover: news, announcements, facts, dates and deadlines, logistics, numbers, names, requests and questions put to the reader. Leave out link descriptions, the arguments, greetings and sign-offs, ads, sponsored sections and email boilerplate. One short item each, in your own words, keeping every date, time, place, amount and name exactly; give the section heading it falls under when the text has one. Keep them in order, at most 15. If there is nothing else, return an empty list.
-Reply with only JSON: {"other_info":[{"summary":"The office is closed Dec 24 through Jan 1","heading":"Office notes"}],"arguments":[{"summary":"Small teams adopt Kubernetes too early and pay for it in upkeep","why":"The operating cost only pays off past a few dozen services"}],"titles":[{"id":1,"title":"Postmortem of last week's checkout outage"},{"id":2,"title":"Checkout outage write-up","same_as":1}]} with one title entry for every link id (an empty list when there are no links).`;
+Reply with only JSON: {"other_info":[{"summary":"The office is closed Dec 24 through Jan 1","heading":"Office notes"}],"arguments":[{"summary":"Small teams adopt Kubernetes too early and pay for it in upkeep","why":"The operating cost only pays off past a few dozen services"}],"titles":[{"id":1,"title":"Postmortem of last week's checkout outage","subject":5},{"id":2,"title":"Checkout outage write-up","subject":5,"same_as":1}]} with one title entry for every link id (an empty list when there are no links).`;
 function setAi(msg, busyState) { const n = $("aiNote"); n.textContent = msg; n.classList.toggle("busy", !!busyState); }
 function noteStale() { if (inViewer() && !aiOff) { $("aiBtn").hidden = false; setAi("The text changed. Update summaries to have Claude sum up the arguments and describe the links again."); } }
 let aiCtl = null;
@@ -601,6 +619,7 @@ async function writeTitles() {
       if (title.length > 90) title = title.slice(0, 88).replace(/\s+\S*$/, "") + "…";
       const it = items.find((x) => x.url === l.url);
       aiTitles.set(l.url, it ? LinkCore.withWhen(title, it) : title);
+      if (Number(t.subject) >= 1 && Number(t.subject) <= 5) aiSubject.set(l.url, Number(t.subject));
       const other = links[Number(t.same_as) - 1];
       if (other && other.url !== l.url && !aiSame.some(([a, b]) => a === other.url && b === l.url)) aiSame.push([other.url, l.url]);
       n++;

@@ -799,3 +799,25 @@ test("a bare reference is described by its citation and goes to a short Scholar 
   const ref = L.condense("References\n[1] Smith, J. (2020). A study of caches. Journal of Systems.").items[0];
   assert.equal(ref.destination, "Google Scholar search (the reference has no link)");
 });
+
+test("subject matter weighs most: the text's main topic beats asides", () => {
+  const t = require("fs").readFileSync(require("path").join(__dirname, "theme-sample.txt"), "utf8");
+  const { items } = L.condense(t);
+  const rank = (re) => items.findIndex((i) => re.test(i.title));
+  for (const main of [/autoscaler/i, /invoicing/i, /runbook/i]) {
+    assert.ok(rank(main) < rank(/plant/i) && rank(main) < rank(/bowling/i), "main-topic link above the asides: " + main);
+  }
+  const auto = items.find((i) => /autoscaler/i.test(i.title));
+  assert.ok(auto.why.some((w) => /^main topic: .*Kubernetes/.test(w)), "reason names the topic as written");
+  assert.equal(items.find((i) => /plant/i.test(i.title)).subject.central, 0, "an aside isn't central");
+  const bare = L.condense("Click here: https://example.com/").items[0];
+  assert.ok(bare.why.includes("no clear subject"));
+});
+
+test("Claude's subject rating moves the score by up to ±12", () => {
+  assert.deepEqual(L.subjectAdjust({}, 5), { delta: 12, why: "substantive subject" });
+  assert.deepEqual(L.subjectAdjust({}, 1), { delta: -12, why: "slight subject" });
+  assert.equal(L.subjectAdjust({}, 3).delta, 0);
+  assert.equal(L.subjectAdjust({}, "x").delta, 0);
+  assert.equal(L.subjectAdjust({ marketing: { reason: "sale" } }, 5).delta, 0, "set-aside links never gain");
+});

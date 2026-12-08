@@ -1,0 +1,10 @@
+Hi all,
+
+This month we finished moving the billing service to Kubernetes. The migration cut deploy times in half, and the Kubernetes autoscaler now handles the billing spikes at month end.
+
+The migration runbook is here: https://wiki.example.com/billing/k8s-runbook
+Our notes on tuning the Kubernetes autoscaler for billing: https://eng.example.com/blog/autoscaler-tuning
+Next we plan to move the invoicing service to Kubernetes as well; the proposal is at https://docs.example.com/invoicing-k8s-proposal
+
+Unrelated: the office plant rota for December is at https://wiki.example.com/office/plants
+Photos from the bowling night: https://photos.example.com/album/bowling

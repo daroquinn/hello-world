@@ -809,14 +809,14 @@
     return out + ".";
   }
 
-  function score(item, idx, total, textLen) {
+  function score(item, idx, total, textLen, themes) {
     let s = 50; const why = [];
     const ctx = (item.anchor + " " + item.context).toLowerCase();
     const u = new URL(item.url), h = item.host.replace(/^www\./, ""), path = u.pathname;
     const add = (n, r) => { s += n; if (r) why.push(r); };
-    const sm = ctx.match(STRONG); if (sm) add(20, "“" + sm[0] + "”");
-    const mm = ctx.match(MEDIUM); if (mm && !sm) add(10, "“" + mm[0] + "”"); else if (mm) add(5);
-    if (item.mentions > 1) add(Math.min(3, item.mentions - 1) * 8, item.citation ? "" : "mentioned " + item.mentions + "×");
+    const sm = ctx.match(STRONG); if (sm) add(16, "“" + sm[0] + "”");
+    const mm = ctx.match(MEDIUM); if (mm && !sm) add(8, "“" + mm[0] + "”"); else if (mm) add(4);
+    if (item.mentions > 1) add(Math.min(3, item.mentions - 1) * 6, item.citation ? "" : "mentioned " + item.mentions + "×");
     const neg = ctx.match(NEG_CTX);
     if (NEG_PATH.test(path + u.search)) add(-35, "account or legal page");
     else if (neg && !(item.social && /^(?:follow us|like us on)$/i.test(neg[0]))) add(-25, "“" + neg[0] + "”");
@@ -826,11 +826,23 @@
     if (STORE.test(h)) add(-18, "app store");
     if (ASSET.test(path)) add(-25, "image or asset");
     if ((path === "/" || path === "") && !u.search && !item.anchorUseful) add(-10, "homepage");
-    if (item.kind) add(8, item.kind === "meeting" ? "meeting link" : item.kind);
-    else if (/\d{4}\/\d{2}\//.test(path) || (path.split("/").pop() || "").split(/[-_]/).length >= 4) add(8, "article");
+    if (item.kind) add(5, item.kind === "meeting" ? "meeting link" : item.kind);
+    else if (/\d{4}\/\d{2}\//.test(path) || (path.split("/").pop() || "").split(/[-_]/).length >= 4) add(5, "article");
     if (item.anchorUseful) add(4);
     if (item.inHeading) add(6, "headline");
-    if (total > 3) { const b = Math.round(6 * (1 - idx / (total - 1))); if (b >= 4) add(b, "early in the text"); }
+    if (total > 3) { const b = Math.round(4 * (1 - idx / (total - 1))); if (b >= 3) add(b, "early in the text"); }
+    // Subject matter weighs most: what the link is about, and how much the rest of the text cares about that.
+    const subj = subjectOf(item, themes);
+    item.subject = subj;
+    if (!item.citation) {
+      // A link with a described subject beats one that's only "here" or a page name.
+      if (subj.words <= 1) add(-10, "no clear subject");
+      else if (subj.words === 2) add(-4);
+      else if (subj.words >= 4) { const b = (subj.words >= 10 ? 6 : subj.words >= 6 ? 4 : 2) + (subj.specific ? 3 : 0); add(b, b >= 7 ? "detailed subject" : ""); }
+    }
+    const central = Math.min(16, subj.central * 2);
+    if (central >= 6) add(central, "main topic: " + subj.top.join(", "));
+    else if (central) add(central);
     if (item.citation) add(4, item.mentions > 1 ? "cited " + item.mentions + "×" : "reference");
     else if (item.start > textLen * 0.85 && s <= 50 && total > 3) add(-6, "in the footer");
     const setAside = item.marketing || item.fundraising || item.selfPromo;
@@ -1150,7 +1162,7 @@
     }
     return model;
   }
-  const LEARN_CAP = 20;
+  const LEARN_CAP = 24;
   /**
    * How much the user's past marks move this link's score, and why.
    * feedback: {model: Map from buildFeedback, marks: {url: {v, f}}}. The link's own mark counts directly
@@ -1176,14 +1188,14 @@
       if (c && (!siteBest || c.y + c.n > siteBest.c.y + siteBest.c.n)) siteBest = { k, c };
     }
     if (siteBest) {
-      const d = lean(siteBest.c) * 12;
+      const d = lean(siteBest.c) * 8;
       learned += d;
       if (Math.abs(d) >= 3) why.push((d > 0 ? "you liked links from " : "you passed on links from ") + siteBest.k.slice(5));
     }
     for (const k of feats.filter((x) => x.startsWith("kind:") || x.startsWith("flag:"))) {
       const c = count(k);
       if (!c || c.y + c.n < 2) continue; // a kind of page or a flag counts once it has been marked twice
-      const d = lean(c) * (k.startsWith("flag:") ? 10 : 6);
+      const d = lean(c) * (k.startsWith("flag:") ? 10 : 4);
       learned += d;
       if (Math.abs(d) >= 3) why.push((d > 0 ? "you liked " : "you passed on ") + (k.startsWith("kind:") ? k.slice(5).toLowerCase() + "s" : k.slice(5) + " links"));
     }
@@ -1191,7 +1203,7 @@
     const wordLeans = feats.filter((x) => x.startsWith("word:")).map((k) => ({ k, c: count(k) })).filter((x) => x.c && x.c.y + x.c.n >= 2)
       .map((x) => ({ w: x.k.slice(5), l: lean(x.c) })).sort((a, b) => Math.abs(b.l) - Math.abs(a.l)).slice(0, 4);
     if (wordLeans.length) {
-      const d = (wordLeans.reduce((t, x) => t + x.l, 0) / wordLeans.length) * 12;
+      const d = (wordLeans.reduce((t, x) => t + x.l, 0) / wordLeans.length) * 18;
       learned += d;
       if (Math.abs(d) >= 3) why.push((d > 0 ? "like links you marked interesting (" : "like links you passed on (") + wordLeans.slice(0, 2).map((x) => x.w).join(", ") + ")");
     }
@@ -1429,6 +1441,70 @@
    * How much of the text's substance is about food: the share of its substantial sentences (six words or more,
    * not boilerplate, not sponsored) that are, plus ordinary links whose headline isn't one of those sentences. 0–1.
    */
+  // ---------- subject matter ----------
+  // Words that say how to reach a link, not what it is about.
+  const SUBJECT_GENERIC = new Set("here link links page pages site website click read more check watch listen info information details sign register please thanks thank full below above find visit".split(" "));
+  /** The words naming what a link is about: its headline and description, without filler or generic link words. */
+  const subjectText = (item) => {
+    let slug = "";
+    // Every folder of the address counts ("/billing/k8s-runbook" is about billing), except random IDs.
+    try { slug = decodeURIComponent(new URL(item.url).pathname).split(/[\/._-]+/).filter((w) => w && !looksRandom(w)).join(" "); } catch (_) {}
+    return (item.textTitle || "") + " " + (item.descBase || item.context || "") + " " + (item.pageTitle || "") + " " + (item.citation ? "" : slug);
+  };
+  function subjectWords(item) {
+    return new Set(bodyWords(subjectText(item))
+      .filter((w) => w.length >= 4 && !/\d/.test(w) && !FEEDBACK_STOP.has(w) && !SUBJECT_GENERIC.has(w)));
+  }
+  /**
+   * What the text as a whole is about: for each subject word, how many of its substantial sentences
+   * (six words or more, not boilerplate or sponsored) use it.
+   */
+  function themesOf(text, sponsored) {
+    const themes = new Map(); // word → the lines of the sentences that use it
+    const sents = sentencesOf(text).filter((x) => !(sponsored && sponsored.has(x.line)) && x.text.split(/\s+/).length >= 6 && !NOT_ARGUMENT.test(x.text));
+    for (const x of sents) {
+      for (const w of new Set(bodyWords(x.text))) {
+        if (w.length < 4 || /\d/.test(w) || FEEDBACK_STOP.has(w) || SUBJECT_GENERIC.has(w)) continue;
+        if (!themes.has(w)) themes.set(w, []);
+        themes.get(w).push(x.line);
+      }
+    }
+    return themes;
+  }
+  /**
+   * How much a link's subject matters to this text. words: how many subject words it has (0–1 means no
+   * clear subject); central: how strongly the rest of the text returns to its subject (0 = an aside);
+   * top: the words that make it central; specific: it names a particular thing (a name or number).
+   */
+  function subjectOf(item, themes) {
+    const words = [...subjectWords(item)];
+    // Only the rest of the text makes a subject central: sentences on the link's own lines don't count.
+    const own = new Set(item.lines || []);
+    const scored = words.map((w) => ({ w, n: ((themes && themes.get(w)) || []).filter((line) => !own.has(line)).length })).filter((x) => x.n > 0)
+      .sort((a, b) => b.n - a.n).slice(0, 4);
+    // Show the words as the text spells them ("Kubernetes", not the folded "kubernete").
+    const raw = subjectText(item).match(/[\p{L}\p{N}]+/gu) || [];
+    const spell = (w) => raw.find((r) => r.toLowerCase() === w) || raw.find((r) => r.toLowerCase() === w + "s") || w;
+    return {
+      words: words.length,
+      central: scored.reduce((t, x) => t + Math.min(2, x.n), 0),
+      top: scored.slice(0, 2).map((x) => spell(x.w)),
+      specific: namesOf((item.textTitle || "") + ". " + (item.descBase || item.context || "")).size > 0,
+    };
+  }
+
+  /**
+   * Claude's rating of a link's subject (1 = no real subject … 5 = substantive) as a score change:
+   * ±12 at the ends. Set-aside links (marketing, fundraising, self-promotion) never gain from it.
+   */
+  function subjectAdjust(item, rating) {
+    const r = Math.round(Number(rating));
+    if (!(r >= 1 && r <= 5) || r === 3) return { delta: 0, why: "" };
+    let delta = (r - 3) * 6;
+    if (delta > 0 && (item.marketing || item.fundraising || item.selfPromo)) delta = 0;
+    return { delta, why: delta > 0 ? "substantive subject" : delta < 0 ? "slight subject" : "" };
+  }
+
   function foodShare(text, items, sponsored) {
     const sents = sentencesOf(text).filter((x) => !sponsored.has(x.line) && x.text.split(/\s+/).length >= 6 && !NOT_ARGUMENT.test(x.text));
     let food = sents.filter((x) => isFoodText(x.text)).length, all = sents.length;
@@ -1724,8 +1800,9 @@
     const before = items.length;
     items = mergeSummaries(items, (it) => it.title, { keepApart: opts.keepApart }).items;
     if (items.length !== before) items.forEach((it) => { classify(it); it.food = foodOf(it); it.foodMark = foodMarkers && it.food; });
+    const themes = themesOf(text, sponsored);
     items.forEach((it) => {
-      Object.assign(it, score(it, it.order, items.length, text.length));
+      Object.assign(it, score(it, it.order, items.length, text.length, themes));
       it.baseScore = it.score;
       if (opts.feedback) {
         const fb = feedbackAdjust(it, opts.feedback);
@@ -1803,5 +1880,5 @@
   }
 
 
-  return { condense, findCitations, citationTitle, otherInfoOf, isFoodText, foodOf, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, namesOf, namesDiffer, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
+  return { condense, findCitations, citationTitle, otherInfoOf, isFoodText, foodOf, argumentsOf, claimSummary, sectionBySummary, newsletterOf, paidOf, sponsorLines, mergeSummaries, summaryWords, senderOf, selfPromoOf, fundraisingOf, featuresOf, buildFeedback, feedbackAdjust, looksRandom, scrubNoise, vendorOf, detailsOf, withWhen, bodySimilarity, bodyWords, describeTitle, subjectOf, subjectAdjust, themesOf, namesOf, namesDiffer, kindOf, previewBlockReason, pdfToText, ocrToPage, fixOcrUrls, socialNetwork, findHeadings, marketingOf, destinationOf, cleanUrl, findLinks, htmlToText, looksLikeHtml, contextFor, slugTitle, toPlain, toMarkdown };
 });
