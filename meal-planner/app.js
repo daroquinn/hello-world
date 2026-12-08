@@ -487,15 +487,37 @@
     if (by === 'temp') return String(TEMP_ORDER.indexOf(f.temp)) + (TEMP_LABEL[f.temp] || 'Not specified');
     return '';
   }
-  const groupLabel = (by, key) => (by === 'author' ? key : key.replace(/^\d+/, ''));
+  const groupLabel = (by, key) => (by === 'author' || by === 'tag' ? key : key.replace(/^\d+/, ''));
 
   // Sort/group/filter choices are remembered in this browser.
-  const VIEW_KEYS = ['sortBy', 'groupBy', 'fAuthor', 'fTemp', 'fMaxPrice', 'fSeason'];
+  const VIEW_KEYS = ['sortBy', 'groupBy', 'fAuthor', 'fTag', 'fTemp', 'fMaxPrice', 'fSeason'];
   function saveView() { try { localStorage.setItem('mp-view', JSON.stringify(Object.fromEntries(VIEW_KEYS.map((k) => [k, $('#' + k).value])))); } catch (e) { /* ignore */ } }
   function loadView() {
-    try { const v = JSON.parse(localStorage.getItem('mp-view') || '{}'); for (const k of VIEW_KEYS) if (v[k] != null && k !== 'fAuthor') $('#' + k).value = v[k]; return v; } catch (e) { return {}; }
+    try { const v = JSON.parse(localStorage.getItem('mp-view') || '{}'); for (const k of VIEW_KEYS) if (v[k] != null && k !== 'fAuthor' && k !== 'fTag') $('#' + k).value = v[k]; return v; } catch (e) { return {}; }
   }
-  let savedAuthor = '';
+  let savedAuthor = '', savedTag = '';
+  // ---------- Tags ----------
+  // Tags are free text you add in Review ("Christmas", "vegan", "American Chinese"). They're
+  // searched along with titles, shown on cards, and can filter or group the recipe list.
+  function allTags() {
+    const seen = new Map(); // folded -> first spelling used
+    for (const r of state.recipes) for (const t of r.tags || []) { const k = P.fold(t); if (!seen.has(k)) seen.set(k, t); }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  }
+  function cleanTag(t) {
+    const v = String(t || '').replace(/\s+/g, ' ').replace(/^[#,\s]+|[,\s]+$/g, '').trim().slice(0, 40);
+    if (!v) return '';
+    const existing = allTags().find((x) => P.fold(x) === P.fold(v)); // reuse the spelling already in use
+    return existing || v;
+  }
+  function renderTagFilter() {
+    const sel = $('#fTag');
+    const current = sel.value || savedTag;
+    const tags = allTags();
+    const untagged = state.recipes.some((r) => !(r.tags || []).length);
+    sel.innerHTML = '<option value="">Any</option>' + tags.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('') + (tags.length && untagged ? '<option value="__none">No tags</option>' : '');
+    sel.value = [...sel.options].some((o) => o.value === current) ? current : '';
+  }
 
   function renderAuthorFilter() {
     const sel = $('#fAuthor');
@@ -514,6 +536,7 @@
     return `<article class="card ${planned ? 'inplan' : ''}">
         <h4 data-open="${r.id}">${highlight(r.title, tokens)}</h4>
         ${f.author ? `<div class="meta">${esc(f.author)}</div>` : ''}
+        ${(r.tags || []).length ? `<div class="tags">${r.tags.map((t) => `<button type="button" class="tag ${tokens.some((k) => P.fold(t).split(/[^a-z0-9]+/).some((w) => w.startsWith(k))) ? 'hit' : ''}" data-tagfilter="${esc(t)}" title="Show recipes tagged ${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
         <div class="meta"><span class="price" title="Estimated cost of what you'd need to buy for this recipe alone, not counting items you have at home">${money(f.price)}</span>${f.perServing != null ? ` · ${money(f.perServing)}/serving` : ''}${r.servings ? ` · serves ${r.servings}` : ''} · ${ings.length} ingredients</div>
         <div class="meta">${f.temp ? `<span class="pill ${f.temp}" title="${r.tempHow === 'guessed' ? 'Guessed from the recipe name' : 'From the recipe text'}">${TEMP_LABEL[f.temp]}${r.tempHow === 'guessed' ? '?' : ''}</span> ` : '<span class="pill" title="The recipe doesn\'t say">Temp not specified</span> '}${pct == null ? '<span class="small">no produce</span>' : `<span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span> <span class="small" title="Share of this recipe's produce, by volume, that's in season in Texas now. In season: ${esc(f.seasonalNames.join(', ') || 'none')}">${pct}% in season</span>`}</div>
         ${unmatched || r.missing || !ings.length || r.ocr ? `<div class="meta">${unmatched ? `<span class="warn">${unmatched} need a store item</span>` : ''}${r.missing ? ` <span class="warn" title="${esc(r.sourceFolder + '/' + r.sourcePath)}">file missing from folder</span>` : ''}${!ings.length ? ' <span class="warn">no ingredients yet</span>' : r.ocr ? ' <span class="small">read from a scan, check it</span>' : ''}</div>` : ''}
@@ -532,17 +555,20 @@
     const inPlan = new Set(state.plan.map((p) => p.recipeId));
     const sortBy = $('#sortBy').value, groupBy = $('#groupBy').value;
     const fAuthor = $('#fAuthor').value, fTemp = $('#fTemp').value, fSeason = +$('#fSeason').value || 0;
+    renderTagFilter();
+    const fTag = $('#fTag').value;
     const maxPrice = $('#fMaxPrice').value === '' ? Infinity : +$('#fMaxPrice').value;
     if (!state.recipes.length) { el.innerHTML = '<div class="empty">No recipes yet. Upload some PDFs or screenshots to get started.</div>'; $('#recipeCount').textContent = ''; return; }
 
     const rows = state.recipes
       .filter((r) => {
         if (!tokens.length) return true;
-        const words = P.fold(r.title).split(/[^a-z0-9]+/);
+        const words = P.fold(r.title + ' ' + (r.tags || []).join(' ')).split(/[^a-z0-9]+/); // titles and tags
         const ingWords = alsoIng ? P.fold(r.ingredients.map((i) => i.raw).join(' ')).split(/[^a-z0-9]+/) : [];
         return tokens.every((t) => words.some((w) => w.startsWith(t)) || ingWords.some((w) => w.startsWith(t)));
       })
       .map((r) => ({ r, f: recipeFacts(r) }))
+      .filter(({ r }) => !fTag || (fTag === '__none' ? !(r.tags || []).length : (r.tags || []).some((t) => P.fold(t) === P.fold(fTag))))
       .filter(({ f }) => (!fAuthor || (fAuthor === '__unknown' ? !f.author : f.author === fAuthor))
         && (!fTemp || (fTemp === 'none' ? !f.temp : f.temp === fTemp))
         && f.price <= maxPrice
@@ -560,14 +586,18 @@
     }[sortBy] || byTitle;
     rows.sort(cmp);
 
-    const filtered = fAuthor || fTemp || fSeason || maxPrice !== Infinity || tokens.length;
+    const filtered = fTag || fAuthor || fTemp || fSeason || maxPrice !== Infinity || tokens.length;
     $('#recipeCount').textContent = filtered ? `Showing ${rows.length} of ${state.recipes.length} recipes.` : `${rows.length} recipes. Prices are for one batch, not counting what you have at home.`;
     if (!rows.length) { el.innerHTML = `<div class="empty">No recipes match. ${filtered ? 'Try clearing a filter.' : ''}</div>`; return; }
 
     if (groupBy === 'none') { el.innerHTML = `<div class="cards">${rows.map(({ r, f }) => recipeCard(r, f, tokens, inPlan)).join('')}</div>`; return; }
     const groups = new Map();
-    for (const row of rows) { const k = groupKey(groupBy, row.f); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(row); }
-    const keys = [...groups.keys()].sort((a, b) => (groupBy === 'author' ? ((a === 'Unknown author') - (b === 'Unknown author') || a.localeCompare(b)) : a.localeCompare(b)));
+    for (const row of rows) {
+      const ks = groupBy === 'tag' ? ((row.r.tags || []).length ? row.r.tags : ['Untagged']) : [groupKey(groupBy, row.f)];
+      for (const k of ks) { if (!groups.has(k)) groups.set(k, []); groups.get(k).push(row); }
+    }
+    const lastKey = groupBy === 'author' ? 'Unknown author' : groupBy === 'tag' ? 'Untagged' : null;
+    const keys = [...groups.keys()].sort((a, b) => (lastKey ? ((a === lastKey) - (b === lastKey)) : 0) || a.localeCompare(b, undefined, { sensitivity: 'base' }));
     el.innerHTML = keys.map((k) => `<h3 class="group-head">${esc(groupLabel(groupBy, k))} <span class="small">${groups.get(k).length}</span></h3>
       <div class="cards">${groups.get(k).map(({ r, f }) => recipeCard(r, f, tokens, inPlan)).join('')}</div>`).join('');
   }
@@ -607,6 +637,7 @@
     $('#dServings').value = r.servings || '';
     $('#dAuthor').value = r.author || '';
     $('#dTemp').value = r.temp || '';
+    renderDialogTags(r);
     $('#dFile').textContent = r.pdfTitle && P.fold(r.pdfTitle) !== P.fold(r.title) ? `File: ${r.filename} · Heading in the file: ${r.pdfTitle}` : `File: ${r.filename}`;
     const rows = r.ingredients.map((ing, idx) => {
       if (ing.removed) return '';
@@ -1139,13 +1170,14 @@
   // When a dialog closes, bring the tab behind it up to date.
   ['recipeDialog', 'itemDialog'].forEach((id) => $('#' + id).addEventListener('close', () => renderTabIfStale(activeTab())));
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort],[data-orig]');
+    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort],[data-orig],[data-tagfilter]');
     if (!t) return;
     const d = t.dataset;
     if (d.tab) { e.preventDefault(); switchTab(d.tab); return; }
     if (d.edititem) { openItemEditor(d.edititem); return; }
     if (t.id === 'needsUndo') { await undoNeedsDelete(); return; }
     if (d.orig) { showOriginalFromList(d.orig, d.origItem); return; }
+    if (d.tagfilter != null) { savedTag = d.tagfilter; renderTagFilter(); $('#fTag').value = d.tagfilter; saveView(); renderRecipes(); return; }
     if (d.nsort) {
       needsSort = needsSort.key === d.nsort ? { key: d.nsort, dir: -needsSort.dir } : { key: d.nsort, dir: 1 };
       try { localStorage.setItem('mp-needs-sort', JSON.stringify(needsSort)); } catch (err) { /* ignore */ }
@@ -1305,10 +1337,43 @@
   $('#dServings').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); r.servings = +e.target.value || null; await saveOpen(); });
   $('#dAuthor').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); r.author = e.target.value.trim() || null; r.authorEdited = true; await saveOpen(); });
   $('#dTemp').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); r.temp = e.target.value || null; r.tempHow = r.temp ? 'set' : 'none'; r.tempEdited = true; await saveOpen(); });
+  function renderDialogTags(r) {
+    $('#dTags').innerHTML = (r.tags || []).map((t, i) => `<span class="tag">${esc(t)}<button type="button" class="x" data-rmtag="${i}" aria-label="Remove tag ${esc(t)}" title="Remove">✕</button></span>`).join('');
+    $('#tagSuggestions').innerHTML = allTags().filter((t) => !(r.tags || []).some((x) => P.fold(x) === P.fold(t))).map((t) => `<option value="${esc(t)}"></option>`).join('');
+  }
+  async function addTagsFromInput() {
+    const r = state.recipes.find((x) => x.id === openId);
+    const input = $('#dTagInput');
+    const parts = input.value.split(',').map(cleanTag).filter(Boolean);
+    input.value = '';
+    if (!r || !parts.length) return;
+    r.tags = r.tags || [];
+    for (const t of parts) if (!r.tags.some((x) => P.fold(x) === P.fold(t))) r.tags.push(t);
+    renderDialogTags(r);
+    await saveOpen();
+  }
+  $('#dTagInput').addEventListener('keydown', async (e) => {
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); await addTagsFromInput(); return; }
+    if (e.key === 'Backspace' && !e.target.value) { // remove the last tag
+      const r = state.recipes.find((x) => x.id === openId);
+      if (r && (r.tags || []).length) { r.tags.pop(); renderDialogTags(r); await saveOpen(); }
+    }
+  });
+  // Picking a suggestion, or leaving the box with text in it, adds the tag too.
+  $('#dTagInput').addEventListener('change', addTagsFromInput);
+  $('#dTags').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-rmtag]');
+    if (!b) return;
+    const r = state.recipes.find((x) => x.id === openId);
+    r.tags.splice(+b.dataset.rmtag, 1);
+    renderDialogTags(r); await saveOpen();
+    $('#dTagInput').focus();
+  });
+
   // Sort, group and filter controls
-  ['sortBy', 'groupBy', 'fAuthor', 'fTemp', 'fSeason'].forEach((id) => $('#' + id).addEventListener('change', () => { if (id === 'fAuthor') savedAuthor = $('#fAuthor').value; saveView(); renderRecipes(); }));
+  ['sortBy', 'groupBy', 'fAuthor', 'fTag', 'fTemp', 'fSeason'].forEach((id) => $('#' + id).addEventListener('change', () => { if (id === 'fAuthor') savedAuthor = $('#fAuthor').value; if (id === 'fTag') savedTag = $('#fTag').value; saveView(); renderRecipes(); }));
   $('#fMaxPrice').addEventListener('input', () => { saveView(); renderRecipes(); });
-  $('#clearFilters').addEventListener('click', () => { ['fAuthor', 'fTemp', 'fMaxPrice', 'fSeason'].forEach((id) => { $('#' + id).value = ''; }); savedAuthor = ''; $('#search').value = ''; saveView(); renderRecipes(); });
+  $('#clearFilters').addEventListener('click', () => { ['fAuthor', 'fTag', 'fTemp', 'fMaxPrice', 'fSeason'].forEach((id) => { $('#' + id).value = ''; }); savedAuthor = ''; savedTag = ''; $('#search').value = ''; saveView(); renderRecipes(); });
   $('#dAddLine').addEventListener('click', async () => {
     const v = $('#dNewLine').value.trim(); if (!v) return;
     const r = state.recipes.find((x) => x.id === openId);
@@ -1593,7 +1658,7 @@
     rebuildCatalog();
     let tab = 'recipes';
     try { tab = localStorage.getItem('mp-tab') || tab; } catch (e) { /* ignore */ }
-    savedAuthor = loadView().fAuthor || '';
+    { const v = loadView(); savedAuthor = v.fAuthor || ''; savedTag = v.fTag || ''; }
     // The price note starts open on wide screens and folded up on phones.
     $('#priceNotice').open = window.innerWidth > 640;
     switchTab(tab);

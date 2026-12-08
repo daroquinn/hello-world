@@ -40,7 +40,7 @@
       </div>
       <div id="uploadStatus" class="status" aria-live="polite"></div>
       <div class="searchbar">
-        <input type="search" id="search" placeholder="Search recipe titles… (e.g. tofu, pasta, spinach)" autocomplete="off">
+        <input type="search" id="search" placeholder="Search titles and tags… (e.g. tofu, pasta, Christmas)" autocomplete="off">
         <label class="check"><input type="checkbox" id="searchIngredients"> also search ingredients</label>
       </div>
       <div class="sortbar" role="group" aria-label="Sort, group and filter recipes">
@@ -62,9 +62,11 @@
             <option value="price">Price range</option>
             <option value="season">Seasonality</option>
             <option value="temp">Serving temperature</option>
+            <option value="tag">Tag</option>
           </select>
         </label>
         <label>Author <select id="fAuthor"><option value="">Any</option></select></label>
+        <label>Tag <select id="fTag"><option value="">Any</option></select></label>
         <label>Served
           <select id="fTemp">
             <option value="">Any</option><option value="hot">Hot</option><option value="lukewarm">Lukewarm</option><option value="cold">Cold</option><option value="none">Not specified</option>
@@ -188,6 +190,14 @@
           <option value="">Not specified</option><option value="hot">Hot</option><option value="lukewarm">Lukewarm / room temp</option><option value="cold">Cold</option>
         </select>
       </label>
+    </div>
+    <div class="tag-editor">
+      <span class="tag-label" id="dTagsLabel">Tags</span>
+      <span id="dTags" class="tag-list" aria-labelledby="dTagsLabel"></span>
+      <input id="dTagInput" list="tagSuggestions" placeholder="Add a tag, e.g. Christmas, vegan" aria-label="Add a tag" autocomplete="off">
+      <datalist id="tagSuggestions"></datalist>
+    </div>
+    <div class="dialog-meta">
       <span id="dFile" class="hint"></span>
       <span class="spacer"></span>
       <button id="dViewPdf" class="btn">Show original</button>
