@@ -29,6 +29,15 @@ page URL is pulled out of them.
 
 ## Run it
 
+**Without typing commands:** install Python from python.org (on Windows, tick
+"Add python.exe to PATH" in the installer). Then double-click
+**`Start Austin Events.bat`** on Windows or **`Start Austin Events (Mac).command`**
+on a Mac. The first run takes a minute to set up; after that the app opens in
+your browser in a few seconds. Keep the window that appears open while you use
+the app, and close it to quit.
+
+**From a terminal:**
+
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt     # Windows: .venv\Scripts\pip
