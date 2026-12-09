@@ -1443,7 +1443,11 @@
    */
   // ---------- subject matter ----------
   // Words that say how to reach a link, not what it is about.
-  const SUBJECT_GENERIC = new Set("here link links page pages site website click read more check watch listen info information details sign register please thanks thank full below above find visit".split(" "));
+  // Words that say how to reach a link, how much the writer likes it, or when — not what it is about.
+  const SUBJECT_GENERIC = new Set(("here link links page pages site website click read more check watch listen info information details sign register please thanks thank full below above find visit " +
+    "highly recommend recommended recommends must worth great good really interesting important definitely love loved favorite favourite awesome amazing excellent best nice cool useful helpful quick short long " +
+    "thoughts comments feedback take look looking want need make made think thought know first last next ahead " +
+    "three four five seven eight nine twelve hundred thousand year years month months week weeks today tomorrow yesterday time times").split(" "));
   /** The words naming what a link is about: its headline and description, without filler or generic link words. */
   const subjectText = (item) => {
     let slug = "";
