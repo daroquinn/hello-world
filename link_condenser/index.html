@@ -35,12 +35,15 @@ h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spac
 .stats b{font-weight:800;font-size:clamp(26px,3vw,34px);line-height:1;font-variant-numeric:tabular-nums}
 .stats span{font-size:13px;color:var(--mute);white-space:nowrap}
 .stats .g b{color:var(--green)}
-.mkt.args{--sc:var(--ink)}
-.args ol{margin:0 0 4px;padding-left:40px}
-.args li{margin:0 0 8px;line-height:1.45}
+.mkt.summ{--sc:var(--ink)}
+.summ .grp{padding:0 0 6px 18px}
+.summ .grp+.grp{border-top:1px solid var(--rule);padding-top:6px}
+.summ h4{margin:2px 0 4px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.args ol{margin:0 0 4px;padding-left:22px}
+.args li{margin:0 0 6px;line-height:1.45}
 .args li b{font-weight:600}
 .args .why{display:block;color:var(--mute);font-size:14px}
-.args .note{margin:4px 0 8px 18px}
+.summ .note{margin:2px 0 4px}
 .food{display:inline-block;margin-right:6px;font-size:1.05em;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;cursor:help}
 .removed{margin:4px 0 6px;font-size:13px;color:var(--mute)}
 .removed>summary{cursor:pointer;min-height:28px;display:inline-flex;align-items:center}
@@ -75,13 +78,13 @@ h2{font-weight:800;font-size:22px;letter-spacing:-.01em;margin:0}
 .fallback.on{display:block}
 .fallback textarea{min-height:140px;font-size:14px}
 ol.line{list-style:none;margin:8px 0 0;padding:0}
-.tier{position:relative;padding:8px 0 2px 64px;font-weight:800;font-size:15px}
+.tier{position:relative;padding:6px 0 0 64px;font-weight:800;font-size:14px}
 .tier::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:8px;background:var(--c)}
 .tier.first::before{top:16px;border-radius:4px 4px 0 0}
 .tier span{display:inline-block;color:var(--c)}
 .tier small{font-weight:500;color:var(--mute);font-size:13px;margin-left:8px}
-.st{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;padding:6px 0 8px 64px}
-.thumb{grid-column:2;grid-row:2/span 3;align-self:start;justify-self:end;width:132px;aspect-ratio:1.91/1;border-radius:8px;border:1px solid var(--rule);object-fit:cover;background:var(--panel)}
+.st{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:4px 0 6px 64px}
+.thumb{grid-column:2;grid-row:2/span 2;align-self:start;justify-self:end;width:132px;aspect-ratio:1.91/1;border-radius:8px;border:1px solid var(--rule);object-fit:cover;background:var(--panel)}
 div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height:1.3;color:var(--mute);text-align:center}
 .thumb.loading{background:linear-gradient(90deg,var(--panel),color-mix(in srgb,var(--rule) 60%,var(--panel)),var(--panel));background-size:200% 100%}
 @media(prefers-reduced-motion:no-preference){.thumb.loading{animation:shim 1.2s linear infinite}@keyframes shim{to{background-position:-200% 0}}}
@@ -90,33 +93,31 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
 @media(prefers-reduced-motion:no-preference){.note.busy::before{animation:pulse 1s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.25}}}
 .noanim .st{animation:none!important}
 .st::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:8px;background:var(--c)}
-.st.end::before{bottom:auto;height:24px;border-radius:0 0 4px 4px}
+.st.end::before{bottom:auto;height:20px;border-radius:0 0 4px 4px}
 .t1{--c:var(--red)}.t2{--c:var(--blue)}.t3{--c:var(--grey)}.tm{--c:var(--green)}.tp{--c:var(--violet)}
-.mkt{margin:14px 0 6px;border:1px solid var(--rule);border-radius:12px;padding:0 14px 0 0}
-.mkt>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:12px 0 12px 16px;font-weight:800;font-size:15px;min-height:44px}
+.mkt{margin:6px 0 4px;border:1px solid var(--rule);border-radius:12px;padding:0 14px 0 0}
+.mkt>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:8px 0 8px 16px;font-weight:800;font-size:14px;min-height:36px}
 .mkt>summary::-webkit-details-marker{display:none}
 .mkt>summary::before{content:"▸";color:var(--sc);transition:transform .15s}
 .mkt[open]>summary::before{transform:rotate(90deg)}
-.mkt{--sc:var(--green)}.mkt.promo{--sc:var(--violet)}.mkt.info{--sc:var(--blue)}
-#infoBody{padding:0 0 4px 18px}
-#infoBody h4{margin:10px 0 4px;font-size:14px;font-weight:700;color:var(--mute)}
-#infoBody ul{margin:0 0 6px;padding-left:20px}
-#infoBody li{margin:0 0 6px;line-height:1.45}
-#infoSrc{padding-left:18px}
+.mkt{--sc:var(--green)}.mkt.promo{--sc:var(--violet)}
+#infoBody h5{margin:6px 0 2px;font-size:14px;font-weight:700}
+#infoBody ul{margin:0 0 4px;padding-left:22px}
+#infoBody li{margin:0 0 4px;line-height:1.45}
 .mkt .mh{color:var(--sc)}.mkt .mn{color:var(--mute);font-weight:600}
 .mkt small{flex-basis:100%;padding-left:18px;font-weight:500;color:var(--mute);font-size:13px}
 .mkt ol.line{margin-top:0}
-.dot{position:absolute;left:9px;top:5px;width:32px;height:32px;border-radius:50%;background:var(--bg);border:4px solid var(--c);display:grid;place-items:center;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}
-.ttl{font-weight:600;font-size:16px;line-height:1.3;text-decoration:none;overflow-wrap:anywhere}
+.dot{position:absolute;left:11px;top:4px;width:28px;height:28px;border-radius:50%;background:var(--bg);border:4px solid var(--c);display:grid;place-items:center;font-weight:800;font-size:12px;font-variant-numeric:tabular-nums}
+.ttl{font-weight:600;font-size:15px;line-height:1.3;text-decoration:none;overflow-wrap:anywhere}
 .ttl:hover{text-decoration:underline;text-underline-offset:3px}
 .t3 .ttl{font-weight:500;color:var(--mute)}
-.dest{grid-column:1/-1;margin:0;font-size:14px;line-height:1.4;font-weight:500;overflow-wrap:anywhere}
+.dest{grid-column:1/-1;margin:0;font-size:14px;line-height:1.4;font-weight:500;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .dest b{font-weight:800;color:var(--c)}
 .t3 .dest b{color:var(--mute)}
-.ctx{grid-column:1/-1;margin:0;color:var(--mute);font-size:14px;line-height:1.4;max-width:72ch;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-.meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;margin-top:2px;font-size:12px}
+.ctx{color:var(--mute);font-weight:400}
+.meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;margin-top:1px;font-size:12px}
 .meta{flex-wrap:nowrap;align-items:flex-start}
-.whys{flex:1 1 auto;min-width:0;line-height:1.5;padding-top:4px}
+.whys{flex:1 1 auto;min-width:0;line-height:1.4;padding-top:3px}
 .whys>.chip{border:0;padding:0;white-space:nowrap;display:inline}
 .whys>.chip+.chip::before{content:"· ";color:var(--grey)}
 .dupsBtn{font:inherit;min-height:0;background:none;cursor:pointer;color:var(--mute)!important;text-decoration:underline dotted;text-underline-offset:2px}
@@ -134,9 +135,9 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
 .linkish{border:0;background:none;padding:0 2px;min-height:0;font:inherit;color:var(--blue);text-decoration:underline;cursor:pointer}
 .acts{display:inline-flex;gap:6px;align-items:center;flex-wrap:nowrap;flex:none}
 .unmerge{font-size:12px;margin-left:2px}
-.copyu{min-height:28px;padding:0 10px;font-size:13px;font-weight:500}
+.copyu{min-height:24px;padding:0 9px;font-size:13px;font-weight:500}
 .vote{display:inline-flex;gap:0;border:1px solid var(--rule);border-radius:999px;overflow:hidden}
-.vote button{min-height:28px;padding:0 10px;font-size:13px;font-weight:500;border:0;border-radius:0;background:transparent}
+.vote button{min-height:24px;min-width:30px;padding:0 8px;font-size:13px;font-weight:500;border:0;border-radius:0;background:transparent}
 .vote button+button{border-left:1px solid var(--rule)}
 .vote button[aria-pressed="true"].yes{background:var(--green);color:#fff}
 .vote button[aria-pressed="true"].no{background:var(--ink,#111);color:#fff}
@@ -151,13 +152,14 @@ div.thumb{display:grid;place-items:center;padding:6px;font-size:12px;line-height
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}textarea{min-height:200px}}
 @media(max-width:600px){
 .dest,.ctx{font-size:14px;line-height:1.45}
-.meta{flex-wrap:wrap}.whys{flex-basis:100%;padding-top:0}
-.acts{flex-basis:100%;gap:6px;margin:2px 0 0}
-.copyu,.vote button{min-height:34px;padding:0 9px}
+.copyu,.vote button{min-height:30px}
+.vote button{min-width:34px}
+.whys{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;padding-top:2px}
+.whys>.chip{white-space:normal}
 .totop{padding:0;width:44px;height:44px;justify-content:center;font-size:18px}
 .totop .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
-@media(max-width:600px){.st,.tier,.empty{padding-left:52px}.st::before,.tier::before,.empty::before{left:15px}.dot{left:3px;width:32px;height:32px;border-width:4px;font-size:13px}.ttl{font-size:16px}.thumb{width:92px}}
+@media(max-width:600px){.st,.tier,.empty{padding-left:52px}.st::before,.tier::before,.empty::before{left:15px}.dot{left:5px;width:28px;height:28px;border-width:4px;font-size:12px}.ttl{font-size:15px}.thumb{width:92px}}
 @media(prefers-reduced-motion:no-preference){.st{animation:in .28s ease-out both}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
 .totop{position:fixed;right:max(16px,2vw);bottom:max(16px,2vw);z-index:20;display:flex;align-items:center;gap:6px;padding:10px 16px;border:1px solid var(--rule);border-radius:999px;background:var(--panel);color:var(--ink);font:600 14px/1 inherit;font-family:inherit;cursor:pointer;box-shadow:0 4px 14px rgb(0 0 0/.15)}
 .totop:hover{border-color:var(--ink)}
@@ -193,7 +195,7 @@ body:not(.explain-on) .explain{display:none}
         <button type="button" id="clear">Clear</button>
         <button type="button" id="sample">Load sample</button>
       </div>
-      <p class="hint explain">Pasting from an email or web page keeps the real link behind each “click here”, and large text becomes a # heading. You can also drop or paste a PDF, a scanned image, a photo or screenshot, or a .txt, .md or .html file here. Claude writes each link’s title from the whole text and reads scans and photos; it asks your permission the first time, and your text (or picture) goes to Claude under your Claude account. Everything else stays in this page; the only other download is the PDF reader, fetched from cdnjs the first time you open a PDF. Links are only opened if you click them.</p>
+      <p class="hint explain">Pasting from an email or web page keeps the real link behind each “click here”, and large text becomes a # heading. You can also drop or paste a PDF, a scanned image, a photo or screenshot, or a .txt, .md or .html file here. When you press “Summarize with Claude”, Claude writes each link’s title, the arguments and the other information from the whole text; it also reads scans and photos. It asks your permission the first time, and your text (or picture) goes to Claude under your Claude account. Everything else stays in this page; the only other download is the PDF reader, fetched from cdnjs the first time you open a PDF. Links are only opened if you click them.</p>
     </section>
 
     <section aria-labelledby="reslabel">
@@ -209,7 +211,7 @@ body:not(.explain-on) .explain{display:none}
       </div>
       <div class="row" style="margin:0 0 6px">
         <button type="button" id="urlBtn" aria-pressed="false">Show addresses</button>
-        <button type="button" id="aiBtn" hidden>Update summaries</button>
+        <button type="button" id="aiBtn" hidden>Summarize with Claude</button>
       </div>
       <p class="note" id="aiNote" aria-live="polite"></p>
       <p class="note explain" id="pvNote"></p>
@@ -220,10 +222,18 @@ body:not(.explain-on) .explain{display:none}
         <label class="h" for="fbText">Copying was blocked here. Select all and copy:</label>
         <textarea id="fbText" readonly></textarea>
       </div>
-      <details class="mkt args" id="args" hidden>
-        <summary><span class="mh">Arguments in the text</span> <span class="mn" id="argsN"></span></summary>
-        <ol id="argList"></ol>
-        <p class="note explain" id="argSrc"></p>
+      <details class="mkt summ" id="summ" hidden>
+        <summary><span class="mh">Arguments &amp; other information</span> <span class="mn" id="summN"></span><small class="explain">the points the text argues, then what else it says besides its links: news, dates, logistics, numbers, requests</small></summary>
+        <div class="grp args" id="argsGrp" hidden>
+          <h4>Arguments</h4>
+          <ol id="argList"></ol>
+          <p class="note explain" id="argSrc"></p>
+        </div>
+        <div class="grp info" id="infoGrp" hidden>
+          <h4>Other information</h4>
+          <div id="infoBody"></div>
+          <p class="note explain" id="infoSrc"></p>
+        </div>
       </details>
       <details class="mkt" id="mkt" hidden>
         <summary><span class="mh">Vendor markets &amp; calls for vendors</span> <span class="mn" id="mktN"></span><small class="explain">craft fairs, farmers and holiday markets, and invitations to sell at one</small></summary>
@@ -232,11 +242,6 @@ body:not(.explain-on) .explain{display:none}
       <details class="mkt promo" id="promo" hidden>
         <summary><span class="mh">Self-promotion, newsletters &amp; social</span> <span class="mn" id="promoN"></span><small class="explain">social media, newsletters and sign-ups, and the sender's own podcasts and newsletters</small></summary>
         <ol class="line" id="promoList"></ol>
-      </details>
-      <details class="mkt info" id="info" hidden>
-        <summary><span class="mh">Other information in the text</span> <span class="mn" id="infoN"></span><small class="explain">what the text says besides its links and arguments: news, dates, logistics, numbers, requests</small></summary>
-        <div id="infoBody"></div>
-        <p class="note explain" id="infoSrc"></p>
       </details>
       <ol class="line" id="list"></ol>
     </section>
@@ -376,31 +381,37 @@ let aiArgs = null, aiArgsFor = null, ruleArgs = [];
 // Everything else the text says (not links, not arguments): Claude's report for this exact text, or picked by rule.
 let aiInfo = null, ruleInfo = [];
 function shownInfo() { return aiInfo && aiArgsFor === src.value ? aiInfo : ruleInfo; }
-function drawInfo(animate) {
-  const info = shownInfo(), byClaude = info === aiInfo, box = $("info"), was = !box.hidden;
-  box.hidden = !info.length;
-  if (animate || !was) box.open = false; // collapsed by default, and again for each new text
-  $("infoN").textContent = info.length === 1 ? "1 item" : info.length + " items";
+// Arguments and other information share one collapsed box, each in its own group.
+let summText = null;
+function drawSumm() {
+  const a = shownArgs().length, n = shownInfo().length, box = $("summ");
+  box.hidden = !a && !n;
+  // Collapsed by default, and again for each new text (not on a re-rank, an unmerge or Claude's answer).
+  if (src.value !== summText) { box.open = false; summText = src.value; }
+  $("summN").textContent = [a ? plural(a, "point") : "", n ? plural(n, "item") : ""].filter(Boolean).join(" · ");
+}
+function drawInfo() {
+  const info = shownInfo(), byClaude = info === aiInfo;
+  $("infoGrp").hidden = !info.length;
   let html = "", head = null;
   for (const x of info) {
     const h = x.heading || "";
-    if (h !== head) { html += (head !== null ? "</ul>" : "") + (h ? `<h4>${esc(h)}</h4>` : "") + "<ul>"; head = h; }
+    if (h !== head) { html += (head !== null ? "</ul>" : "") + (h ? `<h5>${esc(h)}</h5>` : "") + "<ul>"; head = h; }
     html += `<li>${esc(x.summary || x.text)}</li>`;
   }
   $("infoBody").innerHTML = html + (head !== null ? "</ul>" : "");
   $("infoSrc").textContent = !info.length ? "" : byClaude ? "Reported by Claude from the whole text." :
-    "Sentences from the text that aren't shown with a link or as an argument (greetings, sign-offs, boilerplate and ads left out)." + (inViewer() && !aiOff ? " Claude’s report replaces these once it has read the text." : "");
+    "Sentences from the text that aren't shown with a link or as an argument (greetings, sign-offs, boilerplate and ads left out)." + (inViewer() && !aiOff ? " Summarize with Claude to have these written up in its own words." : "");
+  drawSumm();
 }
-let argsText = null;
 function shownArgs() { return aiArgs && aiArgsFor === src.value ? aiArgs : ruleArgs; }
-function drawArgs(fresh) {
+function drawArgs() {
   const args = shownArgs(), byClaude = args === aiArgs;
-  $("args").hidden = !args.length;
-  if (fresh) $("args").open = false; // collapsed by default, and again for each new text
-  $("argsN").textContent = args.length === 1 ? "1 point" : args.length + " points";
+  $("argsGrp").hidden = !args.length;
   $("argList").innerHTML = args.map((a) => `<li><b>${esc(a.summary)}</b>${a.support ? `<span class="why">Why: ${esc(a.support)}</span>` : ""}</li>`).join("");
   $("argSrc").textContent = !args.length ? "" : byClaude ? "Summarized by Claude from the whole text." :
-    "Picked from the text by rule: sentences where the writer argues a point." + (inViewer() && !aiOff ? " Claude’s summaries replace these once it has read the text." : "");
+    "Picked from the text by rule: sentences where the writer argues a point." + (inViewer() && !aiOff ? " Summarize with Claude to have these written up in its own words." : "");
+  drawSumm();
 }
 const aiSame = [];
 // Claude's 1–5 rating of each link's subject, for the text it read (aiFor); it moves scores by up to ±12.
@@ -468,8 +479,7 @@ function thumbHtml(it) {
 function render() {
   const value = src.value;
   ruleArgs = LinkCore.argumentsOf(value);
-  drawArgs(value !== argsText); // re-collapsed only when the text itself changes, not on a re-rank or unmerge
-  argsText = value;
+  drawArgs();
   // Fill in what older marks teach, now that their links are here to look at.
   // (Only then is the text read twice.)
   let pre = null;
@@ -520,7 +530,7 @@ function drawList(animate) {
     }
     const label = sec === "vendor" ? "vendor-market " : sec === "promo" ? "newsletter or self-promotion " : "";
     const chips = [];
-    if (it.removed.length) chips.push(`<span class="chip g" title="${esc(it.removed.join(", "))}">removed ${esc(it.removed.slice(0, 2).join(", "))}${it.removed.length > 2 ? " +" + (it.removed.length - 2) : ""}</span>`);
+    if (it.removed.length) chips.push(`<span class="chip g" title="${esc("Removed: " + it.removed.join(", "))}">${it.removed.length === 1 ? "1 tracker removed" : it.removed.length + " trackers removed"}</span>`);
     if (it.alts.length) chips.push(dupsChip(it, i));
     if (it.headingNote) chips.push(`<span class="chip" title="This link is a heading. Its description comes from the smaller text directly under it.">note under heading</span>`);
     if (it.unwrapped) chips.push(`<span class="chip g">redirect unwrapped</span>`);
@@ -534,11 +544,10 @@ function drawList(animate) {
       <a class="ttl" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer" title="${esc("Link text: " + it.textTitle)}">${food ? `<span class="food" role="img" aria-label="About food" title="About food or drink, a place that serves it, or food rules. Marked because most of this text is about other things.">🥪</span> ` : ""}${esc(displayTitle(it))}</a>
       <span class="sc" title="${esc("Interest score out of 100" + (it.learned ? " (" + (it.learned > 0 ? "+" : "") + it.learned + " from your marks)" : "") + (it.subjectAi ? " (" + (it.subjectAi > 0 ? "+" : "") + it.subjectAi + " from Claude’s rating of its subject)" : ""))}">${it.score}</span>
       ${thumbHtml(it)}
-      <p class="dest"${it.citation && it.citation.kind !== "intext" && it.citation.text ? ` title="${esc(it.citation.text)}"` : ""}><b>Goes to</b> ${esc(it.destination)}</p>
-      ${descShown(it) ? `<p class="ctx" title="${esc(descShown(it))}">${esc(descShown(it))}</p>` : ""}
+      <p class="dest" title="${esc([it.destination, descShown(it), it.citation && it.citation.kind !== "intext" ? it.citation.text : ""].filter(Boolean).join("\n\n"))}"><b>Goes to</b> ${esc(it.destination)}${descShown(it) ? ` <span class="ctx">${esc(descShown(it))}</span>` : ""}</p>
       <div class="meta"><span class="url">${esc(shortUrl(it.url))}</span><span class="whys">${chips.join(" ")}</span>
-        <span class="acts"><button type="button" class="copyu" data-i="${i}" aria-label="Copy ${label}link ${n}">Copy link</button>
-        <span class="vote" role="group" aria-label="Was ${label}link ${n} of interest?"><button type="button" class="yes" data-vote="yes" data-i="${i}" aria-pressed="${v === "yes"}">Interesting</button><button type="button" class="no" data-vote="no" data-i="${i}" aria-pressed="${v === "no"}">Not for me</button></span></span></div>
+        <span class="acts"><button type="button" class="copyu" data-i="${i}" aria-label="Copy ${label}link ${n}" title="Copy the clean link">Copy</button>
+        <span class="vote" role="group" aria-label="Was ${label}link ${n} of interest?"><button type="button" class="yes" data-vote="yes" data-i="${i}" aria-pressed="${v === "yes"}" aria-label="Interesting" title="Interesting">★</button><button type="button" class="no" data-vote="no" data-i="${i}" aria-pressed="${v === "no"}" aria-label="Not for me" title="Not for me">✕</button></span></span></div>
       ${dupsList(it, i)}
     </li>`;
     html[sec] += entry;
@@ -601,7 +610,7 @@ Also list the arguments the text itself makes: points the writer argues for or a
 Also report the other information in the text that the arguments and the link titles don't cover: news, announcements, facts, dates and deadlines, logistics, numbers, names, requests and questions put to the reader. Leave out link descriptions, the arguments, greetings and sign-offs, ads, sponsored sections and email boilerplate. One short item each, in your own words, keeping every date, time, place, amount and name exactly; give the section heading it falls under when the text has one. Keep them in order, at most 15. If there is nothing else, return an empty list.
 Reply with only JSON: {"other_info":[{"summary":"The office is closed Dec 24 through Jan 1","heading":"Office notes"}],"arguments":[{"summary":"Small teams adopt Kubernetes too early and pay for it in upkeep","why":"The operating cost only pays off past a few dozen services"}],"titles":[{"id":1,"title":"Postmortem of last week's checkout outage","subject":5},{"id":2,"title":"Checkout outage write-up","subject":5,"same_as":1}]} with one title entry for every link id (an empty list when there are no links).`;
 function setAi(msg, busyState) { const n = $("aiNote"); n.textContent = msg; n.classList.toggle("busy", !!busyState); }
-function noteStale() { if (inViewer() && !aiOff) { $("aiBtn").hidden = false; setAi("The text changed. Update summaries to have Claude sum up the arguments and describe the links again."); } }
+function noteStale() { if (inViewer() && !aiOff) { $("aiBtn").hidden = false; setAi("The text changed. Summarize with Claude again to update the titles, arguments and other information."); } }
 let aiCtl = null;
 async function writeTitles() {
   if (!inViewer() || aiOff || !src.value.trim()) return;
@@ -651,7 +660,7 @@ async function writeTitles() {
     if (e && e.code === "cancelled") return;
     const hide = ["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"];
     if (e && hide.includes(e.code)) { aiOff = true; $("aiBtn").hidden = true; setAi("Titles describe each link from the text around it (Claude wasn’t allowed)."); return; }
-    setAi(e && e.code === "rate_limited" ? "Claude is busy. Try Update summaries again in a minute." : "Claude couldn’t write titles this time, so each title describes the link from the text around it.");
+    setAi(e && e.code === "rate_limited" ? "Claude is busy. Try Summarize with Claude again in a minute." : "Claude couldn’t write titles this time, so each title describes the link from the text around it.");
   } finally {
     if (ctl === aiCtl) { $("aiBtn").disabled = false; aiCtl = null; }
   }
@@ -682,11 +691,10 @@ src.addEventListener("paste", (e) => {
   src.setRangeText(text, a, b, "end");
   render();
   try { localStorage.setItem(KEY, src.value); } catch (_) {}
-  writeTitles();
 });
 src.addEventListener("paste", (e) => {
-  // Plain-text pastes: describe the links once the pasted text is in the box.
-  if (!e.defaultPrevented) setTimeout(() => { render(); writeTitles(); }, 0);
+  // Plain-text pastes: list the links once the pasted text is in the box (Claude only when asked).
+  if (!e.defaultPrevented) setTimeout(() => { render(); }, 0);
 });
 // ---- files: PDF through pdf.js (loaded on first use), text/HTML read directly
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
@@ -876,7 +884,6 @@ async function openFile(file) {
     src.value = r.text;
     render();
     try { localStorage.setItem(KEY, src.value); } catch (_) {}
-    writeTitles();
     setStatus("Read " + r.note + ". " + plural(items.length, "link") + " found." +
       (r.conf !== undefined && r.conf < 75 ? " Some text was hard to read, so check the addresses for misread characters." : ""), "ok");
   } catch (e) {
@@ -897,7 +904,7 @@ panel.addEventListener("drop", (e) => {
 });
 
 $("clear").addEventListener("click", () => { setStatus(""); if (aiCtl) aiCtl.abort(); setAi(""); src.value = ""; schedule(); src.focus(); });
-$("sample").addEventListener("click", () => { setStatus(""); src.value = SAMPLE; render(); try { localStorage.setItem(KEY, src.value); } catch (_) {} writeTitles(); });
+$("sample").addEventListener("click", () => { setStatus(""); src.value = SAMPLE; render(); try { localStorage.setItem(KEY, src.value); } catch (_) {} });
 $("aiBtn").addEventListener("click", () => writeTitles());
 const URL_KEY = "link-condenser-show-urls";
 function setShowUrls(on) {
@@ -980,7 +987,8 @@ try { showUrls = localStorage.getItem(URL_KEY) === "1"; } catch (_) {}
 setShowUrls(showUrls);
 render();
 probePreviews();
-writeTitles(); // once at load; the same text replays Claude's cached answer instead of asking again
+// Claude's summaries only come when asked: "Summarize with Claude" (shown in the Claude viewer).
+if (inViewer()) $("aiBtn").hidden = false;
 }
 </script>
 <button type="button" class="totop" id="toTop" hidden aria-label="Scroll to top"><span aria-hidden="true">↑</span><span class="lbl" aria-hidden="true">Top</span></button>
