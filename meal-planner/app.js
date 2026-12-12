@@ -14,6 +14,7 @@
     overrides: {},     // itemId -> { price, label, size }
     custom: [],        // user-added catalog items
     checked: new Set(),
+    hasFile: new Set(), // recipe ids whose original file is saved in the planner
     includeOptional: true,
     catalog: [],
     match: null,
@@ -305,6 +306,7 @@
         const recipe = { id, filename: f.name, size: f.size, addedAt: Date.now(), title: parsed.title, pdfTitle: parsed.pdfTitle, servings: parsed.servings, ingredients: parsed.ingredients, text: parsed.text, ocr: read.ocr, author: parsed.author || null, temp: parsed.temp || null, tempHow: parsed.tempHow || 'none' };
         if (path) { recipe.sourcePath = path; recipe.sourceFolder = folder; }
         await S.put('files', { id, blob: new Blob([buf], { type: fileType(f) }) });
+        state.hasFile.add(id);
         await S.put('recipes', recipe);
         state.recipes.push(recipe);
         ok++;
@@ -485,6 +487,7 @@
         if (!m || !ids.has(m[1])) continue;
         const f = await h.getFile();
         await S.put('files', { id: m[1], blob: new Blob([await f.arrayBuffer()], { type: typeForName(n) }) });
+        state.hasFile.add(m[1]);
         files++;
       }
     } catch (e) { /* no originals folder: recipes and settings still come back */ }
@@ -567,8 +570,8 @@
     for (const r of state.recipes) if (r.sourceFolder === h.name && skippedDirs.some((d) => (r.sourcePath || '').startsWith(d))) found.add(r.sourcePath);
     await flagMissing(h.name, found);
     await importFiles(items, { fromFolder: h.name });
-    const missing = state.recipes.filter((r) => r.sourceFolder === h.name && r.missing).length;
-    if (missing) $('#uploadStatus').insertAdjacentHTML('beforeend', ` <span class="warn">${missing} recipe${missing === 1 ? '' : 's'} no longer in the folder (marked on the cards).</span>`);
+    const missing = state.recipes.filter((r) => r.sourceFolder === h.name && r.missing && !state.hasFile.has(r.id)).length;
+    if (missing) $('#uploadStatus').insertAdjacentHTML('beforeend', ` <span class="warn">${missing} recipe${missing === 1 ? '' : 's'} no longer in the folder, and the planner has no saved copy of the original (marked on the cards).</span>`);
     if (skipped.length) $('#uploadStatus').insertAdjacentHTML('beforeend', ` <span class="warn">Skipped ${skipped.length} item${skipped.length === 1 ? '' : 's'} the browser couldn't read: ${esc(skipped.slice(0, 5).join('; '))}${skipped.length > 5 ? ` and ${skipped.length - 5} more` : ''}.</span>`);
   }
 
@@ -720,7 +723,7 @@
         ${(r.tags || []).length ? `<div class="tags">${r.tags.map((t) => `<button type="button" class="tag ${tokens.some((k) => P.fold(t).split(/[^a-z0-9]+/).some((w) => w.startsWith(k))) ? 'hit' : ''}" data-tagfilter="${esc(t)}" title="Show recipes tagged ${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
         <div class="meta"><span class="price" title="Estimated cost of what you'd need to buy for this recipe alone, not counting items you have at home">${money(f.price)}</span>${f.perServing != null ? ` · ${money(f.perServing)}/serving` : ''}${r.servings ? ` · serves ${r.servings}` : ''} · ${ings.length} ingredients</div>
         <div class="meta">${f.temp ? `<span class="pill ${f.temp}" title="${r.tempHow === 'guessed' ? 'Guessed from the recipe name' : 'From the recipe text'}">${TEMP_LABEL[f.temp]}${r.tempHow === 'guessed' ? '?' : ''}</span> ` : '<span class="pill" title="The recipe doesn\'t say">Temp not specified</span> '}${pct == null ? '<span class="small">no produce</span>' : `<span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span> <span class="small" title="Share of this recipe's produce, by volume, that's in season in Texas now. In season: ${esc(f.seasonalNames.join(', ') || 'none')}">${pct}% in season</span>`}</div>
-        ${unmatched || r.missing || !ings.length || r.ocr ? `<div class="meta">${unmatched ? `<span class="warn">${unmatched} need a store item</span>` : ''}${r.missing ? ` <span class="warn" title="${esc(r.sourceFolder + '/' + r.sourcePath)}">file missing from folder</span>` : ''}${!ings.length ? ' <span class="warn">no ingredients yet</span>' : r.ocr ? ' <span class="small">read from a scan, check it</span>' : ''}</div>` : ''}
+        ${unmatched || (r.missing && !state.hasFile.has(r.id)) || !ings.length || r.ocr ? `<div class="meta">${unmatched ? `<span class="warn">${unmatched} need a store item</span>` : ''}${r.missing && !state.hasFile.has(r.id) ? ` <span class="warn" title="${esc(r.sourceFolder + '/' + r.sourcePath)}: no longer in the folder, and no copy is saved in the planner">original file missing</span>` : ''}${!ings.length ? ' <span class="warn">no ingredients yet</span>' : r.ocr ? ' <span class="small">read from a scan, check it</span>' : ''}</div>` : ''}
         <div class="actions">
           ${planned ? `<button class="btn small" data-unplan="${r.id}">✓ In plan, remove</button>` : `<button class="btn small primary" data-plan="${r.id}">Add to plan</button>`}
           <button class="btn small" data-open="${r.id}">Review</button>
@@ -1765,7 +1768,7 @@
       return;
     }
     clearTimeout(deleteArmed); deleteArmed = null; btn.textContent = 'Delete recipe';
-    await S.del('recipes', r.id); await S.del('files', r.id);
+    await S.del('recipes', r.id); await S.del('files', r.id); state.hasFile.delete(r.id);
     state.recipes = state.recipes.filter((x) => x.id !== r.id);
     state.plan = state.plan.filter((p) => p.recipeId !== r.id);
     await savePrefs();
@@ -1828,6 +1831,7 @@
       state.overrides = await S.getKV('overrides', {});
       state.custom = await S.getKV('custom', []);
       state.checked = new Set(await S.getKV('checked', []));
+      state.hasFile = new Set(await S.keys('files'));
       state.includeOptional = await S.getKV('includeOptional', true);
     } catch (e) {
       $('#uploadStatus').innerHTML = '<span class="warn">This browser blocked local storage, so nothing you do here will be saved.</span>';
