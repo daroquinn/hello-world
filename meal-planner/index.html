@@ -38,6 +38,16 @@
           <button id="forgetFolder" class="btn ghost" hidden>Unlink folder</button>
         </div>
       </div>
+      <div class="folderbar backupbar">
+        <p id="cbInfo"></p>
+        <div class="toolbar">
+          <button id="cbPick" class="btn" hidden>Choose backup folder</button>
+          <button id="cbNow" class="btn primary" hidden>Back up now</button>
+          <button id="cbRestore" class="btn" hidden>Restore from backup</button>
+          <button id="cbForget" class="btn ghost" hidden>Stop backing up</button>
+        </div>
+      </div>
+      <div id="cbStatus" class="status" aria-live="polite"></div>
       <div id="uploadStatus" class="status" aria-live="polite"></div>
       <div class="searchbar">
         <input type="search" id="search" placeholder="Search titles and tags… (e.g. tofu, pasta, Christmas)" autocomplete="off">

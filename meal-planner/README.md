@@ -9,7 +9,15 @@ You need an internet connection the first time you upload, because the PDF reade
 
 You can also turn on GitHub Pages for this repo and open `…/meal-planner/` from anywhere.
 
-Your recipes, plan and price edits are saved **in that browser only** (IndexedDB). Use *Prices & pantry → Back up data* to save a copy or move it to another computer. The backup holds the parsed recipes and settings, not the PDFs.
+Your recipes, plan and price edits are saved **in that browser only** (IndexedDB).
+
+### Cloud backup
+On the Recipes tab, **Choose backup folder** and pick a folder inside Google Drive, OneDrive, Dropbox or iCloud Drive on your computer (their desktop apps sync it to the cloud). The app then keeps a full backup there automatically: 15 seconds after any change, when you switch away from the app, and when you open it. **Back up now** runs one straight away. The folder holds:
+- `meal-planner-backup.json`: every recipe (ingredients, your edits, tags, author and so on) plus your plan, pantry, price edits and your own items
+- `originals/`: each recipe's original PDF or screenshot, named `<title>--<id>.pdf`
+- `snapshots/`: one dated copy of the backup per day, with the last 14 kept
+
+On another computer, or after clearing the browser, **Restore from backup** (click twice) brings everything back, including the original files. Recipes deleted from the app stay in `originals/`. Needs Vivaldi, Chrome or Edge with the downloaded app; the hosted page offers only the copy-and-paste backup. Use *Prices & pantry → Back up data* to save a copy or move it to another computer. The backup holds the parsed recipes and settings, not the PDFs.
 
 ## What it does
 

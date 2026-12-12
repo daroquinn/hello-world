@@ -316,6 +316,177 @@
   // Vivaldi, Chrome and Edge can remember a folder (File System Access API).
   // Other browsers, and pages shown inside another page, fall back to a one-off folder import.
   const canRememberFolder = 'showDirectoryPicker' in window && window.self === window.top;
+
+  // ---------- Cloud backup ----------
+  // Writes a full backup into a folder you choose, normally inside Google Drive, OneDrive,
+  // Dropbox or iCloud Drive on this computer, whose app then uploads it to the cloud:
+  //   meal-planner-backup.json        recipes (with edits and tags) and all settings
+  //   originals/<title>--<id>.pdf|png  each recipe's original file
+  //   snapshots/meal-planner-backup-YYYY-MM-DD.json   one per day, the last 14 kept
+  // It runs 15 s after any change, when you switch away from the app, and when you open it.
+  const BACKUP_FILE = 'meal-planner-backup.json';
+  const KEEP_SNAPSHOTS = 14;
+  const BACKUP_DELAY = 15000;
+  let backupFolder = null, backupNeedsPermission = false, backupTimer = null, backupRunning = false, backupAgain = false, lastBackup = 0;
+  const backupSafe = (s) => String(s || 'recipe').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'recipe';
+  const fileExt = (type, filename) => {
+    const m = /\.(pdf|png|jpe?g|webp)$/i.exec(filename || '');
+    if (m) return m[0].toLowerCase();
+    return { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' }[type] || '.pdf';
+  };
+  const typeForName = (n) => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[(/\.([a-z]+)$/i.exec(n) || [])[1]?.toLowerCase()] || 'application/pdf');
+  const ORIGINAL_RE = /--([A-Za-z0-9_]+)\.(pdf|png|jpe?g|webp)$/i;
+  function backupData() {
+    return { app: 'meal-planner', version: 2, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, checked: [...state.checked], includeOptional: state.includeOptional };
+  }
+  async function writeFileTo(dir, name, data) {
+    const fh = await dir.getFileHandle(name, { create: true });
+    const w = await fh.createWritable();
+    await w.write(data);
+    await w.close();
+  }
+  async function backupAllowed(interactive) {
+    try {
+      let p = await backupFolder.queryPermission({ mode: 'readwrite' });
+      if (p !== 'granted' && interactive) p = await backupFolder.requestPermission({ mode: 'readwrite' });
+      return p === 'granted';
+    } catch (e) { return false; }
+  }
+  function whenText(t) {
+    if (!t) return 'not yet';
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m} min ago`;
+    const d = new Date(t);
+    return d.toDateString() === new Date().toDateString() ? `today at ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  async function runBackup(interactive = false) {
+    if (!backupFolder) return;
+    if (backupRunning) { backupAgain = true; return; }
+    backupRunning = true;
+    clearTimeout(backupTimer); backupTimer = null;
+    const status = $('#cbStatus');
+    try {
+      if (!(await backupAllowed(interactive))) { backupNeedsPermission = true; return; }
+      backupNeedsPermission = false;
+      if (interactive) status.textContent = 'Backing up…';
+      const json = JSON.stringify(backupData(), null, 1);
+      await writeFileTo(backupFolder, BACKUP_FILE, json);
+      const snaps = await backupFolder.getDirectoryHandle('snapshots', { create: true });
+      const day = new Date().toISOString().slice(0, 10);
+      await writeFileTo(snaps, `meal-planner-backup-${day}.json`, json);
+      const old = [];
+      for await (const [n, h] of snaps.entries()) if (h.kind === 'file' && /^meal-planner-backup-\d{4}-\d{2}-\d{2}\.json$/.test(n)) old.push(n);
+      for (const n of old.sort().reverse().slice(KEEP_SNAPSHOTS)) await snaps.removeEntry(n);
+      // Original files: copy any that are new or changed (named "<title>--<id>.pdf").
+      const orig = await backupFolder.getDirectoryHandle('originals', { create: true });
+      const have = new Map();
+      for await (const [n, h] of orig.entries()) { const m = h.kind === 'file' && ORIGINAL_RE.exec(n); if (m) have.set(m[1], { n, h }); }
+      let copied = 0, withFile = 0;
+      for (const r of state.recipes) {
+        const f = await S.get('files', r.id);
+        if (!f) continue;
+        withFile++;
+        const name = `${backupSafe(r.title)}--${r.id}${fileExt(f.blob.type, r.filename)}`;
+        const prev = have.get(r.id);
+        if (prev && prev.n === name && (await prev.h.getFile()).size === f.blob.size) continue;
+        if (prev && prev.n !== name) await orig.removeEntry(prev.n); // recipe was renamed
+        await writeFileTo(orig, name, f.blob);
+        copied++;
+      }
+      lastBackup = Date.now();
+      await S.setKV('lastBackup', lastBackup);
+      status.textContent = interactive || copied
+        ? `Backed up ${state.recipes.length} recipe${state.recipes.length === 1 ? '' : 's'} and ${withFile} original file${withFile === 1 ? '' : 's'}${copied ? ` (${copied} new or changed)` : ''} to “${backupFolder.name}”.`
+        : status.textContent;
+    } catch (e) {
+      console.error(e);
+      status.innerHTML = `<span class="warn">Couldn’t back up to “${esc(backupFolder.name)}”${e && e.message ? ` (${esc(e.message)})` : ''}. If the folder was moved, or its drive or cloud app isn’t available, click <em>Change folder</em> and choose it again.</span>`;
+    } finally {
+      backupRunning = false;
+      renderBackupBar();
+      if (backupAgain) { backupAgain = false; scheduleBackup(); }
+    }
+  }
+  function scheduleBackup() {
+    if (!backupFolder || backupNeedsPermission) return;
+    clearTimeout(backupTimer);
+    backupTimer = setTimeout(() => runBackup(false), BACKUP_DELAY);
+  }
+  // Every save schedules a backup, except the app's own bookkeeping.
+  S.onWrite = (store, val) => {
+    if (store === 'kv' && val && ['lastBackup', 'backupHandle', 'folderHandle', 'titlesFromFilenames'].includes(val.key)) return;
+    scheduleBackup();
+  };
+  // Leaving the app (switching tabs or windows, closing it) backs up right away if anything is waiting.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && backupTimer) runBackup(false); });
+
+  function renderBackupBar() {
+    const info = $('#cbInfo');
+    ['cbPick', 'cbNow', 'cbRestore', 'cbForget'].forEach((id) => { $('#' + id).hidden = !canRememberFolder; });
+    if (!canRememberFolder) {
+      info.innerHTML = '<strong>Cloud backup</strong> to a synced folder works in the downloaded app (Vivaldi, Chrome or Edge). Here, use <em>Back up data</em> on Prices &amp; pantry.';
+      return;
+    }
+    $('#cbPick').textContent = backupFolder ? 'Change folder' : 'Choose backup folder';
+    $('#cbNow').hidden = !backupFolder;
+    $('#cbNow').textContent = backupNeedsPermission ? 'Reconnect backup' : 'Back up now';
+    $('#cbForget').hidden = !backupFolder;
+    if (!backupFolder) {
+      info.innerHTML = '<strong>Cloud backup:</strong> off. Choose a folder inside Google Drive, OneDrive, Dropbox or iCloud Drive on this computer. The app saves every recipe, its original file and your settings there, and that service uploads them.';
+    } else if (backupNeedsPermission) {
+      info.innerHTML = `<strong>Cloud backup:</strong> “${esc(backupFolder.name)}”. <span class="warn">Click <em>Reconnect backup</em> to let the app save there again.</span>`;
+    } else {
+      info.innerHTML = `<strong>Cloud backup:</strong> “${esc(backupFolder.name)}”, automatic. Last backup ${esc(whenText(lastBackup))}${backupRunning ? ' (backing up now…)' : ''}.`;
+    }
+  }
+  setInterval(() => { if (backupFolder) renderBackupBar(); }, 60000); // keep "N min ago" current
+
+  async function pickBackupFolder() {
+    try {
+      const h = await window.showDirectoryPicker({ mode: 'readwrite', id: 'meal-planner-backup' });
+      backupFolder = h; backupNeedsPermission = false;
+      try { await S.setKV('backupHandle', h); } catch (e) { /* can't be remembered here; still back up now */ }
+      await runBackup(true);
+    } catch (e) {
+      if (e.name !== 'AbortError') $('#cbStatus').innerHTML = `<span class="warn">Couldn’t use that folder: ${esc(e.message)}</span>`;
+    }
+  }
+
+  // Bring back recipes, their original files and settings from a backup folder.
+  async function restoreFromFolder(dir) {
+    const status = $('#cbStatus');
+    let data;
+    try {
+      const fh = await dir.getFileHandle(BACKUP_FILE);
+      data = JSON.parse(await (await fh.getFile()).text());
+      if (!Array.isArray(data.recipes)) throw new Error('it isn’t a Meal Planner backup');
+    } catch (e) {
+      status.innerHTML = `<span class="warn">No backup found in “${esc(dir.name)}” (${esc(e.name === 'NotFoundError' ? `there’s no ${BACKUP_FILE}` : e.message)}). Choose the folder that holds ${BACKUP_FILE}.</span>`;
+      return;
+    }
+    status.textContent = `Restoring ${data.recipes.length} recipes…`;
+    const ids = new Set(data.recipes.map((r) => r.id));
+    let files = 0;
+    try {
+      const orig = await dir.getDirectoryHandle('originals');
+      for await (const [n, h] of orig.entries()) {
+        const m = h.kind === 'file' && ORIGINAL_RE.exec(n);
+        if (!m || !ids.has(m[1])) continue;
+        const f = await h.getFile();
+        await S.put('files', { id: m[1], blob: new Blob([await f.arrayBuffer()], { type: typeForName(n) }) });
+        files++;
+      }
+    } catch (e) { /* no originals folder: recipes and settings still come back */ }
+    for (const r of data.recipes) await S.put('recipes', r);
+    state.recipes = await S.all('recipes');
+    state.plan = data.plan || []; state.pantry = new Set(data.pantry || []); state.overrides = data.overrides || {}; state.custom = data.custom || [];
+    if (Array.isArray(data.checked)) state.checked = new Set(data.checked);
+    if (typeof data.includeOptional === 'boolean') state.includeOptional = data.includeOptional;
+    factsCache.clear();
+    rebuildCatalog(); await savePrefs(); renderAll();
+    status.textContent = `Restored ${data.recipes.length} recipe${data.recipes.length === 1 ? '' : 's'}, ${files} original file${files === 1 ? '' : 's'} and your settings from “${dir.name}” (backup from ${new Date(data.exportedAt).toLocaleString()}).`;
+  }
   let folderNeedsPermission = false;
 
   // Folders to leave alone: hidden folders, and the system folders Windows puts on
@@ -1298,6 +1469,30 @@
       $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(h.name, err)}</span>`;
     }
   });
+  $('#cbPick').addEventListener('click', pickBackupFolder);
+  $('#cbNow').addEventListener('click', () => runBackup(true));
+  $('#cbForget').addEventListener('click', async () => {
+    backupFolder = null; backupNeedsPermission = false; clearTimeout(backupTimer);
+    try { await S.setKV('backupHandle', null); } catch (e) { /* ignore */ }
+    renderBackupBar();
+    $('#cbStatus').textContent = 'Automatic backup is off. Files already in the folder are left as they are.';
+  });
+  $('#cbRestore').addEventListener('click', async () => {
+    const btn = $('#cbRestore');
+    if (btn.dataset.armed !== '1') {
+      btn.dataset.armed = '1'; btn.textContent = 'Click again to restore';
+      $('#cbStatus').textContent = 'Restoring brings back every recipe, original file and setting in the backup. Recipes already here with the same ID are replaced; others are kept.';
+      setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Restore from backup'; }, 5000);
+      return;
+    }
+    btn.dataset.armed = ''; btn.textContent = 'Restore from backup';
+    let dir = backupFolder;
+    try {
+      if (dir) { let p = await dir.queryPermission({ mode: 'read' }); if (p !== 'granted') p = await dir.requestPermission({ mode: 'read' }); if (p !== 'granted') dir = null; }
+      if (!dir) dir = await window.showDirectoryPicker({ mode: 'read', id: 'meal-planner-backup' });
+    } catch (e) { if (e.name !== 'AbortError') $('#cbStatus').innerHTML = `<span class="warn">Couldn’t open that folder: ${esc(e.message)}</span>`; return; }
+    await restoreFromFolder(dir);
+  });
   $('#scanFolder').addEventListener('click', () => scanFolder(true).catch((err) => {
     console.error(err);
     $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(state.folder ? state.folder.name : 'the folder', err)}</span>`;
@@ -1655,6 +1850,9 @@
     } catch (e) { /* storage blocked; titles stay as they are */ }
     $('#includeOptional').checked = state.includeOptional;
     if (canRememberFolder) { try { state.folder = await S.getKV('folderHandle', null); } catch (e) { state.folder = null; } }
+    if (canRememberFolder) {
+      try { backupFolder = await S.getKV('backupHandle', null); lastBackup = await S.getKV('lastBackup', 0); } catch (e) { backupFolder = null; }
+    }
     rebuildCatalog();
     let tab = 'recipes';
     try { tab = localStorage.getItem('mp-tab') || tab; } catch (e) { /* ignore */ }
@@ -1664,6 +1862,10 @@
     switchTab(tab);
     renderSeasonNow();
     renderAll();
+    renderBackupBar();
+    if (backupFolder) { // back up on opening if allowed; otherwise show Reconnect
+      backupAllowed(false).then((ok) => { backupNeedsPermission = !ok; renderBackupBar(); if (ok && Date.now() - lastBackup > 60 * 60 * 1000) runBackup(false); });
+    }
     renderFolderBar();
     if (state.folder) scanFolder(false).catch((err) => { $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(state.folder.name, err)}</span>`; }); // checks right away if allowed, otherwise shows Reconnect
   })();

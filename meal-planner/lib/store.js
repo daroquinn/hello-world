@@ -30,8 +30,9 @@
   const api = {
     all: (store) => tx(store, 'readonly', (s) => s.getAll()),
     get: (store, key) => tx(store, 'readonly', (s) => s.get(key)),
-    put: (store, val) => tx(store, 'readwrite', (s) => s.put(val)),
-    del: (store, key) => tx(store, 'readwrite', (s) => s.delete(key)),
+    // onWrite (set by the app) hears about every save, so it can schedule a cloud backup.
+    put: async (store, val) => { const r = await tx(store, 'readwrite', (s) => s.put(val)); if (api.onWrite) api.onWrite(store, val); return r; },
+    del: async (store, key) => { const r = await tx(store, 'readwrite', (s) => s.delete(key)); if (api.onWrite) api.onWrite(store, { key }); return r; },
     clear: (store) => tx(store, 'readwrite', (s) => s.clear()),
     async getKV(key, fallback) { const r = await api.get('kv', key); return r ? r.value : fallback; },
     setKV: (key, value) => api.put('kv', { key, value }),
