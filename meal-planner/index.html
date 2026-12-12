@@ -21,6 +21,15 @@
     </nav>
   </header>
 
+  <div id="frameNote" class="frame-note" role="note" hidden>
+    <div>
+      <strong>You’re using the planner inside the Claude app (or another page).</strong>
+      Here it can’t read screenshots or scanned PDFs, link a recipes folder, back up to Google Drive, open originals in their own window, or print.
+      For all of that, open <em>index.html</em> from the Meal Planner zip in Vivaldi: double-click it, or drag it into a Vivaldi window.
+      The two copies keep separate recipe lists. To move recipes across, use <em>Back up data</em> here, then <em>Restore backup</em> there.
+    </div>
+    <button type="button" class="btn small ghost" id="frameNoteClose" aria-label="Hide this note">Hide</button>
+  </div>
   <main>
     <!-- RECIPES -->
     <section id="tab-recipes" class="tab active">

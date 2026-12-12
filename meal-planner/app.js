@@ -119,6 +119,16 @@
     maxPages: 6,
   };
   const canOcr = window.self === window.top;
+  // Running inside another app's window (e.g. the hosted link in the Claude app): say which
+  // features are off and how to get them, and that each copy keeps its own recipes.
+  if (window.self !== window.top) {
+    let hidden = false;
+    try { hidden = localStorage.getItem('mp-frame-note') === 'hidden'; } catch (e) { /* ignore */ }
+    const note = document.getElementById('frameNote');
+    if (note && !hidden) note.hidden = false;
+    const close = document.getElementById('frameNoteClose');
+    if (close) close.addEventListener('click', () => { note.hidden = true; try { localStorage.setItem('mp-frame-note', 'hidden'); } catch (e) { /* ignore */ } });
+  }
   let ocrWorkerP = null;
   function loadScript(src) {
     return new Promise((resolve, reject) => {
@@ -232,7 +242,7 @@
   // Read any supported file: PDFs use their text (or OCR if scanned); images always use OCR.
   async function readFile(buf, name, type, status) {
     if (!/^image\//.test(type)) return readPdf(buf, name, status);
-    if (!canOcr) return { lines: [], ocr: false, why: 'screenshots need text recognition, which only works in the downloaded app' };
+    if (!canOcr) return { lines: [], ocr: false, why: 'screenshots need text recognition, which is blocked when the planner runs inside the Claude app or another page. To read it, open index.html from the Meal Planner zip in Vivaldi (double-click it, or drag it into a Vivaldi window).' };
     try {
       const lines = await ocrImage(new Blob([buf], { type }), () => status(`Reading ${name} with text recognition. This takes a few seconds…`));
       return { lines, ocr: true, why: lines.length ? null : 'no readable text in this image' };
@@ -248,7 +258,7 @@
     const doc = await pdfjs.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
     let lines = await window.MP_PDF.extractLines(doc);
     if (lines.length) return { lines, ocr: false };
-    if (!canOcr) return { lines: [], ocr: false, why: 'it\'s a scanned image; open the downloaded app to read it' };
+    if (!canOcr) return { lines: [], ocr: false, why: 'it\'s a scanned image, and text recognition is blocked when the planner runs inside the Claude app or another page. To read it, open index.html from the Meal Planner zip in Vivaldi (double-click it, or drag it into a Vivaldi window).' };
     try {
       lines = await ocrLines(doc, (p, n) => status(`Reading ${name} as a scanned image, page ${p} of ${n}. This takes a few seconds per page…`));
     } catch (e) {
@@ -425,7 +435,7 @@
     const info = $('#cbInfo');
     ['cbPick', 'cbNow', 'cbRestore', 'cbForget'].forEach((id) => { $('#' + id).hidden = !canRememberFolder; });
     if (!canRememberFolder) {
-      info.innerHTML = '<strong>Cloud backup</strong> to a synced folder works in the downloaded app (Vivaldi, Chrome or Edge). Here, use <em>Back up data</em> on Prices &amp; pantry.';
+      info.innerHTML = '<strong>Cloud backup</strong> isn’t available inside the Claude app or another page. Open index.html from the Meal Planner zip in Vivaldi to use it. Here, use <em>Back up data</em> on Prices &amp; pantry.';
       return;
     }
     $('#cbPick').textContent = backupFolder ? 'Change folder' : 'Choose backup folder';
@@ -572,7 +582,7 @@
     $('#forgetFolder').hidden = !canRememberFolder || !h;
     if (!canRememberFolder) {
       info.innerHTML = window.self !== window.top
-        ? 'To link a recipes folder, download the app and open it in Vivaldi, Chrome or Edge. Here you can import a folder\'s PDFs and screenshots one time.'
+        ? 'Linking a recipes folder isn’t available inside the Claude app or another page; open index.html from the Meal Planner zip in Vivaldi for that. Here you can import a folder\'s PDFs and screenshots one time.'
         : 'This browser can\'t remember a folder. Use <em>Import a folder</em> to add every PDF and screenshot in one.';
     } else if (!h) {
       info.innerHTML = 'Link the folder where you keep recipe PDFs and screenshots. New files you save there are added when you open the app.';
@@ -1711,7 +1721,7 @@
     $('#dViewPdf').textContent = 'Hide original';
     box.innerHTML = `<p class="hint">${window.self === window.top
       ? 'Your browser blocked the new window, so the original is shown below. Allow pop-ups for this page to open it in its own window next time.'
-      : 'This hosted page can\'t open new windows, so the original is shown below. The downloaded app opens it in its own window.'}</p><div id="dPdfPages" class="pdf-box"></div>`;
+      : 'The planner is running inside the Claude app or another page, which can\'t open new windows, so the original is shown below. Opened directly in Vivaldi, it opens in its own window.'}</p><div id="dPdfPages" class="pdf-box"></div>`;
     try { await drawOriginal(f, document, $('#dPdfPages'), 1.5); }
     catch (e) { box.insertAdjacentHTML('beforeend', '<p class="warn">This PDF couldn\'t be displayed. The PDF reader needs an internet connection.</p>'); }
   });
