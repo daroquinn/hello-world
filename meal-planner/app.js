@@ -1807,10 +1807,34 @@
     setTimeout(() => { $('#copyBackup').textContent = 'Copy backup'; }, 2500);
   });
   $('#closeBackup').addEventListener('click', () => { $('#backupBox').hidden = true; });
+  // A tag file adds tags to recipes you already have and changes nothing else:
+  //   { "app": "meal-planner", "kind": "tags", "tags": [ { "id": "...", "filename": "...", "tags": ["Sichuan", "Chinese"] } ] }
+  // Recipes are found by id, or by file name when the id isn't here. Existing tags are kept.
+  async function mergeTagFile(data) {
+    const list = Array.isArray(data.tags) ? data.tags : [];
+    const byRecipeId = new Map(state.recipes.map((r) => [r.id, r]));
+    const byFile = new Map(state.recipes.filter((r) => r.filename).map((r) => [r.filename, r]));
+    let changed = 0, added = 0, missing = 0;
+    for (const row of list) {
+      const r = byRecipeId.get(row.id) || (row.filename && byFile.get(row.filename));
+      if (!r) { missing++; continue; }
+      r.tags = r.tags || [];
+      let n = 0;
+      for (const raw of row.tags || []) {
+        const t = cleanTag(raw);
+        if (t && !r.tags.some((x) => P.fold(x) === P.fold(t))) { r.tags.push(t); n++; }
+      }
+      if (n) { added += n; changed++; forgetRecipe(r.id); await S.put('recipes', r); }
+    }
+    renderAll();
+    $('#dataStatus').innerHTML = `Added ${added} tag${added === 1 ? '' : 's'} to ${changed} recipe${changed === 1 ? '' : 's'}.` +
+      (missing ? ` <span class="warn">${missing} recipe${missing === 1 ? ' in the file isn’t' : 's in the file aren’t'} in this planner and ${missing === 1 ? 'was' : 'were'} skipped.</span>` : '');
+  }
   $('#importData').addEventListener('change', async (e) => {
     const file = e.target.files[0]; if (!file) return;
     try {
       const data = JSON.parse(await file.text());
+      if (data && data.kind === 'tags') { await mergeTagFile(data); e.target.value = ''; return; }
       if (!Array.isArray(data.recipes)) throw new Error('not a Meal Planner backup');
       for (const r of data.recipes) { await S.put('recipes', r); }
       state.recipes = await S.all('recipes');
