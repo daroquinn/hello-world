@@ -765,6 +765,7 @@
   function openRecipe(id) {
     openId = id;
     resetPdfView();
+    $('#dRegionNote').textContent = '';
     const rec = state.recipes.find((x) => x.id === id);
     $('#dNote').innerHTML = rec && !rec.ingredients.length
       ? '<span class="warn">No ingredients were read from this file.</span> Type them in below, or use <em>Show original</em> to see it.'
@@ -1422,6 +1423,7 @@
   });
 
   // dialog
+  $('#dRegion').addEventListener('click', suggestRegionTags);
   $('#dTitle').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); const v = e.target.value.trim(); if (v && v !== r.title) { r.title = v; r.titleEdited = true; } await saveOpen(); });
   $('#dServings').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); r.servings = +e.target.value || null; await saveOpen(); });
   $('#dAuthor').addEventListener('change', async (e) => { const r = state.recipes.find((x) => x.id === openId); r.author = e.target.value.trim() || null; r.authorEdited = true; await saveOpen(); });
@@ -1430,6 +1432,30 @@
     $('#dTags').innerHTML = (r.tags || []).map((t, i) => `<span class="tag">${esc(t)}<button type="button" class="x" data-rmtag="${i}" aria-label="Remove tag ${esc(t)}" title="Remove">✕</button></span>`).join('');
     $('#tagSuggestions').innerHTML = allTags().filter((t) => !(r.tags || []).some((x) => P.fold(x) === P.fold(t))).map((t) => `<option value="${esc(t)}"></option>`).join('');
   }
+  // Suggest region tags: reads the recipe here (lib/regions.js) and adds country/region and UN group tags.
+  async function suggestRegionTags() {
+    const r = state.recipes.find((x) => x.id === openId);
+    const note = $('#dRegionNote');
+    if (!r || !window.MP_REGIONS) return;
+    const out = window.MP_REGIONS.analyze(r);
+    const reasons = (list) => list.map((x) => `${esc(x.cuisine)}: ${esc(x.why.slice(0, 3).join(', '))}`).join('; ');
+    if (!out.enough) {
+      note.innerHTML = 'Not enough context to place this recipe: no dish name, cuisine word, single-cuisine source or set of telling ingredients points to one region.' +
+        (out.hints.length ? ` <span class="why">Weak hints only (${reasons(out.hints)}).</span>` : '') + ' You can still add tags by hand.';
+      return;
+    }
+    r.tags = r.tags || [];
+    const added = [];
+    for (const raw of out.tags) {
+      const t = cleanTag(raw);
+      if (t && !r.tags.some((x) => P.fold(x) === P.fold(t))) { r.tags.push(t); added.push(t); }
+    }
+    renderDialogTags(r);
+    if (added.length) await saveOpen();
+    note.innerHTML = (added.length ? `Added ${added.map((t) => `<strong>${esc(t)}</strong>`).join(', ')}.` : `Already tagged ${out.tags.map((t) => `<strong>${esc(t)}</strong>`).join(', ')}.`) +
+      ` <span class="why">Based on ${reasons(out.reasons)}.</span> Remove any you disagree with using ✕.`;
+  }
+
   async function addTagsFromInput() {
     const r = state.recipes.find((x) => x.id === openId);
     const input = $('#dTagInput');

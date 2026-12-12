@@ -170,6 +170,9 @@ th[aria-sort] .th-sort .arrow { opacity: 1; }
 .tag-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
 .tag-label { font-size: .9rem; color: var(--muted); }
 .tag-list { display: contents; }
+.region-row { display: flex; gap: 6px 10px; align-items: baseline; flex-wrap: wrap; margin: -2px 0 8px; }
+.region-row .hint { margin: 0; }
+.region-row .why { color: var(--muted); }
 #dTagInput { flex: 1 1 200px; min-width: 0; font-size: .9rem; padding: 4px 8px; }
 .tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 99px; font: inherit; font-size: .78rem; line-height: 1.6; background: var(--tag-bg); color: var(--tag-ink); border: 1px solid transparent; }
 button.tag { cursor: pointer; }
