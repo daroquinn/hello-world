@@ -5,12 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Meal Planner</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="lib/palette.js"></script>
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <h1>Meal Planner</h1>
-      <p class="sub">Prices are estimates for H-E-B Riverside Dr, Austin. <a href="#" data-tab="prices">Edit them</a>. <span id="seasonNow"></span></p>
+      <div>
+        <h1>Meal Planner</h1>
+        <p class="sub">Prices are estimates for H-E-B Riverside Dr, Austin. <a href="#" data-tab="prices">Edit them</a>. <span id="seasonNow"></span></p>
+      </div>
+      <div class="look">
+        <details class="pal" id="palPick"><summary class="btn" id="palBtn" title="Choose a colourway"><span class="pal-dot" aria-hidden="true"></span>Colours</summary><div class="palgrid" id="palGrid" role="group" aria-label="Colourway"></div></details>
+        <button type="button" class="btn" id="themeBtn" aria-pressed="false">Dark mode</button>
+      </div>
     </div>
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="recipes" class="active">Recipes</button>
@@ -24,7 +31,7 @@
   <div id="frameNote" class="frame-note" role="note" hidden>
     <div>
       <strong>You’re using the planner inside the Claude app (or another page).</strong>
-      Here it can’t read screenshots or scanned PDFs, link a recipes folder, back up to Google Drive, open originals in their own window, or print.
+      Here it can’t read screenshots or scanned PDFs, back up to Google Drive, open originals in their own window, or print.
       For all of that, open <em>index.html</em> from the Meal Planner zip in Vivaldi: double-click it, or drag it into a Vivaldi window.
       The two copies keep separate recipe lists. To move recipes across, use <em>Back up data</em> here, then <em>Restore backup</em> there.
     </div>
@@ -41,10 +48,7 @@
       <div class="folderbar">
         <p id="folderInfo"></p>
         <div class="toolbar">
-          <button id="pickFolder" class="btn" hidden>Choose recipes folder</button>
-          <button id="scanFolder" class="btn primary" hidden>Check for new recipes</button>
           <label class="btn">Import a folder<input type="file" id="folderInput" webkitdirectory multiple hidden></label>
-          <button id="forgetFolder" class="btn ghost" hidden>Unlink folder</button>
         </div>
       </div>
       <div class="folderbar backupbar">

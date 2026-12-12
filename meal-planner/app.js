@@ -287,9 +287,9 @@
       status.textContent = `Reading ${n + 1} of ${pdfs.length}: ${f.name}…`;
       const same = state.recipes.find((r) => (path && r.sourcePath === path && r.sourceFolder === folder) || (r.filename === f.name && r.size === f.size));
       if (same) {
-        // Already have it. Link an earlier upload to its place in the folder.
-        if (path && (same.sourcePath !== path || same.sourceFolder !== folder || same.missing)) {
-          same.sourcePath = path; same.sourceFolder = folder; same.missing = false;
+        // Already have it. Note where it was found.
+        if (path && (same.sourcePath !== path || same.sourceFolder !== folder)) {
+          same.sourcePath = path; same.sourceFolder = folder;
           await S.put('recipes', same);
         }
         skipped++;
@@ -500,100 +500,10 @@
     rebuildCatalog(); await savePrefs(); renderAll();
     status.textContent = `Restored ${data.recipes.length} recipe${data.recipes.length === 1 ? '' : 's'}, ${files} original file${files === 1 ? '' : 's'} and your settings from “${dir.name}” (backup from ${new Date(data.exportedAt).toLocaleString()}).`;
   }
-  let folderNeedsPermission = false;
-
-  // Folders to leave alone: hidden folders, and the system folders Windows puts on
-  // USB drives and drive roots, which the browser usually isn't allowed to read.
-  const SKIP_DIRS = /^(\.|\$|system volume information$|recycler$|found\.\d+$)/i;
-
-  // List recipe files in a folder and its subfolders. A subfolder that can't be read
-  // is noted in `skipped` and the scan carries on; only the chosen folder itself failing is fatal.
-  async function listPdfs(dir, prefix = '', skipped = [], skippedDirs = []) {
-    const out = [];
-    for await (const [name, h] of dir.entries()) {
-      if (name.startsWith('.')) continue;
-      if (h.kind === 'file' && (/\.pdf$/i.test(name) || IMAGE_RE.test(name))) out.push({ handle: h, path: prefix + name });
-      else if (h.kind === 'directory' && !SKIP_DIRS.test(name)) {
-        try { out.push(...(await listPdfs(h, prefix + name + '/', skipped, skippedDirs))); }
-        catch (e) { skippedDirs.push(prefix + name + '/'); skipped.push(`${prefix + name}/ (${e.name === 'NotAllowedError' ? 'access not allowed' : 'couldn\'t be read'})`); }
-      }
-    }
-    return out;
-  }
-
-  // Explain a folder error in plain terms (removable drives get unplugged or change letter).
-  function folderProblem(name, e) {
-    if (e && e.name === 'NotFoundError') return `Couldn't find ${esc(name)}. If it's on a USB or external drive, plug the drive in (it needs the same drive letter as before) and click <em>Check for new recipes</em>. Otherwise click <em>Change folder</em> and choose it again.`;
-    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) return `Vivaldi isn't allowed to read ${esc(name)}. Click <em>Reconnect folder</em> or <em>Change folder</em> and allow access.`;
-    return `Couldn't read ${esc(name)}${e && e.message ? ` (${esc(e.message)})` : ''}. Click <em>Change folder</em> and choose it again.`;
-  }
-
-  // Mark recipes whose PDF is no longer in the folder (or clear the mark if it's back).
-  async function flagMissing(folder, foundPaths) {
-    for (const r of state.recipes) {
-      if (r.sourceFolder !== folder || !r.sourcePath) continue;
-      const missing = !foundPaths.has(r.sourcePath);
-      if (!!r.missing !== missing) { r.missing = missing; await S.put('recipes', r); }
-    }
-  }
-
-  async function scanFolder(interactive) {
-    const h = state.folder;
-    if (!h) return;
-    let perm = 'denied';
-    try {
-      perm = await h.queryPermission({ mode: 'read' });
-      if (perm !== 'granted' && interactive) perm = await h.requestPermission({ mode: 'read' });
-    } catch (e) { perm = 'denied'; }
-    folderNeedsPermission = perm !== 'granted';
-    renderFolderBar();
-    if (folderNeedsPermission) return;
-    $('#uploadStatus').textContent = `Checking ${h.name} for new recipes…`;
-    let entries;
-    const skipped = [], skippedDirs = [];
-    try { entries = await listPdfs(h, '', skipped, skippedDirs); } catch (e) {
-      console.error(e);
-      $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(h.name, e)}</span>`;
-      return;
-    }
-    const known = new Set(state.recipes.filter((r) => r.sourceFolder === h.name && !r.missing).map((r) => r.sourcePath));
-    const items = [];
-    const unreadable = new Set();
-    for (const e of entries) {
-      if (known.has(e.path)) continue;
-      // One file that can't be opened (locked, damaged, or blocked by the browser) shouldn't stop the rest.
-      try { items.push({ file: await e.handle.getFile(), path: e.path, folder: h.name }); }
-      catch (err) { console.error(e.path, err); unreadable.add(e.path); skipped.push(`${e.path} (${err.name === 'NotAllowedError' ? 'access not allowed' : 'couldn\'t be opened'})`); }
-    }
-    // Recipes in skipped subfolders aren't marked missing: the files may still be there.
-    const found = new Set(entries.map((e) => e.path));
-    for (const r of state.recipes) if (r.sourceFolder === h.name && skippedDirs.some((d) => (r.sourcePath || '').startsWith(d))) found.add(r.sourcePath);
-    await flagMissing(h.name, found);
-    await importFiles(items, { fromFolder: h.name });
-    const missing = state.recipes.filter((r) => r.sourceFolder === h.name && r.missing && !state.hasFile.has(r.id)).length;
-    if (missing) $('#uploadStatus').insertAdjacentHTML('beforeend', ` <span class="warn">${missing} recipe${missing === 1 ? '' : 's'} no longer in the folder, and the planner has no saved copy of the original (marked on the cards).</span>`);
-    if (skipped.length) $('#uploadStatus').insertAdjacentHTML('beforeend', ` <span class="warn">Skipped ${skipped.length} item${skipped.length === 1 ? '' : 's'} the browser couldn't read: ${esc(skipped.slice(0, 5).join('; '))}${skipped.length > 5 ? ` and ${skipped.length - 5} more` : ''}.</span>`);
-  }
-
+  // One-time folder import (Import a folder). There is no linked folder any more:
+  // recipes and their originals are kept by the planner and backed up to the cloud folder.
   function renderFolderBar() {
-    const info = $('#folderInfo');
-    const h = state.folder;
-    $('#pickFolder').hidden = !canRememberFolder;
-    $('#pickFolder').textContent = h ? 'Change folder' : 'Choose recipes folder';
-    $('#scanFolder').hidden = !canRememberFolder || !h;
-    $('#scanFolder').textContent = folderNeedsPermission ? 'Reconnect folder' : 'Check for new recipes';
-    $('#forgetFolder').hidden = !canRememberFolder || !h;
-    if (!canRememberFolder) {
-      info.innerHTML = window.self !== window.top
-        ? 'Linking a recipes folder isn’t available inside the Claude app or another page; open index.html from the Meal Planner zip in Vivaldi for that. Here you can import a folder\'s PDFs and screenshots one time.'
-        : 'This browser can\'t remember a folder. Use <em>Import a folder</em> to add every PDF and screenshot in one.';
-    } else if (!h) {
-      info.innerHTML = 'Link the folder where you keep recipe PDFs and screenshots. New files you save there are added when you open the app.';
-    } else if (folderNeedsPermission) {
-      info.innerHTML = `Recipes folder: <strong>${esc(h.name)}</strong>. <span class="warn">Click <em>Reconnect folder</em> to let the app read it again.</span>`;
-    } else {
-      info.innerHTML = `Recipes folder: <strong>${esc(h.name)}</strong> <span class="small">(subfolders included)</span>`;
-    }
+    $('#folderInfo').innerHTML = '<em>Import a folder</em> adds every PDF and screenshot in a folder you pick, one time. Files already in the planner are skipped.';
   }
 
   // ---------- Recipes tab ----------
@@ -723,7 +633,7 @@
         ${(r.tags || []).length ? `<div class="tags">${r.tags.map((t) => `<button type="button" class="tag ${tokens.some((k) => P.fold(t).split(/[^a-z0-9]+/).some((w) => w.startsWith(k))) ? 'hit' : ''}" data-tagfilter="${esc(t)}" title="Show recipes tagged ${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
         <div class="meta"><span class="price" title="Estimated cost of what you'd need to buy for this recipe alone, not counting items you have at home">${money(f.price)}</span>${f.perServing != null ? ` · ${money(f.perServing)}/serving` : ''}${r.servings ? ` · serves ${r.servings}` : ''} · ${ings.length} ingredients</div>
         <div class="meta">${f.temp ? `<span class="pill ${f.temp}" title="${r.tempHow === 'guessed' ? 'Guessed from the recipe name' : 'From the recipe text'}">${TEMP_LABEL[f.temp]}${r.tempHow === 'guessed' ? '?' : ''}</span> ` : '<span class="pill" title="The recipe doesn\'t say">Temp not specified</span> '}${pct == null ? '<span class="small">no produce</span>' : `<span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span> <span class="small" title="Share of this recipe's produce, by volume, that's in season in Texas now. In season: ${esc(f.seasonalNames.join(', ') || 'none')}">${pct}% in season</span>`}</div>
-        ${unmatched || (r.missing && !state.hasFile.has(r.id)) || !ings.length || r.ocr ? `<div class="meta">${unmatched ? `<span class="warn">${unmatched} need a store item</span>` : ''}${r.missing && !state.hasFile.has(r.id) ? ` <span class="warn" title="${esc(r.sourceFolder + '/' + r.sourcePath)}: no longer in the folder, and no copy is saved in the planner">original file missing</span>` : ''}${!ings.length ? ' <span class="warn">no ingredients yet</span>' : r.ocr ? ' <span class="small">read from a scan, check it</span>' : ''}</div>` : ''}
+        ${unmatched || !ings.length || r.ocr ? `<div class="meta">${unmatched ? `<span class="warn">${unmatched} need a store item</span>` : ''}${!ings.length ? ' <span class="warn">no ingredients yet</span>' : r.ocr ? ' <span class="small">read from a scan, check it</span>' : ''}</div>` : ''}
         <div class="actions">
           ${planned ? `<button class="btn small" data-unplan="${r.id}">✓ In plan, remove</button>` : `<button class="btn small primary" data-plan="${r.id}">Add to plan</button>`}
           <button class="btn small" data-open="${r.id}">Review</button>
@@ -1460,27 +1370,8 @@
     if (!files.length) return;
     const folder = (files[0].webkitRelativePath || '').split('/')[0] || 'folder';
     const items = files.filter((f) => !/(^|\/)\./.test(f.webkitRelativePath)).map((f) => ({ file: f, path: f.webkitRelativePath.split('/').slice(1).join('/'), folder }));
-    flagMissing(folder, new Set(items.map((i) => i.path))).then(() => importFiles(items, { fromFolder: folder }));
+    importFiles(items, { fromFolder: folder });
     e.target.value = '';
-  });
-  $('#pickFolder').addEventListener('click', async () => {
-    let h;
-    try {
-      // No remembered start location: an old one on a drive that's gone can make the picker fail.
-      h = await window.showDirectoryPicker({ mode: 'read' });
-    } catch (err) {
-      if (err.name === 'AbortError') return; // you closed the picker
-      console.error(err);
-      $('#uploadStatus').innerHTML = `<span class="warn">Vivaldi couldn't open the folder picker (${esc(err.message)}). Click <em>Choose recipes folder</em> again. If you chose a whole drive such as E:, try a folder on it instead. Browsers may refuse access to the top level of a drive.</span>`;
-      return;
-    }
-    state.folder = h;
-    try { await S.setKV('folderHandle', h); } catch (err) { /* can't remember it; still scan now */ }
-    folderNeedsPermission = false;
-    try { await scanFolder(true); } catch (err) {
-      console.error(err);
-      $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(h.name, err)}</span>`;
-    }
   });
   $('#cbPick').addEventListener('click', pickBackupFolder);
   $('#cbNow').addEventListener('click', () => runBackup(true));
@@ -1505,16 +1396,6 @@
       if (!dir) dir = await window.showDirectoryPicker({ mode: 'read', id: 'meal-planner-backup' });
     } catch (e) { if (e.name !== 'AbortError') $('#cbStatus').innerHTML = `<span class="warn">Couldn’t open that folder: ${esc(e.message)}</span>`; return; }
     await restoreFromFolder(dir);
-  });
-  $('#scanFolder').addEventListener('click', () => scanFolder(true).catch((err) => {
-    console.error(err);
-    $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(state.folder ? state.folder.name : 'the folder', err)}</span>`;
-  }));
-  $('#forgetFolder').addEventListener('click', async () => {
-    state.folder = null; folderNeedsPermission = false;
-    try { await S.setKV('folderHandle', null); } catch (err) { /* ignore */ }
-    renderFolderBar();
-    $('#uploadStatus').textContent = 'Folder unlinked. Your recipes stay in the app.';
   });
   const drop = $('#drop');
   ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
@@ -1845,6 +1726,36 @@
     e.target.value = '';
   });
 
+  // ---------- colourways and dark mode ----------
+  (function setUpLook() {
+    const PALS = window.MP_PALETTE; if (!PALS) return;
+    const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* not remembered */ } };
+    const grid = $('#palGrid'), pick = $('#palPick');
+    grid.innerHTML = Object.entries(PALS.PAL).map(([k, p]) => {
+      const s = PALS.swatch(k);
+      return `<button type="button" data-pal="${k}" aria-pressed="false"><span class="sw" style="background:${s.main}" aria-hidden="true"><i style="background:${s.comp}"></i><i style="background:${s.hi}"></i></span>${esc(p.n)}</button>`;
+    }).join('');
+    const mark = () => grid.querySelectorAll('[data-pal]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pal === document.documentElement.dataset.palette)));
+    mark();
+    grid.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pal]'); if (!b) return;
+      save('mp-palette', PALS.apply(b.dataset.pal)); mark();
+    });
+    document.addEventListener('click', (e) => { if (pick.open && !pick.contains(e.target)) pick.open = false; });
+    pick.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pick.open) { pick.open = false; $('#palBtn').focus(); } });
+    const dark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    const isDark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : !!(dark && dark.matches);
+    const showTheme = () => { const d = isDark(); $('#themeBtn').textContent = d ? 'Light mode' : 'Dark mode'; $('#themeBtn').setAttribute('aria-pressed', String(d)); };
+    $('#themeBtn').addEventListener('click', () => {
+      const want = isDark() ? 'light' : 'dark';
+      const sys = dark && dark.matches ? 'dark' : 'light';
+      PALS.setTheme(want === sys ? '' : want); // back to matching the computer: follow it again
+      save('mp-theme', want === sys ? '' : want); showTheme();
+    });
+    if (dark && dark.addEventListener) dark.addEventListener('change', showTheme);
+    showTheme();
+  })();
+
   // ---------- start ----------
   (async function init() {
     try {
@@ -1887,7 +1798,8 @@
       }
     } catch (e) { /* storage blocked; titles stay as they are */ }
     $('#includeOptional').checked = state.includeOptional;
-    if (canRememberFolder) { try { state.folder = await S.getKV('folderHandle', null); } catch (e) { state.folder = null; } }
+    // The linked recipes folder was removed; forget any saved link so the browser drops its access.
+    try { if (await S.getKV('folderHandle', null)) await S.setKV('folderHandle', null); } catch (e) { /* ignore */ }
     if (canRememberFolder) {
       try { backupFolder = await S.getKV('backupHandle', null); lastBackup = await S.getKV('lastBackup', 0); } catch (e) { backupFolder = null; }
     }
@@ -1905,6 +1817,5 @@
       backupAllowed(false).then((ok) => { backupNeedsPermission = !ok; renderBackupBar(); if (ok && Date.now() - lastBackup > 60 * 60 * 1000) runBackup(false); });
     }
     renderFolderBar();
-    if (state.folder) scanFolder(false).catch((err) => { $('#uploadStatus').innerHTML = `<span class="warn">${folderProblem(state.folder.name, err)}</span>`; }); // checks right away if allowed, otherwise shows Reconnect
   })();
 })();
