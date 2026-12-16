@@ -19,6 +19,7 @@
     indigo: { n: 'Indigo', h: 280, c: 0.15, h2: 82, c2: 0.13, h3: 0, c3: 0.1 },
     mango: { n: 'Green mango', h: 128, c: 0.16, h2: 55, c2: 0.15, h3: 350, c3: 0.12 },
     bronze: { n: 'Bronze', h: 62, c: 0.09, h2: 205, c2: 0.07, h3: 30, c3: 0.1 },
+    blaze: { n: 'Blaze orange', h: 44, c: 0.2, h2: 230, c2: 0.1, h3: 85, c3: 0.11 }, // #FA6607
   };
   const NAMES = ['--bg', '--panel', '--ink', '--muted', '--line', '--chip', '--accent', '--accent-ink', '--tag-ink', '--tag-bg', '--band', '--hi'];
   const o = (l, c, h) => `oklch(${l} ${+c.toFixed(4)} ${h})`;
