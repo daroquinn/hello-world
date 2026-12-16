@@ -37,7 +37,7 @@
   let rawMatch = null, matchWords = '';
   function rebuildCatalog() {
     catalogVersion++;
-    const pick = (o) => Object.fromEntries(['price', 'label', 'size'].filter((k) => o[k] != null).map((k) => [k, o[k]]));
+    const pick = (o) => Object.fromEntries(['price', 'label', 'size', 'priceAt'].filter((k) => o[k] != null).map((k) => [k, o[k]]));
     state.catalog = CATALOG.concat(state.custom).map((it) => {
       const custom = state.custom.includes(it);
       const o = state.overrides[it.id];
@@ -68,6 +68,27 @@
     const words = state.catalog.map((i) => i.id + ':' + (i.aliases || []).join('|') + (i._userAliases ? '*' : '') + (i._userWords && i._userWords.size ? '+' + [...i._userWords].join('|') : '')).join(';');
     if (!rawMatch || words !== matchWords) { rawMatch = P.buildMatcher(state.catalog); matchWords = words; }
     state.match = (ing) => { const it = rawMatch(ing); return it ? state.byId.get(it.id) || null : null; };
+  }
+  // Where a package's price came from: typed in by you (priceAt = when, if known) or the built-in estimate.
+  const BUILTIN = new Map(CATALOG.map((i) => [i.id, i]));
+  function priceSource(item, p) {
+    if (p.priceAt) return { manual: true, at: p.priceAt };
+    const b = BUILTIN.get(item.id);
+    if (!b) return { manual: true, at: null }; // an item you added: you gave it its price
+    const same = (b.pkgs || [b.pkg]).some((x) => x.size === p.size && x.price === p.price);
+    return same ? { manual: false } : { manual: true, at: null }; // changed before dates were kept
+  }
+  const fmtDay = (iso) => {
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+  };
+  function priceSourceHtml(item, p) {
+    const src = priceSource(item, p);
+    if (!src.manual) return '<div class="psrc est" title="Built-in estimate for H-E-B Riverside Dr. Type the shelf price to replace it.">Estimate</div>';
+    const when = src.at ? fmtDay(src.at).replace(/ /g, '\u00a0') : '';
+    const full = src.at ? new Date(src.at).toLocaleString() : '';
+    return `<div class="psrc mine" title="${src.at ? `You last set this price on ${esc(full)}` : 'You set this price (before the app kept dates)'}">✓ Your price${when ? ` · ${esc(when)}` : ''}</div>`;
   }
   const itemById = (id) => (state.byId ? state.byId.get(id) : state.catalog.find((i) => i.id === id));
   function itemFor(ing) {
@@ -1054,7 +1075,7 @@
           <td class="p-item">${k ? '<span class="small">another size</span>' : `<span class="iname">${esc(i.name)}</span>${seasonTag(i)}${i.note ? `<div class="small warn">${esc(i.note)}</div>` : ''}${i.sold === 'weight' ? '<div class="small">sold by weight</div>' : ''}${sizes.length > 1 ? `<div class="small">${sizes.length} sizes: the list buys the cheapest mix</div>` : ''}`}</td>
           <td class="hide-sm small">${k ? '' : esc(i.cat)}</td>
           <td class="p-pkg"><input class="label-input" data-label="${i.id}" data-size="${k}" value="${esc(p.label)}" aria-label="Package description"></td>
-          <td class="num p-price">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" data-size="${k}" value="${p.price.toFixed(2)}" aria-label="Price"></td>
+          <td class="num p-price">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" data-size="${k}" value="${p.price.toFixed(2)}" aria-label="Price">${priceSourceHtml(i, p)}</td>
           <td class="num p-act"><a class="heb small" href="${esc(hebLink(i, p))}" target="_blank" rel="noopener">H-E-B ↗</a>
             ${!k ? `<button class="btn small" data-edititem="${i.id}" title="Edit name, matching words, sizes and more">Edit</button>` : ''}
             ${!k && edited && !custom ? `<button class="btn small ghost" data-reset="${i.id}" title="Undo all your changes to this item">reset</button>` : ''}
@@ -1276,6 +1297,14 @@
     const bad = pkgs.findIndex((p) => !(p.size > 0) || !(p.price >= 0));
     if (bad >= 0) { msg.innerHTML = `<span class="warn">Package size ${bad + 1} needs a size above 0 and a price.</span>`; return; }
     pkgs.forEach((p) => { if (!p.label) p.label = `${+p.size.toFixed(2)} ${BASE_WORD[f.base.value]}`; });
+    // Keep each price's date unless you changed it; a changed (or new) price is dated now.
+    const before = editId !== '__new' && itemById(editId) ? (itemById(editId).pkgs || [itemById(editId).pkg]) : [];
+    const now = new Date().toISOString();
+    pkgs.forEach((p) => {
+      const old = before.find((b) => b.size === p.size && b.label === p.label) || before.find((b) => b.size === p.size);
+      if (!old || old.price !== p.price) p.priceAt = now;
+      else if (old.priceAt) p.priceAt = old.priceAt;
+    });
     pkgs.sort((a, b) => a.size - b.size);
     const aliases = words.length ? words : [name.toLowerCase()];
     const cup = parseFloat(f.cup.value);
@@ -1455,7 +1484,7 @@
       const top = (state.overrides[id] = state.overrides[id] || {});
       const o = Array.isArray(top.pkgs) ? top.pkgs[k] : k ? ((top.opts = top.opts || {})[k] = top.opts[k] || {}) : top;
       const cur = itemById(id);
-      if (d.price) { const v = parseFloat(t.value); if (!isNaN(v) && v >= 0) o.price = v; }
+      if (d.price) { const v = parseFloat(t.value); if (!isNaN(v) && v >= 0) { o.price = v; o.priceAt = new Date().toISOString(); } }
       else o.label = t.value.trim() || (cur.pkgs ? cur.pkgs[k] : cur.pkg).label;
       rebuildCatalog(); await savePrefs();
       // Only this item's rows change, unless the list is sorted by price (then the order may too).
@@ -1810,7 +1839,7 @@
     const f = new FormData(e.target);
     const name = f.get('name').trim();
     const aliases = [name.toLowerCase(), ...String(f.get('aliases') || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)];
-    const item = { id: 'custom_' + uid(), name, cat: f.get('cat'), base: f.get('base'), pkg: { size: +f.get('size'), label: f.get('label') || `${f.get('size')} ${f.get('base')}`, price: +f.get('price') }, aliases, conv: {} };
+    const item = { id: 'custom_' + uid(), name, cat: f.get('cat'), base: f.get('base'), pkg: { size: +f.get('size'), label: f.get('label') || `${f.get('size')} ${f.get('base')}`, price: +f.get('price'), priceAt: new Date().toISOString() }, aliases, conv: {} };
     if (+f.get('cup')) item.conv.cup = +f.get('cup');
     const url = String(f.get('url') || '').trim();
     if (/^https:\/\/(www\.)?heb\.com\//i.test(url)) item.pkg.url = url;

@@ -346,3 +346,9 @@ textarea { width: 100%; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospac
 .bought-form .bf-qty input { width: 5.5em; }
 .bought-form .bf-unit select { max-width: 12em; }
 .bought-form .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Where a price came from (Prices & pantry) */
+.psrc { font-size: .74rem; line-height: 1.2; margin-top: 2px; white-space: nowrap; }
+.psrc.est { color: var(--muted); font-style: italic; }
+.psrc.mine { color: var(--tag-ink, var(--accent)); font-weight: 600; }
+@media (max-width: 700px) { .price-table .p-price { flex-wrap: wrap; } .price-table .p-price .psrc { flex-basis: 100%; text-align: right; white-space: normal; } }
