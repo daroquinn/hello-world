@@ -115,12 +115,27 @@
           <div id="planList"></div>
           <div id="planSummary" class="summary"></div>
           <h3>Left over after cooking</h3>
-          <p class="hint">What you'll have left from the packages you buy.</p>
+          <p class="hint">What you'll have left from the packages you buy, plus anything you bought without a plan (from the farmers' market, or whatever looked freshest).</p>
           <div id="leftovers"></div>
+          <div id="boughtList"></div>
+          <form id="boughtForm" class="bought-form" autocomplete="off">
+            <label class="bf-item">Bought without a plan
+              <input id="boughtItem" list="boughtItems" placeholder="e.g. kale, tomatoes, okra" enterkeyhint="next">
+            </label>
+            <datalist id="boughtItems"></datalist>
+            <label class="bf-qty">How much
+              <input id="boughtQty" type="number" min="0" step="any" value="1" inputmode="decimal">
+            </label>
+            <label class="bf-unit"><span class="sr">Unit</span>
+              <select id="boughtUnit" disabled><option value="">unit</option></select>
+            </label>
+            <button class="btn small primary" type="submit">Add</button>
+          </form>
+          <p id="boughtNote" class="hint" aria-live="polite"></p>
         </div>
         <aside>
           <h2>Use up your leftovers</h2>
-          <p class="hint">Recipes you've uploaded but haven't planned, ranked by how much leftover food they use. Fresh food counts for more than pantry staples.</p>
+          <p class="hint">Recipes you've uploaded but haven't planned, ranked by how much leftover or already-bought food they use. Fresh food counts for more than pantry staples.</p>
           <div id="suggestions"></div>
         </aside>
       </div>

@@ -333,3 +333,16 @@ textarea { width: 100%; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospac
   #tab-list { display: block !important; }
   body { background: #fff; color: #000; }
 }
+
+/* Bought without a plan (Plan tab) */
+.bought-head { margin: 10px 0 4px; color: var(--muted); }
+.chip.bought { background: var(--tag-bg, var(--chip)); display: inline-flex; align-items: center; gap: 4px; }
+.chip.bought .season { margin-left: 2px; }
+.chip-x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; font-size: .8rem; opacity: .7; }
+.chip-x:hover, .chip-x:focus-visible { opacity: 1; }
+.bought-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 12px; }
+.bought-form label { display: flex; flex-direction: column; gap: 2px; font-size: .84rem; color: var(--muted); }
+.bought-form .bf-item { flex: 1 1 180px; }
+.bought-form .bf-qty input { width: 5.5em; }
+.bought-form .bf-unit select { max-width: 12em; }
+.bought-form .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

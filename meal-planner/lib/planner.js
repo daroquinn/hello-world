@@ -137,23 +137,27 @@
     for (const n of Object.values(need)) {
       const item = n.item;
       const have = opts.pantry.has(item.id);
+      const onHand = (opts.onHand && opts.onHand[item.id]) || 0;
+      const toBuy = Math.max(0, n.amount - onHand);
+      // Fully covered by what was already bought (an unquantified need counts as covered by any amount).
+      const bought = !have && onHand > 0 && (toBuy <= 1e-9 || (n.unquantified && !n.amount));
       let buyUnits = 0, packages = 0, cost = 0, parts = [];
-      if (!have) {
+      if (!have && !bought) {
         if (item.sold === 'weight') {
-          buyUnits = Math.max(n.amount, item.minBuy || 0, 1);
+          buyUnits = Math.max(toBuy, item.minBuy || 0, 1);
           cost = (buyUnits / item.pkg.size) * item.pkg.price;
         } else {
-          const b = bestBuy(n.amount, item.pkgs && item.pkgs.length ? item.pkgs : [item.pkg]);
+          const b = bestBuy(toBuy, item.pkgs && item.pkgs.length ? item.pkgs : [item.pkg]);
           parts = b.parts;
           packages = parts.reduce((t, p) => t + p.n, 0);
           buyUnits = b.units;
           cost = b.cost;
         }
       }
-      const leftover = have ? 0 : Math.max(0, buyUnits - n.amount);
+      const leftover = have ? 0 : Math.max(0, buyUnits + onHand - n.amount);
       total += cost;
       const unitPrice = buyUnits > 0 ? cost / buyUnits : item.pkg.price / item.pkg.size;
-      lines.push({ ...n, have, packages, parts, buyUnits, cost, leftover, leftoverValue: leftover * unitPrice, perish: perishOf(item) });
+      lines.push({ ...n, have, bought, onHand: have ? 0 : onHand, packages, parts, buyUnits, cost, leftover, leftoverValue: leftover * unitPrice, perish: perishOf(item) });
     }
     const order = CAT.SECTION_ORDER;
     lines.sort((a, b) => (order.indexOf(a.item.cat) - order.indexOf(b.item.cat)) || a.item.name.localeCompare(b.item.name));
@@ -166,6 +170,14 @@
     const inPlan = new Set(plan.map((p) => p.recipeId));
     const base = computeList(recipes, plan, catalog, opts);
     const leftovers = Object.fromEntries(base.lines.filter((l) => l.leftover > 0).map((l) => [l.item.id, l]));
+    // Food bought without a plan that the plan doesn't use (or use all of) counts as left over too.
+    const byId = Object.fromEntries(catalog.map((i) => [i.id, i]));
+    for (const [id, amt] of Object.entries(opts.onHand || {})) {
+      if (leftovers[id] || !byId[id] || !(amt > 0)) continue;
+      const line = base.lines.find((l) => l.item.id === id);
+      const rem = amt - (line ? line.amount : 0);
+      if (rem > 1e-9) leftovers[id] = { item: byId[id], leftover: rem, perish: perishOf(byId[id]) };
+    }
     if (!Object.keys(leftovers).length) return [];
     const out = [];
     for (const r of recipes) {

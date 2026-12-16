@@ -16,6 +16,7 @@
     checked: new Set(),
     hasFile: new Set(), // recipe ids whose original file is saved in the planner
     includeOptional: true,
+    bought: [],        // [{ id, itemId, amount (base units), qty, unit, addedAt }] bought without a plan
     catalog: [],
     match: null,
   };
@@ -87,6 +88,13 @@
   setInterval(() => { const p = SEA.periodFor(new Date()); if (p !== period) { period = p; renderSeasonNow(); renderAll(); } }, 10 * 60 * 1000);
 
   const opts = () => ({ pantry: state.pantry, includeOptional: state.includeOptional, match: state.match });
+  // Food bought without a plan, by item: the plan uses it before buying more, and the rest counts as left over.
+  function boughtMap() {
+    const m = {};
+    for (const b of state.bought) if (itemById(b.itemId)) m[b.itemId] = (m[b.itemId] || 0) + b.amount;
+    return m;
+  }
+  const planOpts = () => ({ ...opts(), onHand: boughtMap() });
 
   async function savePrefs() {
     await Promise.all([
@@ -96,6 +104,7 @@
       S.setKV('custom', state.custom),
       S.setKV('checked', [...state.checked]),
       S.setKV('includeOptional', state.includeOptional),
+      S.setKV('bought', state.bought),
     ]);
   }
 
@@ -349,7 +358,7 @@
   const typeForName = (n) => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[(/\.([a-z]+)$/i.exec(n) || [])[1]?.toLowerCase()] || 'application/pdf');
   const ORIGINAL_RE = /--([A-Za-z0-9_]+)\.(pdf|png|jpe?g|webp)$/i;
   function backupData() {
-    return { app: 'meal-planner', version: 2, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, checked: [...state.checked], includeOptional: state.includeOptional };
+    return { app: 'meal-planner', version: 2, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, checked: [...state.checked], includeOptional: state.includeOptional, bought: state.bought };
   }
   async function writeFileTo(dir, name, data) {
     const fh = await dir.getFileHandle(name, { create: true });
@@ -496,6 +505,7 @@
     state.plan = data.plan || []; state.pantry = new Set(data.pantry || []); state.overrides = data.overrides || {}; state.custom = data.custom || [];
     if (Array.isArray(data.checked)) state.checked = new Set(data.checked);
     if (typeof data.includeOptional === 'boolean') state.includeOptional = data.includeOptional;
+    if (Array.isArray(data.bought)) state.bought = data.bought;
     factsCache.clear();
     rebuildCatalog(); await savePrefs(); renderAll();
     status.textContent = `Restored ${data.recipes.length} recipe${data.recipes.length === 1 ? '' : 's'}, ${files} original file${files === 1 ? '' : 's'} and your settings from “${dir.name}” (backup from ${new Date(data.exportedAt).toLocaleString()}).`;
@@ -794,19 +804,22 @@
         </div>`;
       }).join('');
     }
-    const res = PL.computeList(state.recipes, state.plan, state.catalog, opts());
+    const po = planOpts();
+    const res = PL.computeList(state.recipes, state.plan, state.catalog, po);
     if (state.plan.length) {
-      $('#planSummary').innerHTML = `Estimated shopping cost: <strong>${money(res.total)}</strong> <span class="small">for ${res.lines.filter((l) => !l.have).length} items, not counting what you have at home</span>`;
+      const nBought = res.lines.filter((l) => l.bought).length;
+      $('#planSummary').innerHTML = `Estimated shopping cost: <strong>${money(res.total)}</strong> <span class="small">for ${res.lines.filter((l) => !l.have && !l.bought).length} items, not counting what you have at home${nBought ? ` or the ${nBought} you've already bought` : ''}</span>`;
     }
-    const left = res.lines.filter((l) => l.leftover > 0 && l.leftover / l.item.pkg.size > 0.05 && l.item.sold !== 'weight')
+    const left = res.lines.filter((l) => !po.onHand[l.item.id] && l.leftover > 0 && l.leftover / l.item.pkg.size > 0.05 && l.item.sold !== 'weight')
       .sort((a, b) => b.leftoverValue * b.perish - a.leftoverValue * a.perish);
     $('#leftovers').innerHTML = left.length
       ? `<div class="chips">${left.map((l) => `<span class="chip" title="About ${money(l.leftoverValue)} worth">${esc(l.item.name)}: ${esc(PL.fmtAmount(l.leftover, l.item))}</span>`).join('')}</div>`
-      : '<p class="hint">Nothing significant.</p>';
+      : state.plan.length ? '<p class="hint">Nothing significant from the plan.</p>' : '';
+    renderBought(res);
 
-    const sug = PL.suggest(state.recipes, state.plan, state.catalog, opts(), 6, soloList);
-    $('#suggestions').innerHTML = !state.plan.length ? '<div class="empty">Add a recipe to your plan and suggestions will show up here.</div>'
-      : !sug.length ? '<div class="empty">None of your other recipes use up the leftovers.</div>'
+    const sug = PL.suggest(state.recipes, state.plan, state.catalog, po, 6, soloList);
+    $('#suggestions').innerHTML = !state.plan.length && !state.bought.length ? '<div class="empty">Add a recipe to your plan, or add something you bought under “Left over after cooking”, and suggestions will show up here.</div>'
+      : !sug.length ? `<div class="empty">None of your ${state.plan.length ? 'other ' : ''}recipes use up the leftovers.</div>`
         : sug.map((s) => `<div class="sugg">
           <h4>${esc(s.recipe.title)}</h4>
           <div class="uses">Uses up ${s.uses.slice(0, 5).map((u) => `<b>${esc(u.item.name.toLowerCase())}</b> (${esc(PL.fmtAmount(u.used, u.item))})`).join(', ')}${s.uses.length > 5 ? ` and ${s.uses.length - 5} more` : ''}.</div>
@@ -820,20 +833,127 @@
         </div>`).join('');
   }
 
+  // ---------- Bought without a plan ----------
+  // Units offered for an item: its package sizes, plus any unit that converts exactly.
+  // Weights and a pint basket always make sense; counted units only when the item knows them (a bunch of kale, a head of garlic).
+  const BOUGHT_UNITS = ['lb', 'oz', 'kg', 'g', 'pint', 'cup'];
+  const COUNT_UNITS = ['bunch', 'head', 'ear', 'stalk', 'clove', 'sprig', 'piece', 'block', 'can', 'jar', 'bag', 'box', 'carton'];
+  function boughtUnits(item) {
+    const out = [];
+    const conv = item.conv || {};
+    const pkgs = item.pkgs && item.pkgs.length ? item.pkgs : [item.pkg];
+    pkgs.forEach((p, i) => { if (item.sold !== 'weight') out.push({ key: `pkg:${i}`, label: p.label, size: p.size, pkg: true }); });
+    if (item.base === 'each' && !out.some((u) => u.size === 1)) out.push({ key: 'each', label: item.unitLabel || 'each', size: 1 });
+    const seen = new Set(out.flatMap((u) => [u.label.toLowerCase(), u.label.toLowerCase().split(/[\s(]/)[0]]));
+    for (const u of BOUGHT_UNITS.concat(COUNT_UNITS.filter((c) => conv[c] != null))) {
+      if (seen.has(u)) continue;
+      if (item.base === 'each' && conv[u] === 1) continue; // same as the item's own unit
+      const r = PL.convertAmount({ qty: 1, unit: u }, item, true);
+      if (!r || !(r.amount > 0)) continue;
+      seen.add(u);
+      out.push({ key: u, label: u, size: r.amount });
+    }
+    return out;
+  }
+  // "2 lb (≈ 6)", "2 × bunch (~8 oz)", "3 each"
+  function boughtText(b, item) {
+    if (!b.unit) return PL.fmtAmount(b.amount, item);
+    const own = b.pkg && !/^each\b/i.test(b.unit) ? `${b.qty} × ${b.unit}` : `${b.qty} ${b.unit}`;
+    const conv = PL.fmtAmount(b.amount, item);
+    return b.pkg || /^each\b/.test(b.unit) || b.unit === item.unitLabel || conv.replace(/\s+/g, '') === own.replace(/\s+/g, '') ? own : `${own} (≈ ${conv})`;
+  }
+  function findItemByName(text) {
+    const t = P.fold(String(text || '').trim());
+    if (!t) return null;
+    return state.catalog.find((i) => P.fold(i.name) === t)
+      || state.catalog.find((i) => (i.aliases || []).some((a) => P.fold(a) === t))
+      || null;
+  }
+  let boughtListVersion = -1;
+  function fillBoughtItems() {
+    if (boughtListVersion === catalogVersion) return;
+    boughtListVersion = catalogVersion;
+    // In-season produce first, then the rest of the fresh food, then everything else.
+    const rank = (i) => (isInSeason(i) ? 0 : PL.perishOf(i) >= 0.5 ? 1 : 2);
+    $('#boughtItems').innerHTML = [...state.catalog].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+      .map((i) => `<option value="${esc(i.name)}">${isInSeason(i) ? 'In season' : esc(i.cat)}</option>`).join('');
+  }
+  function syncBoughtUnits() {
+    const item = findItemByName($('#boughtItem').value);
+    const sel = $('#boughtUnit');
+    if (!item) { sel.innerHTML = '<option value="">unit</option>'; sel.disabled = true; return null; }
+    const units = boughtUnits(item);
+    const prev = sel.value;
+    sel.innerHTML = units.map((u) => `<option value="${esc(u.key)}">${esc(u.label)}</option>`).join('');
+    sel.disabled = false;
+    if (units.some((u) => u.key === prev)) sel.value = prev;
+    else if (item.sold === 'weight' && units.some((u) => u.key === 'lb')) sel.value = 'lb';
+    return item;
+  }
+  function renderBought(res) {
+    fillBoughtItems();
+    const el = $('#boughtList');
+    if (!state.bought.length) { el.innerHTML = ''; return; }
+    const lineFor = Object.fromEntries(res.lines.map((l) => [l.item.id, l]));
+    const onHand = boughtMap();
+    const shown = new Set();
+    const chips = [];
+    for (const b of state.bought) {
+      const item = itemById(b.itemId);
+      if (!item) continue;
+      const l = lineFor[item.id];
+      // Several entries for one item share one remaining amount; show it on the first.
+      const rem = shown.has(item.id) ? null : l ? l.leftover : onHand[item.id];
+      shown.add(item.id);
+      const remText = rem == null ? '' : l ? (rem > 1e-9 ? ` · ${esc(PL.fmtAmount(rem, item))} left after the plan` : ' · all used by the plan') : '';
+      chips.push(`<span class="chip bought" title="Bought without a plan${b.addedAt ? ` on ${esc(new Date(b.addedAt).toLocaleDateString())}` : ''}">${esc(item.name)}: ${esc(boughtText(b, item))}${remText}${seasonTag(item)}<button type="button" class="chip-x" data-unbuy="${esc(b.id)}" aria-label="Remove ${esc(item.name)}" title="Remove">✕</button></span>`);
+    }
+    el.innerHTML = `<div class="bought-head small">Bought without a plan${state.bought.length > 1 ? ' · <button type="button" class="link-btn" data-unbuy="*">Clear all</button>' : ''}</div><div class="chips">${chips.join('')}</div>`;
+  }
+  $('#boughtItem').addEventListener('input', () => { syncBoughtUnits(); $('#boughtNote').textContent = ''; });
+  $('#boughtItem').addEventListener('focus', fillBoughtItems);
+  $('#boughtForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const note = $('#boughtNote');
+    const item = syncBoughtUnits();
+    if (!item) { note.textContent = $('#boughtItem').value.trim() ? 'Pick a store item from the list (add new ones under Prices & pantry).' : 'Type what you bought, e.g. kale.'; return; }
+    const qty = parseFloat($('#boughtQty').value);
+    if (!(qty > 0)) { note.textContent = 'Enter how much you bought.'; return; }
+    const unit = boughtUnits(item).find((u) => u.key === $('#boughtUnit').value) || boughtUnits(item)[0];
+    if (!unit) { note.textContent = `Can't measure ${item.name.toLowerCase()} yet.`; return; }
+    state.bought.push({ id: uid(), itemId: item.id, amount: qty * unit.size, qty, unit: unit.label, pkg: !!unit.pkg, addedAt: new Date().toISOString() });
+    await savePrefs();
+    note.textContent = `Added ${boughtText(state.bought[state.bought.length - 1], item)} ${item.name.toLowerCase()}. See “Use up your leftovers” for what to make.`;
+    $('#boughtItem').value = ''; $('#boughtQty').value = '1'; syncBoughtUnits();
+    renderPlan(); renderList();
+    $('#boughtItem').focus();
+  });
+  $('#boughtList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-unbuy]');
+    if (!b) return;
+    const id = b.dataset.unbuy;
+    if (id === '*' && !confirm('Remove everything you bought without a plan?')) return;
+    state.bought = id === '*' ? [] : state.bought.filter((x) => x.id !== id);
+    await savePrefs();
+    renderPlan(); renderList();
+  });
+
   // ---------- Shopping list ----------
   function buyLabel(l) {
     if (l.have) return '<span class="ok">have at home</span>';
-    if (l.item.sold === 'weight') return `${esc(PL.fmtAmount(l.buyUnits, l.item))} <span class="small">(${esc(l.item.pkg.label)})</span>`;
-    return esc(partsText(l));
+    if (l.bought) return `<span class="ok">already bought</span> <span class="small">(${esc(PL.fmtAmount(l.onHand, l.item))})</span>`;
+    const extra = l.onHand > 0 ? ` <span class="small">+ ${esc(PL.fmtAmount(l.onHand, l.item))} already bought</span>` : '';
+    if (l.item.sold === 'weight') return `${esc(PL.fmtAmount(l.buyUnits, l.item))} <span class="small">(${esc(l.item.pkg.label)})</span>${extra}`;
+    return esc(partsText(l)) + extra;
   }
   const partsText = (l) => (l.parts && l.parts.length ? l.parts : [{ n: l.packages, pkg: l.item.pkg }]).map((p) => `${p.n} × ${p.pkg.label}`).join(' + ');
   function renderList() {
     const el = $('#shoppingList');
     if (!state.plan.length) { el.innerHTML = '<div class="empty">Add recipes to your plan to build a shopping list.</div>'; return; }
-    const res = PL.computeList(state.recipes, state.plan, state.catalog, opts());
+    const res = PL.computeList(state.recipes, state.plan, state.catalog, planOpts());
     const groups = {};
-    for (const l of res.lines) (groups[l.have ? 'Already at home' : l.item.cat] = groups[l.have ? 'Already at home' : l.item.cat] || []).push(l);
-    const order = SECTION_ORDER.concat(['Already at home']);
+    for (const l of res.lines) { const g = l.have ? 'Already at home' : l.bought ? 'Already bought' : l.item.cat; (groups[g] = groups[g] || []).push(l); }
+    const order = SECTION_ORDER.concat(['Already bought', 'Already at home']);
     let html = `<div class="list-total"><span>Estimated total: <strong>${money(res.total)}</strong></span></div>`;
     for (const sec of order.filter((s) => groups[s])) {
       html += `<div class="section"><h3>${esc(sec)}</h3><div class="table-wrap"><table class="list-table stack-sm"><thead><tr><th style="width:2em"></th><th>Item</th><th class="hide-sm">Recipes need</th><th>Buy</th><th class="num">Est.</th><th class="num hide-sm">Left over</th><th></th></tr></thead><tbody>`;
@@ -845,7 +965,7 @@
           <td class="c-item"><span class="iname" title="${esc(uses)}">${esc(l.item.name)}</span>${seasonTag(l.item)}${l.item.note ? `<div class="small warn">${esc(l.item.note)}</div>` : ''}<div class="small src-links">${[...new Map(l.uses.map((u) => [u.recipeId, u.recipe])).entries()].map(([rid, title]) => `<button type="button" class="link-btn" data-orig="${rid}" data-orig-item="${l.item.id}" title="Open the original ${esc(title)} file to see how ${esc(l.item.name.toLowerCase())} is used">${esc(title)} <span aria-hidden="true">↗</span></button>`).join(' · ')}</div></td>
           <td class="hide-sm">${l.unquantified && !l.amount ? '<span class="small">some</span>' : esc(PL.fmtAmount(l.amount, l.item))}${l.approx ? ' <span class="small" title="Includes an estimated conversion">≈</span>' : ''}</td>
           <td class="c-buy">${buyLabel(l)}</td>
-          <td class="num c-est">${l.have ? '' : money(l.cost)}</td>
+          <td class="num c-est">${l.have || l.bought ? '' : money(l.cost)}</td>
           <td class="num hide-sm">${l.leftover > 0 && l.item.sold !== 'weight' ? esc(PL.fmtAmount(l.leftover, l.item)) : ''}</td>
           <td class="num c-act"><a class="heb small" href="${esc(hebLink(l.item, l.parts && l.parts[0] && l.parts[0].pkg))}" target="_blank" rel="noopener">H-E-B ↗</a><br>
             <button class="btn small ghost" data-have="${l.item.id}">${l.have ? 'Need it' : 'Have it'}</button></td>
@@ -859,10 +979,10 @@
     el.innerHTML = html;
   }
   function listAsText() {
-    const res = PL.computeList(state.recipes, state.plan, state.catalog, opts());
+    const res = PL.computeList(state.recipes, state.plan, state.catalog, planOpts());
     const lines = [`Shopping list (est. ${money(res.total)} at H-E-B)`];
     let sec = null;
-    for (const l of res.lines.filter((x) => !x.have)) {
+    for (const l of res.lines.filter((x) => !x.have && !x.bought)) {
       if (l.item.cat !== sec) { sec = l.item.cat; lines.push('', sec.toUpperCase()); }
       const buy = l.item.sold === 'weight' ? PL.fmtAmount(l.buyUnits, l.item) : partsText(l);
       lines.push(`[ ] ${l.item.name} (${buy}), ~${money(l.cost)}`);
@@ -1700,7 +1820,7 @@
 
   // backup / restore (recipes + settings; PDFs themselves are not included)
   $('#exportData').addEventListener('click', () => {
-    const data = { version: 1, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom };
+    const data = { version: 1, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, bought: state.bought };
     const json = JSON.stringify(data);
     $('#backupText').value = json;
     const a = $('#downloadBackup');
@@ -1794,6 +1914,7 @@
       state.checked = new Set(await S.getKV('checked', []));
       state.hasFile = new Set(await S.keys('files'));
       state.includeOptional = await S.getKV('includeOptional', true);
+      state.bought = await S.getKV('bought', []);
     } catch (e) {
       $('#uploadStatus').innerHTML = '<span class="warn">This browser blocked local storage, so nothing you do here will be saved.</span>';
     }
