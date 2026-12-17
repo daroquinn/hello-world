@@ -1,4 +1,4 @@
-/* Mental wellness depository: app logic.
+/* Wellness hub: app logic.
    Data: window.LIB (curated, static) + shared "resources" collection in the artifact db (community).
    Responses: db collection data/users/<uid>/<resourceId>, mirrored to localStorage as a cache. */
 {
@@ -24,6 +24,7 @@ const S = {
   resp: lsGet("resp", {}),       // { [rid]: {answers:{}, done:bool, updated:number} }
   community: [],                 // normalised community resources
   db: null, uid: null, cloud: false, canWrite: null,
+  q: "",
   filters: lsGet("filters", { theme: [], cat: [], level: [], ev: [], skipDone: true, community: true }),
   weekShift: lsGet("weekShift", {}),
   fixes: {}, fixesReady: false, sample: null, webOK: false, isEditor: false,
@@ -204,12 +205,31 @@ function renderFilters() {
     <label><input type="checkbox" id="f-skip" ${f.skipDone ? "checked" : ""}>Skip finished</label>
     <label><input type="checkbox" id="f-comm" ${f.community ? "checked" : ""}>Include community-added</label></div></fieldset>`;
 }
-function poolList() {
-  const f = S.filters, ok = (g, v) => !f[g].length || f[g].map(String).includes(String(v));
-  return all().filter(r => ok("theme", r.theme) && ok("cat", r.cat) && ok("level", r.level) && ok("ev", r.ev)
-    && !(f.skipDone && isDone(r.id)) && (f.community || !r.community));
+/* Search: every word of the query must appear somewhere in the resource (case and accents ignored). */
+const fold = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const searchCache = new WeakMap();
+function searchText(r) {
+  if (!searchCache.has(r)) searchCache.set(r, fold([r.title, r.summary, r.format, THEMES[r.theme]?.name, CATS[r.cat], LEVELS[r.level],
+    r.adapted?.title, r.adapted?.by, ...(r.sections || []).map(s => String(s.h || "") + " " + String(s.body || "").replace(/<[^>]+>/g, " ")),
+    ...(r.sources || []).map(s => s.cite), ...(r.similar || []).map(s => s.name)].join(" ")));
+  return searchCache.get(r);
 }
-function renderPool() { const n = poolList().length; $("pool").textContent = n ? `${n} resource${n === 1 ? "" : "s"} in the pool` : "No resources match these filters. Turn one off to widen the pool."; $("draw").disabled = !n; }
+// Rank matches: title hits first, then summary/credit hits, then mentions in the body.
+function rank(r, w) { const t = fold(r.title), h = fold([r.summary, r.adapted?.title, r.adapted?.by, r.format].join(" ")); return w.reduce((s, x) => s + (t.includes(x) ? 4 : h.includes(x) ? 2 : 0), 0); }
+const qWords = () => fold(S.q).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+function poolList() {
+  const f = S.filters, ok = (g, v) => !f[g].length || f[g].map(String).includes(String(v)), w = qWords();
+  return all().filter(r => ok("theme", r.theme) && ok("cat", r.cat) && ok("level", r.level) && ok("ev", r.ev)
+    && !(f.skipDone && isDone(r.id)) && (f.community || !r.community) && (!w.length || w.every(x => searchText(r).includes(x))));
+}
+function renderPool() {
+  const p = poolList(), n = p.length, f = S.filters, q = S.q.trim();
+  $("pool").textContent = n ? `${n} resource${n === 1 ? "" : "s"} in the pool` : `No resources match ${q ? "this search and these filters" : "these filters"}. ${q ? "Change the search or turn a filter off" : "Turn one off"} to widen the pool.`;
+  $("draw").disabled = !n;
+  const active = ["theme", "cat", "level", "ev"].reduce((s, g) => s + f[g].length, 0);
+  $("fsum").textContent = [q ? `"${q.length > 24 ? q.slice(0, 24) + "…" : q}"` : "", active ? `${active} filter${active === 1 ? "" : "s"} on` : "", `${n} in pool`].filter(Boolean).join(" · ");
+  $("fres").innerHTML = !q ? "" : n ? `<p class="small"><b>${n} match${n === 1 ? "" : "es"}</b>${n > 8 ? " (first 8 shown; Draw picks from all of them)" : ""}</p><div class="cards">${(w => p.map((r, i) => [r, rank(r, w), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).slice(0, 8).map(x => card(x[0])))(qWords()).join("")}</div>` : `<p class="small muted">Nothing matches.</p>`;
+}
 function draw() {
   const p = poolList(); if (!p.length) return;
   let r = p[Math.floor(Math.random() * p.length)];
@@ -545,6 +565,7 @@ document.addEventListener("input", e => {
     if (t.id === "f-comm") S.filters.community = t.checked;
     lsSet("filters", S.filters); renderPool(); return;
   }
+  if (t.id === "f-q") { S.q = t.value; renderPool(); return; }
   if (t.id === "sc-src") { window.Orig.remember(openId, t.value); return; }
   if (t.dataset?.sck) { const m = window.Rescan.st(openId); m.kinds = t.checked ? [...new Set([...m.kinds, t.dataset.sck])] : m.kinds.filter(k => k !== t.dataset.sck); return; }
   if (t.id === "sc-web") { window.Rescan.st(openId).web = t.checked; return; }

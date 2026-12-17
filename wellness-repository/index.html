@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mental wellness depository</title>
+<title>Wellness hub</title>
 <meta name="claude:search" content="A library of mental wellness resources grouped by theme: motivational interviewing, metacognition, self-compassion, harm reduction, and sleep and mental hygiene. Each resource is rated by level (preparatory, intro, advanced) and strength of evidence, academic readings are split into short parts with comprehension questions you answer on the page, a weekly plan and a filtered random picker suggest what to do next, and reading guides can be rescanned against their original sources so Claude can flag and correct citation, data and wording errors. Like a self-paced course workbook or a therapy worksheet library.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Figtree:wght@400;500;600;700&display=swap">
@@ -74,6 +74,15 @@ legend{font-weight:700;margin-bottom:6px}
 .tg label.tc:has(input:checked){background:var(--td);border-color:var(--td);color:#fff}
 .drawn{background:var(--card);border-radius:18px;padding:22px;border:1.5px solid var(--line);min-height:220px;display:flex;flex-direction:column;gap:8px}
 .pool{font-size:15px;font-weight:600}
+.fbox{border:1.5px solid var(--line);border-radius:16px;margin:10px 0 14px;background:var(--soft)}
+.fbox>summary{cursor:pointer;min-height:48px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 16px;font-weight:700;list-style:none}
+.fbox>summary::-webkit-details-marker{display:none}
+.fbox>summary::before{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s;margin-inline-end:4px}
+.fbox[open]>summary::before{transform:rotate(45deg)}
+.fbox>summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:14px}
+.fbody{padding:2px 16px 14px}
+#fres .cards{margin-top:10px}#fres p{margin:8px 0 0}
+@media(prefers-reduced-motion:reduce){.fbox>summary::before{transition:none}}
 
 /* library */
 .theme{padding-block:26px;border-top:1.5px solid var(--line)}
@@ -224,7 +233,7 @@ mark.og-m{background:color-mix(in srgb,var(--hc) 22%,transparent);color:inherit;
 <div id="home">
 <header class="band"><div class="wrap top">
   <div>
-    <h1>Mental wellness depository</h1>
+    <h1>Wellness hub</h1>
     <p style="font-size:18px;max-width:34em">Worksheets, readings, reference sheets and self-care practices, grouped by theme and rated from preparatory to advanced. Answer questions right on the page; your responses are kept in your private journal.</p>
     <nav class="scroll" aria-label="Sections">
       <a href="#week">This week</a><a href="#random">Random pick</a><a href="#library">Library</a><a href="#journal">My journal</a><a href="#add">Add a resource</a>
@@ -245,8 +254,16 @@ mark.og-m{background:color-mix(in srgb,var(--hc) 22%,transparent);color:inherit;
 <section class="band" id="random"><div class="wrap pick">
   <div>
     <h2>Random pick</h2>
-    <p class="muted">Turn filters on or off to set the pool. Nothing selected in a group means every option in that group counts.</p>
-    <div id="filters"></div>
+    <details class="fbox" id="fbox">
+      <summary><span>Search and filters</span><span class="small muted" id="fsum"></span></summary>
+      <div class="fbody">
+        <label class="f" for="f-q" style="font-weight:700">Search</label>
+        <input type="search" id="f-q" placeholder="Title, topic, author or source" autocomplete="off" enterkeyhint="search">
+        <div id="fres" aria-live="polite"></div>
+        <p class="muted small" style="margin-top:14px">Turn filters on or off to set the pool. Nothing selected in a group means every option in that group counts.</p>
+        <div id="filters"></div>
+      </div>
+    </details>
   </div>
   <div>
     <p class="pool" id="pool"></p>

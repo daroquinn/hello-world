@@ -1,4 +1,4 @@
-# Mental wellness depository
+# Wellness hub
 
 A cloud-hosted library of mental wellness resources, built from the handwritten plan
 (themes A–D plus sleep, four categories, preparatory → intro → advanced levels, weekly theme mixing).
