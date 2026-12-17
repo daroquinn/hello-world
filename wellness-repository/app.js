@@ -40,7 +40,7 @@ const all = () => rawAll().map(r => {
 });
 const byId = id => all().find(r => r.id === id);
 const qsOf = r => r.sections.flatMap(s => s.qs || []);
-const answered = (r, a) => qsOf(r).filter(q => q.type !== "pacer").filter(q => { const v = a?.[q.id]; return v !== undefined && v !== "" && !(Array.isArray(v) && !v.length); }).length;
+const answered = (r, a) => qsOf(r).filter(q => q.type !== "pacer").filter(q => window.QT.answered(q, a?.[q.id])).length;
 const isDone = id => !!S.resp[id]?.done;
 const lvBars = n => `<span class="lv" aria-label="${LEVELS[n]}">${[1,2,3].map(i => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
 
@@ -256,6 +256,7 @@ function qHTML(r, q) {
       <p style="text-align:center;margin:4px 0 0"><output id="o-${q.id}">${v === undefined ? "–" : v}</output></p><p class="saved" data-saved="${q.id}"></p></div>`;
   }
   if (q.type === "sleeplog") return sleepHTML(r, q);
+  if (window.QT.TYPES.includes(q.type)) return window.QT.html(q, v);
   if (q.type === "pacer") return pacerHTML();
   return `<div class="q"><p><label for="${fid}">${p}</label></p><textarea id="${fid}" data-q="${q.id}">${esc(v || "")}</textarea><p class="saved" data-saved="${q.id}"></p></div>`;
 }
@@ -269,6 +270,7 @@ function renderReader(id) {
       <p><a class="back" href="#library">Back to the library</a></p>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"><span class="chip">${r.theme} · ${esc(THEMES[r.theme].name)}</span><span class="chip">${esc(CATS[r.cat])}</span><span class="chip">${LEVELS[r.level]}</span><span class="chip">${EVS[r.ev]} evidence</span><span class="chip">${r.mins} min</span></div>
       <h1>${esc(r.title)}</h1><p style="font-size:18px">${esc(r.summary)}${r.summaryFixed ? ` <span class="chip">Corrected</span>` : ""}</p>
+      ${r.adapted ? `<p class="adapted">Adapted from “${esc(r.adapted.title)}”, ${esc(r.adapted.by)}${r.adapted.year ? ` (${esc(r.adapted.year)})` : ""}. Rewritten as an interactive exercise; see the original at ${esc(r.adapted.where)}.${r.adapted.note ? " " + esc(r.adapted.note) : ""}</p>` : ""}
       ${r.fixedCount ? `<p class="small"><a href="#r-${esc(r.id)}" data-jump="scan" style="color:#fff">${r.fixedCount} correction${r.fixedCount === 1 ? "" : "s"} applied after a rescan</a></p>` : ""}
       <div class="prog" aria-hidden="true"><i id="pbar"></i></div><p class="small" id="ptext" style="margin-top:6px"></p>
       ${parts ? `<nav class="parts scroll" aria-label="Parts">${r.sections.map((s, i) => `<a href="#r-${esc(r.id)}" data-jump="p${i}">${i + 1}${s.h ? ". " + esc(String(s.h).replace(/^Part \d+ · /, "").replace(/^\d+ · /, "")) : ""}</a>`).join("")}</nav>` : ""}
@@ -337,7 +339,7 @@ function patchReaderFields() {
   if (!openId || $("reader").hidden) return;
   const a = S.resp[openId]?.answers || {};
   document.querySelectorAll("#reader [data-q]").forEach(el => {
-    if (el === document.activeElement || el.tagName === "BUTTON") return;
+    if (el === document.activeElement || el.tagName === "BUTTON" || /radio|checkbox/.test(el.type)) return;
     const v = a[el.dataset.q]; if (v === undefined) return;
     if (String(el.value) !== String(v)) { el.value = v; const o = $("o-" + el.dataset.q); if (o) o.textContent = v; }
   });
@@ -440,6 +442,7 @@ function journalRows() {
 }
 function fmtAns(q, v) {
   if (q.type === "mc") return (q.options[v] ?? "") + (v === q.answer ? " (correct)" : "");
+  if (window.QT.TYPES.includes(q.type)) return window.QT.fmt(q, v);
   if (q.type === "sleeplog") return `${v.length} night(s) logged; average efficiency ${Math.round(v.map(calc).reduce((s, c) => s + c.se, 0) / v.length)}%`;
   if (q.type === "pacer") return `${v.sessions} session(s), ${v.minutes} min`;
   return String(v);
@@ -511,6 +514,8 @@ document.addEventListener("click", e => {
   if (b.dataset.scdismiss) { window.Rescan.st(openId).dismissed.add(+b.dataset.scdismiss); scanUI(byId(openId)).refresh(); return; }
   if (b.dataset.scapply) { const r = byId(openId); b.disabled = true; b.textContent = "Applying…"; window.Rescan.applyFinding(r, scanCtx(r), +b.dataset.scapply)?.catch(() => { b.disabled = false; b.textContent = "Couldn't save; try again"; }); return; }
   if (b.dataset.scundo) { b.disabled = true; window.Rescan.undo(scanCtx(byId(openId)), b.dataset.scundo).catch(() => { b.disabled = false; b.textContent = "Couldn't undo; try again"; }); return; }
+  if (b.dataset.logdel) { const qid = b.dataset.logdel, q = qsOf(byId(openId)).find(x => x.id === qid), rec = touch(openId);
+    rec.answers[qid] = (rec.answers[qid] || []).filter((_, i) => i !== +b.dataset.i); $("lgl-" + qid).innerHTML = window.QT.logList(q, rec.answers[qid]); refreshProgress(openId); return; }
   if (b.id === "donebtn") { const rec = touch(openId); rec.done = !rec.done; refreshProgress(openId); return; }
   if (b.id === "pcgo") { pace ? stopPace(true) : startPace(); return; }
   if (b.dataset.delnight) { const rec = touch(openId); rec.answers.log = (rec.answers.log || []).filter(x => x.date !== b.dataset.delnight); renderSleepList(); refreshProgress(openId); return; }
@@ -534,11 +539,23 @@ document.addEventListener("input", e => {
   if (t.id === "sc-src") { window.Rescan.st(openId).src = t.value; return; }
   if (t.dataset?.sck) { const m = window.Rescan.st(openId); m.kinds = t.checked ? [...new Set([...m.kinds, t.dataset.sck])] : m.kinds.filter(k => k !== t.dataset.sck); return; }
   if (t.id === "sc-web") { window.Rescan.st(openId).web = t.checked; return; }
+  if (t.dataset?.qc) { setAnswer(openId, t.dataset.qc, [...document.querySelectorAll(`[data-qc="${t.dataset.qc}"]`)].filter(x => x.checked).map(x => +x.value)); return; }
+  if (t.dataset?.qr) { setAnswer(openId, t.dataset.qr, +t.value); return; }
+  if (t.dataset?.qg) { const cur = { ...(S.resp[openId]?.answers?.[t.dataset.qg] || {}) }; cur[t.dataset.row] = +t.value; setAnswer(openId, t.dataset.qg, cur); return; }
+  if (t.dataset?.spend) { const o = $("sp-" + t.dataset.q); if (o) o.innerHTML = window.QT.spendText(+t.value || 0); }
   if (t.closest("#reader") && t.dataset.q) {
     const v = t.type === "range" ? +t.value : t.value;
     if (t.type === "range") $("o-" + t.dataset.q).textContent = v;
     setAnswer(openId, t.dataset.q, v);
   }
+});
+document.addEventListener("submit", e => {
+  const f = e.target.closest?.("[data-logform]"); if (!f) return;
+  e.preventDefault();
+  const qid = f.dataset.logform, q = qsOf(byId(openId)).find(x => x.id === qid), entry = window.QT.readLog(q);
+  if (!entry) return;
+  const rec = touch(openId); rec.answers[qid] = [entry, ...(rec.answers[qid] || [])].slice(0, 200);
+  window.QT.clearLog(q); $("lgl-" + qid).innerHTML = window.QT.logList(q, rec.answers[qid]); refreshProgress(openId);
 });
 document.addEventListener("change", async e => {
   const t = e.target; if (t.id !== "sc-file" || !t.files?.[0]) return;
