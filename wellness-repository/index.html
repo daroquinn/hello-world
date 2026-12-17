@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mental wellness depository</title>
+<meta name="claude:search" content="A library of mental wellness resources grouped by theme: motivational interviewing, metacognition, self-compassion, harm reduction, and sleep and mental hygiene. Each resource is rated by level (preparatory, intro, advanced) and strength of evidence, academic readings are split into short parts with comprehension questions you answer on the page, and a weekly plan and a filtered random picker suggest what to do next. Like a self-paced course workbook or a therapy worksheet library.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1d22);--ink:light-dark(#14262b,#e9f1f2);--mute:light-dark(#4d6268,#a9bcc0);
+--band:light-dark(#0d4550,#0f3a43);--bandink:#f3fbfb;--soft:light-dark(#eef5f6,#12292f);--line:light-dark(#d3e1e4,#24434b);
+--acc:light-dark(#ff6a4d,#ff8a70);--card:light-dark(#ffffff,#10252b);
+--A:light-dark(#c8462a,#ff8e72);--B:light-dark(#2759b8,#86aaf5);--C:light-dark(#b2336a,#f08ab5);--D:light-dark(#8a5c00,#e8b54a);--E:light-dark(#0b7a74,#4fd1c5);
+--ok:light-dark(#11795a,#5fd6a8);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:19px}
+a{color:inherit}
+p{margin:.4em 0 .8em}
+.band{padding-block:clamp(26px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,.btn,select,input,textarea{font:inherit;font-size:16px}
+button,.btn{min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:#1b0b06}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=number],input[type=time],input[type=date],textarea,select{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+textarea{min-height:88px;resize:vertical}
+.muted{color:var(--mute)}
+.small{font-size:14px}
+.scroll{overflow-x:auto}
+
+/* header */
+header.band{background:var(--band);color:var(--bandink)}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+nav.scroll{display:flex;gap:8px;margin-top:18px;padding-bottom:4px}
+nav a{flex:none;padding:10px 14px;border-radius:999px;background:rgb(255 255 255/.1);text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+nav a[aria-current]{background:var(--bandink);color:var(--band)}
+.sync{font-size:14px;opacity:.85;margin-top:10px}
+.week{background:rgb(255 255 255/.08);border-radius:18px;padding:18px}
+.week h2{font-size:24px;margin:0}
+.wk{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.wk a{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border-radius:14px;background:var(--bg);color:var(--ink);text-decoration:none}
+.wk .tag{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;font-size:18px}
+.wk b{display:block;line-height:1.25}
+.wk .done{color:var(--ok);font-weight:700;font-size:14px}
+
+/* theme colours */
+.tA{--t:var(--A);--td:#b13d22}.tB{--t:var(--B);--td:#234fa3}.tC{--t:var(--C);--td:#9e2c5e}.tD{--t:var(--D);--td:#7a5200}.tE{--t:var(--E);--td:#0a6b66}
+.tag{background:var(--td)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13.5px;font-weight:600;border:1.5px solid var(--line);white-space:nowrap}
+.chip.th{border-color:var(--t);color:var(--t)}
+.lv{display:inline-flex;gap:3px;vertical-align:middle}
+.lv i{width:16px;height:6px;border-radius:3px;background:var(--line)}
+.lv i.on{background:var(--ink)}
+
+/* picker */
+#random{background:var(--soft)}
+.pick{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:820px){.pick{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;padding:0;margin:0 0 14px}
+legend{font-weight:700;margin-bottom:6px}
+.tg{display:flex;flex-wrap:wrap;gap:8px}
+.tg label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;font-size:15px}
+.tg input{position:absolute;opacity:0;width:1px;height:1px}
+.tg label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tg label.tc:has(input:checked){background:var(--td);border-color:var(--td);color:#fff}
+.drawn{background:var(--card);border-radius:18px;padding:22px;border:1.5px solid var(--line);min-height:220px;display:flex;flex-direction:column;gap:8px}
+.pool{font-size:15px;font-weight:600}
+
+/* library */
+.theme{padding-block:26px;border-top:1.5px solid var(--line)}
+.theme>header{display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;margin-bottom:12px}
+.theme>header .tag{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;font-family:Fraunces,serif;font-size:20px;align-self:center}
+.theme>header p{flex:1 1 320px;margin:0}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.lanes{grid-template-columns:minmax(0,1fr)}}
+.lane h3{font-family:Figtree,sans-serif;font-size:15px;font-weight:700;color:var(--mute);display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.cards{display:flex;flex-direction:column;gap:10px}
+.card{display:block;text-decoration:none;padding:14px 16px;border-radius:14px;background:var(--card);border:1.5px solid var(--line);color:var(--ink)}
+.card:hover{border-color:var(--t)}
+.card b{display:block;font-size:17px;line-height:1.25;margin:4px 0 6px}
+.card .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13.5px;color:var(--mute)}
+.card .ok{color:var(--ok);font-weight:700}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px;margin-top:10px}
+.key ul{margin:6px 0;padding-left:20px}
+.ev{font-weight:700}
+.ev-strong{color:var(--ok)}.ev-moderate{color:var(--B)}.ev-emerging{color:var(--D)}.ev-foundational{color:var(--mute)}
+
+/* reader */
+.reader{max-width:820px;margin:0 auto}
+.rhead{background:var(--td);color:#fff}
+.rhead .chip{border-color:rgb(255 255 255/.6);color:#fff}
+.rhead a.back{color:#fff;font-weight:600}
+.prog{height:10px;border-radius:5px;background:rgb(255 255 255/.25);overflow:hidden;margin-top:16px}
+.prog i{display:block;height:100%;background:#fff;width:0}
+.parts{display:flex;gap:8px;margin:16px 0 0}
+.parts a{flex:none;font-size:14px;padding:8px 12px;border-radius:999px;border:1.5px solid rgb(255 255 255/.5);text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
+section.part{padding-block:22px;border-bottom:1.5px solid var(--line)}
+section.part .n{font-size:14px;font-weight:700;color:var(--t)}
+.q{background:var(--soft);border-radius:14px;padding:16px;margin-top:14px}
+.q>p:first-child{font-weight:600;margin-top:0}
+.q .opts{display:flex;flex-direction:column;gap:8px}
+.q .opts button{justify-content:flex-start;text-align:left;border-radius:12px;border-color:var(--line);background:var(--card);font-weight:500;width:100%}
+.q .opts button.right{border-color:var(--ok);color:var(--ok);font-weight:700}
+.q .opts button.wrong{border-color:var(--bad);color:var(--bad)}
+.fb{margin-top:8px;font-size:15px}
+.saved{font-size:13px;color:var(--mute);margin-top:4px;min-height:1.2em}
+input[type=range]{width:100%;accent-color:var(--t);height:44px}
+.scale{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.scale output{font-weight:800;font-size:20px;min-width:2.5ch;text-align:center}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute)}
+.ref td:first-child{font-weight:700}
+.part table{display:block;overflow-x:auto}
+.prg{display:grid;gap:8px;margin-top:22px;max-width:460px}
+.prg div{display:grid;grid-template-columns:28px minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:14px}
+.prg .tag{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800}
+.prg .small{display:block}.prg .bar{display:block;margin-top:3px;height:8px;border-radius:4px;background:rgb(255 255 255/.18);overflow:hidden}
+.prg .bar i{display:block;height:100%;background:var(--acc)}
+.bottom{padding-block:24px}
+.bottom h2{font-size:24px;margin-top:20px}
+.rel{display:flex;flex-wrap:wrap;gap:8px}
+.rel a{text-decoration:none;white-space:normal;min-height:40px}
+.donebar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:18px 0}
+/* widgets */
+.pacer{display:grid;place-items:center;gap:12px;padding:10px 0}
+.orb{width:180px;height:180px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--t) 50%,#fff),var(--td));transform:scale(.55);transition-property:transform;transition-timing-function:ease-in-out}
+.cue{font-weight:700;font-size:20px;min-height:1.4em}
+@media(prefers-reduced-motion:reduce){.orb{transition:none!important;transform:scale(.8)!important}}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.grid2 label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:4px}
+.se{font-size:28px;font-weight:800;font-family:Fraunces,serif}
+/* journal & add */
+.jr{padding:16px 0;border-bottom:1.5px solid var(--line)}
+.jr dl{margin:8px 0 0;display:grid;gap:6px}
+.jr dt{font-weight:600;font-size:14px;color:var(--mute)}
+.jr dd{margin:0 0 6px;white-space:pre-wrap}
+form .row{margin-bottom:14px}
+form label.f{display:block;font-weight:700;margin-bottom:4px}
+.hint{font-size:14px;color:var(--mute)}
+pre{background:var(--soft);padding:12px;border-radius:10px;overflow-x:auto;font-size:14px}
+.note{padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}
+[hidden]{display:none!important}
+footer.band{background:var(--soft);font-size:15px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home">
+<header class="band"><div class="wrap top">
+  <div>
+    <h1>Mental wellness depository</h1>
+    <p style="font-size:18px;max-width:34em">Worksheets, readings, reference sheets and self-care practices, grouped by theme and rated from preparatory to advanced. Answer questions right on the page; your responses are kept in your private journal.</p>
+    <nav class="scroll" aria-label="Sections">
+      <a href="#week">This week</a><a href="#random">Random pick</a><a href="#library">Library</a><a href="#journal">My journal</a><a href="#add">Add a resource</a>
+    </nav>
+    <div class="prg" id="prg" aria-label="Progress by theme"></div>
+    <p class="sync" id="sync">Saving on this device until cloud sync connects…</p>
+  </div>
+  <div class="week" id="week">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap">
+      <h2>This week's mix</h2><span class="small" id="wklabel"></span>
+    </div>
+    <p class="small" style="margin:4px 0 0;opacity:.85">One resource from four themes, starting at the lowest level you haven't finished.</p>
+    <div class="wk" id="wk"></div>
+    <button type="button" id="reshuffle">Swap this week's mix</button>
+  </div>
+</div></header>
+
+<section class="band" id="random"><div class="wrap pick">
+  <div>
+    <h2>Random pick</h2>
+    <p class="muted">Turn filters on or off to set the pool. Nothing selected in a group means every option in that group counts.</p>
+    <div id="filters"></div>
+  </div>
+  <div>
+    <p class="pool" id="pool"></p>
+    <div class="drawn" id="drawn" aria-live="polite"><p class="muted">Press Draw to pick something from the pool.</p></div>
+    <p style="margin-top:12px"><button type="button" class="pri" id="draw">Draw a resource</button></p>
+  </div>
+</div></section>
+
+<section class="band" id="library"><div class="wrap">
+  <h2>Library</h2>
+  <p class="muted" style="max-width:46em">Each theme runs left to right from preparatory to advanced. Reference sheets link to the exercises that use them, and long academic readings are split into short parts with questions between them.</p>
+  <div id="themes"></div>
+  <div class="theme" id="key">
+    <h2>How resources are rated</h2>
+    <div class="key">
+      <div><h3>Level (rigor)</h3><ul>
+        <li><b>Preparatory</b>: short, plain-language, no background needed.</li>
+        <li><b>Intro</b>: structured worksheets and mini-lectures that build a skill.</li>
+        <li><b>Advanced</b>: guided readings of research papers, with comprehension checks.</li></ul></div>
+      <div><h3>Evidence</h3><ul>
+        <li><span class="ev ev-strong">Strong</span>: several trials or meta-analyses, or a clinical guideline.</li>
+        <li><span class="ev ev-moderate">Moderate</span>: some trials, or mostly correlational evidence.</li>
+        <li><span class="ev ev-emerging">Emerging</span>: early or small studies; promising.</li>
+        <li><span class="ev ev-foundational">Theory or practice</span>: a classic paper, model or clinical technique, not an efficacy claim.</li></ul></div>
+      <div><h3>Categories</h3><ul>
+        <li>Academic resources</li><li>Therapy worksheets</li><li>Reference sheets and backgrounders</li><li>Self-care and bioregulation</li></ul></div>
+    </div>
+  </div>
+</div></section>
+</div>
+
+<!-- READER -->
+<div id="reader" hidden></div>
+
+<!-- JOURNAL -->
+<div id="journal" hidden>
+<header class="band" style="background:var(--band);color:var(--bandink)"><div class="wrap">
+  <p><a href="#library" style="color:inherit;font-weight:600">Back to the library</a></p>
+  <h1>My journal</h1>
+  <p>Everything you've answered, newest first. It's stored privately under your account: the artifact's owner and other viewers can't read it.</p>
+  <p><button type="button" id="copyj">Copy journal as text</button> <span id="copied" class="small"></span></p>
+</div></header>
+<section class="band"><div class="wrap reader" id="jlist"></div></section>
+</div>
+
+<!-- ADD -->
+<div id="add" hidden>
+<header class="band" style="background:var(--band);color:var(--bandink)"><div class="wrap">
+  <p><a href="#library" style="color:inherit;font-weight:600">Back to the library</a></p>
+  <h1>Add a resource</h1>
+  <p>Saved to the shared library, so everyone with access to this page sees it under its theme and in the random picker.</p>
+</div></header>
+<section class="band"><div class="wrap reader">
+  <p class="note" id="addlock" hidden>Your access level lets you read the shared library but not add to it. Ask the owner for Contributor access.</p>
+  <form id="addf" autocomplete="off">
+    <div class="row"><label class="f" for="f-title">Title</label><input type="text" id="f-title" required maxlength="140"></div>
+    <div class="grid2 row">
+      <label for="f-theme">Theme<select id="f-theme"></select></label>
+      <label for="f-cat">Category<select id="f-cat"></select></label>
+      <label for="f-level">Level<select id="f-level"><option value="1">Preparatory</option><option value="2">Intro</option><option value="3">Advanced</option></select></label>
+      <label for="f-ev">Evidence<select id="f-ev"><option value="strong">Strong</option><option value="moderate">Moderate</option><option value="emerging">Emerging</option><option value="foundational" selected>Theory or practice</option></select></label>
+      <label for="f-mins">Minutes<input type="number" id="f-mins" min="1" max="240" value="15"></label>
+    </div>
+    <div class="row"><label class="f" for="f-sum">One-line summary</label><input type="text" id="f-sum" maxlength="300"></div>
+    <div class="row"><label class="f" for="f-body">Content</label>
+      <p class="hint">Start each section with a line beginning <code>## </code>. Put a free-text question on its own line starting with <code>? </code>. For a multiple-choice check, write <code>?? Question | option | *right option | option</code>. Questions appear after the section they're in, so long readings get chunked automatically.</p>
+      <textarea id="f-body" style="min-height:240px" placeholder="## Part 1 · The question&#10;Plain-language summary of the first part.&#10;?? What kind of study was this? | Case study | *Randomised trial | Survey&#10;&#10;## Part 2 · Findings&#10;…&#10;? In your own words, what did they find?"></textarea></div>
+    <div class="row"><label class="f" for="f-src">Sources mentioned</label>
+      <p class="hint">One per line: <code>Citation | where to find it</code></p>
+      <textarea id="f-src"></textarea></div>
+    <div class="row"><label class="f" for="f-sim">Similar resources</label>
+      <p class="hint">One per line: <code>Name | where to look</code></p>
+      <textarea id="f-sim"></textarea></div>
+    <p><button type="submit" class="pri" id="f-save">Save to the library</button> <span id="f-msg" class="small" role="status"></span></p>
+  </form>
+</div></section>
+</div>
+
+<footer class="band"><div class="wrap">
+  <p><b>Not a substitute for care.</b> These resources are for education and self-help. If you're in crisis in the US, call or text <b>988</b> (Suicide &amp; Crisis Lifeline), or call <b>911</b> in an emergency. SAMHSA's National Helpline, <b>1-800-662-4357</b>, offers free, confidential treatment referral 24/7.</p>
+  <p class="muted small">Reading guides summarise published research in our own words and point to the originals; they are not a replacement for reading the papers.</p>
+</div></footer>
+
+<script src="library-ab.js"></script>
+<script src="library-cde.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#addf input,#addf textarea,#addf select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

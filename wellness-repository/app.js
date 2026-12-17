@@ -1,0 +1,485 @@
+/* Mental wellness depository: app logic.
+   Data: window.LIB (curated, static) + shared "resources" collection in the artifact db (community).
+   Responses: db collection data/users/<uid>/<resourceId>, mirrored to localStorage as a cache. */
+{
+const THEMES = {
+  A: { name: "Motivational interviewing", blurb: "Talking about change in a way that draws out your own reasons: OARS, change talk, rulers." },
+  B: { name: "Metacognition", blurb: "Thinking about thinking: spotting thinking traps, reframing, and changing how you relate to worry." },
+  C: { name: "Self-compassion", blurb: "Kristin Neff's model and practices for meeting difficulty with kindness, both tender and fierce." },
+  D: { name: "Harm reduction", blurb: "Practical, evidence-based ways to reduce the risks of alcohol and drug use, whatever your goal." },
+  E: { name: "Sleep & mental hygiene", blurb: "Evidence-graded habits for sleep, breathing and movement: the everyday care of a nervous system." }
+};
+const CATS = { academic: "Academic resource", worksheet: "Therapy worksheet", reference: "Reference sheet / backgrounder", selfcare: "Self-care & bioregulation" };
+const LEVELS = { 1: "Preparatory", 2: "Intro", 3: "Advanced" };
+const EVS = { strong: "Strong", moderate: "Moderate", emerging: "Emerging", foundational: "Theory or practice" };
+const LS = "mwd.v1.";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const lsGet = (k, d) => { try { const v = localStorage.getItem(LS + k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch {} };
+
+const S = {
+  resp: lsGet("resp", {}),       // { [rid]: {answers:{}, done:bool, updated:number} }
+  community: [],                 // normalised community resources
+  db: null, uid: null, cloud: false, canWrite: null,
+  filters: lsGet("filters", { theme: [], cat: [], level: [], ev: [], skipDone: true, community: true }),
+  weekShift: lsGet("weekShift", {}),
+  lastDraw: null
+};
+
+/* ---------- resources ---------- */
+const all = () => [...window.LIB, ...S.community];
+const byId = id => all().find(r => r.id === id);
+const qsOf = r => r.sections.flatMap(s => s.qs || []);
+const answered = (r, a) => qsOf(r).filter(q => q.type !== "pacer").filter(q => { const v = a?.[q.id]; return v !== undefined && v !== "" && !(Array.isArray(v) && !v.length); }).length;
+const isDone = id => !!S.resp[id]?.done;
+const lvBars = n => `<span class="lv" aria-label="${LEVELS[n]}">${[1,2,3].map(i => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
+
+/* Community resource from db → same shape as curated, with every string escaped at render. */
+function parseCommunity(id, d) {
+  const sections = []; let cur = null;
+  for (const raw of String(d.body || "").split("\n")) {
+    const line = raw.trimEnd();
+    if (line.startsWith("## ")) { cur = { h: line.slice(3), text: [], qs: [] }; sections.push(cur); continue; }
+    if (!cur) { cur = { h: "", text: [], qs: [] }; sections.push(cur); }
+    if (line.startsWith("?? ")) {
+      const parts = line.slice(3).split("|").map(s => s.trim()).filter(Boolean);
+      const opts = parts.slice(1); const ans = opts.findIndex(o => o.startsWith("*"));
+      cur.qs.push({ id: "q" + sections.length + "_" + cur.qs.length, type: "mc", prompt: parts[0] || "Question", options: opts.map(o => o.replace(/^\*/, "")), answer: ans < 0 ? 0 : ans, explain: "" });
+    } else if (line.startsWith("? ")) {
+      cur.qs.push({ id: "q" + sections.length + "_" + cur.qs.length, type: "text", prompt: line.slice(2) });
+    } else cur.text.push(line);
+  }
+  const lines = s => String(s || "").split("\n").map(l => l.split("|").map(x => x.trim())).filter(p => p[0]);
+  return {
+    id: "u-" + id, docId: id, community: true,
+    theme: THEMES[d.theme] ? d.theme : "A", cat: CATS[d.cat] ? d.cat : "worksheet",
+    level: [1,2,3].includes(+d.level) ? +d.level : 1, ev: EVS[d.ev] ? d.ev : "foundational",
+    mins: +d.mins || 15, format: "Community resource", title: String(d.title || "Untitled"), summary: String(d.summary || ""),
+    sections: sections.map(s => ({
+      h: s.h,
+      body: s.text.join("\n").split(/\n{2,}/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join(""),
+      qs: s.qs.map(q => ({ ...q, prompt: q.prompt, options: q.options })), plain: true
+    })),
+    related: [], sources: lines(d.sources).map(p => ({ cite: p[0], find: p[1] || "" })), similar: lines(d.similar).map(p => ({ name: p[0], where: p[1] || "" }))
+  };
+}
+
+/* ---------- storage ---------- */
+const pending = {}, timers = {};
+function touch(rid) {
+  const r = S.resp[rid] || (S.resp[rid] = { answers: {}, done: false });
+  r.updated = Date.now();
+  lsSet("resp", S.resp);
+  clearTimeout(timers[rid]);
+  timers[rid] = setTimeout(() => push(rid), 700);
+  return r;
+}
+function push(rid) {
+  if (!S.cloud) return;
+  const body = JSON.parse(JSON.stringify(S.resp[rid]));
+  pending[rid] = (pending[rid] || Promise.resolve())
+    .then(() => S.db.collection("data/users/" + S.uid).doc(rid).set(body))
+    .then(() => setSync("Saved to your private cloud journal."))
+    .catch(e => setSync(e?.code === "quota_exceeded" ? "Cloud storage is full; answers are kept on this device." : "Couldn't reach cloud storage; answers are kept on this device for now."));
+}
+function setSync(t) { $("sync").textContent = t; }
+function setAnswer(rid, qid, val) { const r = touch(rid); r.answers[qid] = val; markSaved(qid); refreshProgress(rid); }
+function markSaved(qid) { const el = document.querySelector(`[data-saved="${qid}"]`); if (el) el.textContent = S.cloud ? "Saved" : "Saved on this device"; }
+
+async function connect() {
+  const t = setTimeout(() => { if (!S.cloud) setSync("Cloud storage isn't reachable yet; answers are saved on this device."); }, 10000);
+  try {
+    const [db, user] = await Promise.all([window.claude?.use?.("db"), window.claude?.use?.("user")]);
+    if (!db) { clearTimeout(t); setSync("Sign in to sync your journal across devices. For now, answers are saved on this device."); return; }
+    S.db = db;
+    S.uid = user ? await user.id() : null;
+    if (user?.can) { try { S.canWrite = await user.can("data.write"); } catch {} }
+    $("addlock").hidden = S.canWrite !== false; $("f-save").disabled = S.canWrite === false;
+
+    db.collection("resources").onSnapshot(snap => {
+      S.community = snap.docs.filter(d => d.exists).map(d => parseCommunity(d.id, d.data()));
+      route(true);
+    }, () => {});
+
+    if (!S.uid) { clearTimeout(t); setSync("Your journal is saved on this device (no private cloud space for this visit)."); return; }
+    let first = true;
+    db.collection("data/users/" + S.uid).onSnapshot(snap => {
+      if (snap.metadata.fromCache) { mergeCloud(snap, false); return; }
+      clearTimeout(t);
+      mergeCloud(snap, first);
+      if (first) { first = false; S.cloud = true; setSync("Synced: your journal is private to you and saved in the cloud."); }
+    }, () => { clearTimeout(t); setSync("Cloud sync stopped; answers are saved on this device."); });
+  } catch { clearTimeout(t); setSync("Answers are saved on this device."); }
+}
+function mergeCloud(snap, uploadLocal) {
+  const seen = new Set(), newer = [];
+  for (const d of snap.docs) {
+    if (!d.exists) continue;
+    seen.add(d.id);
+    const c = d.data(), l = S.resp[d.id];
+    if (!l || (c.updated || 0) >= (l.updated || 0)) S.resp[d.id] = JSON.parse(JSON.stringify(c));
+    else if (uploadLocal) newer.push(d.id);
+  }
+  lsSet("resp", S.resp);
+  if (uploadLocal) { S.cloud = true; for (const id of Object.keys(S.resp)) if (!seen.has(id) || newer.includes(id)) push(id); }
+  route(true);
+}
+
+/* ---------- weekly mix ---------- */
+function isoWeek(d) {
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = (t.getDay() + 6) % 7; t.setDate(t.getDate() - day + 3);
+  const y = t.getFullYear(), first = new Date(y, 0, 4);
+  return [y, 1 + Math.round(((t - first) / 864e5 - 3 + ((first.getDay() + 6) % 7)) / 7)];
+}
+function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32; }
+function weekMix() {
+  const [y, w] = isoWeek(new Date()), key = y + "-" + w, shift = S.weekShift[key] || 0;
+  const rand = rng(y * 100 + w + shift * 7919);
+  const ts = Object.keys(THEMES); const skip = ts[(w + shift) % ts.length];
+  const used = new Set(), out = [];
+  for (const th of ts.filter(t => t !== skip)) {
+    const pool = all().filter(r => r.theme === th);
+    const open = pool.filter(r => !isDone(r.id)); const src = open.length ? open : pool;
+    const minL = Math.min(...src.map(r => r.level));
+    let cands = src.filter(r => r.level === minL).map(r => [rand(), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    if (src.length > cands.length) cands = cands.concat(src.filter(r => r.level !== minL));
+    const pick = cands.find(r => !used.has(r.cat)) || cands[0];
+    if (pick) { used.add(pick.cat); out.push(pick); }
+  }
+  return { key, label: `Week ${w}, ${y}`, items: out };
+}
+function renderProgress() {
+  $("prg").innerHTML = Object.entries(THEMES).map(([k, t]) => {
+    const rs = all().filter(r => r.theme === k), d = rs.filter(r => isDone(r.id)).length;
+    return `<div class="t${k}"><span class="tag">${k}</span><span><span class="small">${esc(t.name)}</span><span class="bar"><i style="width:${rs.length ? d / rs.length * 100 : 0}%"></i></span></span><span>${d}/${rs.length}</span></div>`;
+  }).join("");
+}
+function renderWeek() {
+  const m = weekMix();
+  $("wklabel").textContent = m.label;
+  $("wk").innerHTML = m.items.map(r => `<a href="#r-${esc(r.id)}" class="t${r.theme}">
+    <span class="tag">${r.theme}</span>
+    <span><b>${esc(r.title)}</b><span class="small muted">${esc(THEMES[r.theme].name)} · ${esc(CATS[r.cat])} · ${LEVELS[r.level]}</span></span>
+    ${isDone(r.id) ? `<span class="done">Done</span>` : `<span class="small muted">${r.mins} min</span>`}</a>`).join("");
+}
+
+/* ---------- random picker ---------- */
+const FGROUPS = [
+  ["theme", "Theme", Object.fromEntries(Object.entries(THEMES).map(([k, v]) => [k, k + " · " + v.name]))],
+  ["cat", "Category", CATS], ["level", "Level", LEVELS], ["ev", "Evidence", EVS]
+];
+function renderFilters() {
+  const f = S.filters;
+  $("filters").innerHTML = FGROUPS.map(([g, label, opts]) => `<fieldset><legend>${label}</legend><div class="tg">${
+    Object.entries(opts).map(([k, v]) => `<label class="${g === "theme" ? "tc t" + k : ""}"><input type="checkbox" id="f-${g}-${k}" data-g="${g}" value="${k}" ${f[g].map(String).includes(String(k)) ? "checked" : ""}>${esc(v)}</label>`).join("")
+  }</div></fieldset>`).join("") + `<fieldset><legend>Options</legend><div class="tg">
+    <label><input type="checkbox" id="f-skip" ${f.skipDone ? "checked" : ""}>Skip finished</label>
+    <label><input type="checkbox" id="f-comm" ${f.community ? "checked" : ""}>Include community-added</label></div></fieldset>`;
+}
+function poolList() {
+  const f = S.filters, ok = (g, v) => !f[g].length || f[g].map(String).includes(String(v));
+  return all().filter(r => ok("theme", r.theme) && ok("cat", r.cat) && ok("level", r.level) && ok("ev", r.ev)
+    && !(f.skipDone && isDone(r.id)) && (f.community || !r.community));
+}
+function renderPool() { const n = poolList().length; $("pool").textContent = n ? `${n} resource${n === 1 ? "" : "s"} in the pool` : "No resources match these filters. Turn one off to widen the pool."; $("draw").disabled = !n; }
+function draw() {
+  const p = poolList(); if (!p.length) return;
+  let r = p[Math.floor(Math.random() * p.length)];
+  if (p.length > 1 && r.id === S.lastDraw) r = p[(p.indexOf(r) + 1) % p.length];
+  S.lastDraw = r.id;
+  $("drawn").className = "drawn t" + r.theme;
+  $("drawn").innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px"><span class="chip th">${r.theme} · ${esc(THEMES[r.theme].name)}</span><span class="chip">${esc(CATS[r.cat])}</span></div>
+    <h3 style="font-size:24px;margin:6px 0 0">${esc(r.title)}</h3>
+    <p class="small muted" style="margin:0">${lvBars(r.level)} ${LEVELS[r.level]} · <span class="ev ev-${r.ev}">${EVS[r.ev]}</span> evidence · ${r.mins} min</p>
+    <p>${esc(r.summary)}</p><p style="margin-top:auto"><a class="btn pri" href="#r-${esc(r.id)}">Open it</a></p>`;
+}
+
+/* ---------- library ---------- */
+function card(r) {
+  const a = S.resp[r.id]?.answers, n = qsOf(r).length, k = answered(r, a);
+  return `<a class="card t${r.theme}" href="#r-${esc(r.id)}">
+    <span class="meta"><span>${esc(CATS[r.cat])}</span>${r.community ? `<span class="chip">Community</span>` : ""}</span>
+    <b>${esc(r.title)}</b>
+    <span class="meta"><span class="ev ev-${r.ev}">${EVS[r.ev]}</span>· ${r.mins} min · ${esc(r.format)}
+    ${isDone(r.id) ? `<span class="ok">· Done</span>` : k ? `<span>· ${k}/${n} answered</span>` : ""}</span></a>`;
+}
+function renderLibrary() {
+  $("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => {
+    const rs = all().filter(r => r.theme === k);
+    return `<div class="theme t${k}" id="theme-${k}"><header><span class="tag">${k}</span><h2 style="margin:0">${esc(t.name)}</h2><p class="muted">${esc(t.blurb)}</p></header>
+    <div class="lanes">${[1,2,3].map(l => `<div class="lane"><h3>${lvBars(l)} ${LEVELS[l]}</h3><div class="cards">${
+      rs.filter(r => r.level === l).map(card).join("") || `<p class="small muted">Nothing here yet.</p>`}</div></div>`).join("")}</div></div>`;
+  }).join("");
+}
+
+/* ---------- reader ---------- */
+let openId = null;
+function qHTML(r, q) {
+  const a = S.resp[r.id]?.answers || {}, v = a[q.id], fid = `a-${q.id}`;
+  const p = r.community ? esc(q.prompt) : q.prompt;
+  if (q.type === "mc") {
+    const opts = q.options.map((o, i) => {
+      const cls = v === undefined ? "" : i === q.answer ? "right" : i === v ? "wrong" : "";
+      return `<button type="button" class="${cls}" data-q="${q.id}" data-i="${i}">${r.community ? esc(o) : o}</button>`;
+    }).join("");
+    const fb = v === undefined ? "" : (v === q.answer ? "Correct. " : "Not quite. ") + (r.community ? esc(q.explain) : q.explain);
+    return `<div class="q"><p>${p}</p><div class="opts">${opts}</div><p class="fb" data-fb="${q.id}" aria-live="polite">${fb}</p></div>`;
+  }
+  if (q.type === "scale") {
+    const val = v ?? Math.round((q.min + q.max) / 2);
+    return `<div class="q"><p><label for="${fid}">${p}</label></p><div class="scale"><span>${esc(q.lo)}</span>
+      <input type="range" id="${fid}" data-q="${q.id}" min="${q.min}" max="${q.max}" step="${q.step || 1}" value="${val}"><span>${esc(q.hi)}</span></div>
+      <p style="text-align:center;margin:4px 0 0"><output id="o-${q.id}">${v === undefined ? "–" : v}</output></p><p class="saved" data-saved="${q.id}"></p></div>`;
+  }
+  if (q.type === "sleeplog") return sleepHTML(r, q);
+  if (q.type === "pacer") return pacerHTML();
+  return `<div class="q"><p><label for="${fid}">${p}</label></p><textarea id="${fid}" data-q="${q.id}">${esc(v || "")}</textarea><p class="saved" data-saved="${q.id}"></p></div>`;
+}
+function renderReader(id) {
+  const r = byId(id), el = $("reader");
+  if (!r) { el.innerHTML = `<section class="band"><div class="wrap reader"><h1>Not found</h1><p>This resource isn't in the library (it may still be loading). <a href="#library">Back to the library</a></p></div></section>`; return; }
+  openId = id;
+  const h = s => r.community ? esc(s) : s;
+  const parts = r.sections.length > 1;
+  el.innerHTML = `<header class="band rhead t${r.theme}"><div class="wrap reader">
+      <p><a class="back" href="#library">Back to the library</a></p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"><span class="chip">${r.theme} · ${esc(THEMES[r.theme].name)}</span><span class="chip">${esc(CATS[r.cat])}</span><span class="chip">${LEVELS[r.level]}</span><span class="chip">${EVS[r.ev]} evidence</span><span class="chip">${r.mins} min</span></div>
+      <h1>${esc(r.title)}</h1><p style="font-size:18px">${esc(r.summary)}</p>
+      <div class="prog" aria-hidden="true"><i id="pbar"></i></div><p class="small" id="ptext" style="margin-top:6px"></p>
+      ${parts ? `<nav class="parts scroll" aria-label="Parts">${r.sections.map((s, i) => `<a href="#r-${esc(r.id)}" data-jump="p${i}">${i + 1}${s.h ? ". " + esc(String(s.h).replace(/^Part \d+ · /, "").replace(/^\d+ · /, "")) : ""}</a>`).join("")}</nav>` : ""}
+    </div></header>
+    <article class="band t${r.theme}" style="padding-top:0"><div class="wrap reader">
+      ${r.sections.map((s, i) => `<section class="part" id="p${i}">
+        ${parts ? `<span class="n">Part ${i + 1} of ${r.sections.length}</span>` : ""}
+        ${s.h ? `<h2>${h(s.h)}</h2>` : ""}${s.body}${(s.qs || []).map(q => qHTML(r, q)).join("")}</section>`).join("")}
+      <div class="donebar"><button type="button" class="pri" id="donebtn"></button><span class="small muted" id="donetxt"></span></div>
+      <div class="bottom">
+        ${r.related?.length ? `<h2>Connected resources</h2><div class="rel">${r.related.map(byId).filter(Boolean).map(x => `<a class="chip th t${x.theme}" href="#r-${esc(x.id)}">${x.theme} · ${esc(x.title)}</a>`).join("")}</div>` : ""}
+        <h2>Sources mentioned</h2>
+        ${r.sources.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Where to find it</th></tr></thead><tbody>${r.sources.map(s => `<tr><td>${esc(s.cite)}</td><td>${esc(s.find)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">None listed.</p>`}
+        <h2>Where to look for similar resources</h2>
+        ${r.similar.length ? `<ul>${r.similar.map(s => `<li><b>${esc(s.name)}</b>${s.where ? ": " + esc(s.where) : ""}</li>`).join("")}</ul>` : `<p class="muted">None listed.</p>`}
+        ${r.community && S.canWrite !== false ? `<p><button type="button" id="delres">Remove from shared library</button> <span id="delmsg" class="small"></span></p>` : ""}
+      </div></div></article>`;
+  refreshProgress(id); initSleep(r); initPacer();
+  window.scrollTo(0, 0);
+}
+function refreshProgress(id) {
+  if (openId !== id || $("reader").hidden) return;
+  const r = byId(id); if (!r) return;
+  const n = qsOf(r).filter(q => q.type !== "pacer").length, k = answered(r, S.resp[id]?.answers);
+  if ($("pbar")) $("pbar").style.width = (n ? (k / n) * 100 : isDone(id) ? 100 : 0) + "%";
+  if ($("ptext")) $("ptext").textContent = n ? `${k} of ${n} questions answered` : "";
+  $("donebtn").textContent = isDone(id) ? "Marked as done" : "Mark as done";
+  $("donetxt").textContent = isDone(id) ? "Click again to mark it unfinished. Done items are skipped by the weekly mix and (optionally) the picker." : "";
+}
+function patchReaderFields() {
+  if (!openId || $("reader").hidden) return;
+  const a = S.resp[openId]?.answers || {};
+  document.querySelectorAll("#reader [data-q]").forEach(el => {
+    if (el === document.activeElement || el.tagName === "BUTTON") return;
+    const v = a[el.dataset.q]; if (v === undefined) return;
+    if (String(el.value) !== String(v)) { el.value = v; const o = $("o-" + el.dataset.q); if (o) o.textContent = v; }
+  });
+  renderSleepList(); refreshProgress(openId);
+}
+
+/* sleep diary */
+function sleepHTML() {
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const f = (id, label, type, extra = "") => `<label for="sl-${id}">${label}<input type="${type}" id="sl-${id}" ${extra}></label>`;
+  return `<div class="q"><p>Log a night</p><form id="slform"><div class="grid2">
+    ${f("date", "Night of", "date", `value="${ymd}"`)}${f("bed", "Got into bed", "time", 'value="23:00"')}${f("try", "Tried to sleep", "time", 'value="23:15"')}
+    ${f("sol", "Minutes to fall asleep", "number", 'min="0" max="600" value="20"')}${f("waso", "Minutes awake in the night", "number", 'min="0" max="600" value="15"')}
+    ${f("wake", "Final wake-up", "time", 'value="07:00"')}${f("up", "Got out of bed", "time", 'value="07:15"')}
+    <label for="sl-q">Sleep quality<select id="sl-q"><option value="1">1 · Very poor</option><option value="2">2 · Poor</option><option value="3" selected>3 · Fair</option><option value="4">4 · Good</option><option value="5">5 · Very good</option></select></label>
+    </div><p style="margin-top:10px"><label for="sl-note" class="small" style="font-weight:600">Notes (caffeine, alcohol, naps, stress)</label><input type="text" id="sl-note"></p>
+    <p><button type="submit" class="pri">Add to diary</button></p></form><div id="sllist"></div></div>`;
+}
+const mins = t => { const [h, m] = String(t).split(":").map(Number); return h * 60 + m; };
+const span = (a, b) => { let d = mins(b) - mins(a); if (d <= 0) d += 1440; return d; };
+function calc(e) {
+  const tib = span(e.bed, e.up), tst = Math.max(0, span(e.try, e.wake) - (+e.sol || 0) - (+e.waso || 0));
+  return { tib, tst, se: tib ? Math.round((tst / tib) * 100) : 0 };
+}
+const hm = m => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+function initSleep(r) {
+  const form = $("slform"); if (!form) return;
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const g = k => $("sl-" + k).value;
+    if (!g("bed") || !g("try") || !g("wake") || !g("up")) return;
+    const entry = { date: g("date"), bed: g("bed"), try: g("try"), sol: +g("sol") || 0, waso: +g("waso") || 0, wake: g("wake"), up: g("up"), q: +g("q"), note: g("note") };
+    const rec = touch(r.id); const list = (rec.answers.log || []).filter(x => x.date !== entry.date);
+    list.push(entry); list.sort((a, b) => a.date < b.date ? 1 : -1);
+    rec.answers.log = list.slice(0, 120);
+    $("sl-note").value = ""; renderSleepList(); refreshProgress(r.id);
+  });
+  renderSleepList();
+}
+function renderSleepList() {
+  const el = $("sllist"); if (!el) return;
+  const log = S.resp[openId]?.answers?.log || [];
+  if (!log.length) { el.innerHTML = `<p class="small muted" style="margin-top:10px">No nights logged yet.</p>`; return; }
+  const cs = log.map(calc), avg = Math.round(cs.reduce((s, c) => s + c.se, 0) / cs.length), avgT = Math.round(cs.reduce((s, c) => s + c.tst, 0) / cs.length);
+  el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:28px;margin:14px 0"><div><div class="se">${avg}%</div><div class="small muted">Average sleep efficiency (${log.length} night${log.length > 1 ? "s" : ""})</div></div><div><div class="se">${hm(avgT)}</div><div class="small muted">Average time asleep</div></div></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Night</th><th>In bed</th><th>Asleep</th><th>Efficiency</th><th>Quality</th><th>Notes</th><th></th></tr></thead><tbody>${
+    log.map((e, i) => `<tr><td>${esc(e.date)}</td><td>${hm(cs[i].tib)}</td><td>${hm(cs[i].tst)}</td><td><b>${cs[i].se}%</b></td><td>${esc(e.q)}/5</td><td>${esc(e.note)}</td><td><button type="button" data-delnight="${esc(e.date)}" aria-label="Delete ${esc(e.date)}">Delete</button></td></tr>`).join("")}</tbody></table></div>`;
+}
+
+/* breathing pacer */
+const PATTERNS = {
+  slow: { name: "Slow breathing (about 6 a minute)", steps: [["Breathe in", 5000, 1], ["Breathe out", 5000, .55]] },
+  sigh: { name: "Cyclic sighing", steps: [["Breathe in through the nose", 2500, .85], ["Top up with a second short inhale", 1000, 1], ["Long, slow exhale through the mouth", 6000, .55]] }
+};
+let pace = null;
+function pacerHTML() {
+  return `<div class="q"><div class="pacer">
+    <div class="grid2" style="width:100%"><label for="pc-pat">Pattern<select id="pc-pat">${Object.entries(PATTERNS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join("")}</select></label>
+    <label for="pc-min">Minutes<select id="pc-min"><option>1</option><option>3</option><option selected>5</option></select></label></div>
+    <div class="orb" id="orb"></div><div class="cue" id="cue" aria-live="polite">Ready when you are</div><div class="small muted" id="pcleft"></div>
+    <button type="button" class="pri" id="pcgo">Start</button><p class="saved" id="pcstat"></p></div></div>`;
+}
+function initPacer() {
+  stopPace(false);
+  const go = $("pcgo"); if (!go) return;
+  const st = S.resp[openId]?.answers?.pace; if (st) $("pcstat").textContent = `${st.sessions} session${st.sessions > 1 ? "s" : ""}, ${st.minutes} min practised so far`;
+}
+function startPace() {
+  const pat = PATTERNS[$("pc-pat").value], total = +$("pc-min").value * 60000, start = Date.now();
+  let i = 0;
+  const step = () => {
+    if (!pace) return;
+    const left = total - (Date.now() - start);
+    if (left <= 0) return stopPace(true);
+    const [cue, ms, sc] = pat.steps[i % pat.steps.length]; i++;
+    const orb = $("orb"); if (!orb) return stopPace(false);
+    orb.style.transitionDuration = ms + "ms"; orb.style.transform = `scale(${sc})`;
+    $("cue").textContent = cue; $("pcleft").textContent = `${Math.ceil(left / 60000)} min left`;
+    pace.t = setTimeout(step, ms);
+  };
+  pace = { start, t: 0 }; $("pcgo").textContent = "Stop"; step();
+}
+function stopPace(save) {
+  if (!pace) return;
+  clearTimeout(pace.t);
+  const m = Math.round((Date.now() - pace.start) / 60000); pace = null;
+  if ($("orb")) { $("orb").style.transform = ""; $("cue").textContent = save ? "Nicely done" : "Paused"; $("pcleft").textContent = ""; $("pcgo").textContent = "Start"; }
+  if (save && m >= 1 && openId) {
+    const rec = touch(openId), st = rec.answers.pace || { sessions: 0, minutes: 0 };
+    rec.answers.pace = { sessions: st.sessions + 1, minutes: st.minutes + m };
+    if ($("pcstat")) $("pcstat").textContent = `${rec.answers.pace.sessions} sessions, ${rec.answers.pace.minutes} min practised so far`;
+  }
+}
+
+/* ---------- journal ---------- */
+function journalRows() {
+  return Object.entries(S.resp).map(([id, v]) => ({ id, v, r: byId(id) })).filter(x => x.r && Object.keys(x.v.answers || {}).length)
+    .sort((a, b) => (b.v.updated || 0) - (a.v.updated || 0));
+}
+function fmtAns(q, v) {
+  if (q.type === "mc") return (q.options[v] ?? "") + (v === q.answer ? " (correct)" : "");
+  if (q.type === "sleeplog") return `${v.length} night(s) logged; average efficiency ${Math.round(v.map(calc).reduce((s, c) => s + c.se, 0) / v.length)}%`;
+  if (q.type === "pacer") return `${v.sessions} session(s), ${v.minutes} min`;
+  return String(v);
+}
+const plain = s => String(s).replace(/<[^>]+>/g, "");
+function renderJournal() {
+  const rows = journalRows();
+  $("jlist").innerHTML = rows.length ? rows.map(({ id, v, r }) => `<div class="jr t${r.theme}">
+    <span class="chip th">${r.theme} · ${esc(THEMES[r.theme].name)}</span>
+    <h3 style="margin-top:8px"><a href="#r-${esc(id)}">${esc(r.title)}</a></h3>
+    <p class="small muted" style="margin:0">${v.done ? "Done · " : ""}Last updated ${v.updated ? esc(new Date(v.updated).toLocaleString()) : "—"}</p>
+    <dl>${qsOf(r).filter(q => v.answers[q.id] !== undefined && v.answers[q.id] !== "").map(q => `<dt>${esc(plain(q.prompt))}</dt><dd>${esc(fmtAns(q, v.answers[q.id]))}</dd>`).join("")}</dl></div>`).join("")
+    : `<h2>Nothing here yet</h2><p class="muted">Answer a question in any resource and it shows up here. A good place to start is <a href="#week">this week's mix</a>.</p>`;
+}
+function journalText() {
+  return journalRows().map(({ v, r }) => `# ${r.title}\n` + qsOf(r).filter(q => v.answers[q.id] !== undefined && v.answers[q.id] !== "")
+    .map(q => `- ${plain(q.prompt)}\n  ${fmtAns(q, v.answers[q.id])}`).join("\n")).join("\n\n");
+}
+
+/* ---------- add resource ---------- */
+function initAdd() {
+  $("f-theme").innerHTML = Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${k} · ${esc(t.name)}</option>`).join("");
+  $("f-cat").innerHTML = Object.entries(CATS).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("");
+  $("addf").addEventListener("submit", async e => {
+    e.preventDefault();
+    const msg = $("f-msg");
+    if (!S.db) { msg.textContent = "The shared library isn't connected in this view, so this can't be saved yet."; return; }
+    const doc = { title: $("f-title").value.trim(), theme: $("f-theme").value, cat: $("f-cat").value, level: +$("f-level").value, ev: $("f-ev").value,
+      mins: +$("f-mins").value || 15, summary: $("f-sum").value.trim(), body: $("f-body").value, sources: $("f-src").value, similar: $("f-sim").value, created: Date.now() };
+    if (!doc.title) { msg.textContent = "Add a title first."; return; }
+    $("f-save").disabled = true; msg.textContent = "Saving…";
+    try {
+      const ref = await S.db.collection("resources").add(doc);
+      e.target.reset(); msg.textContent = "Saved.";
+      location.hash = "r-u-" + ref.id;
+    } catch (err) {
+      msg.textContent = err?.code === "invalid_argument" ? "Your access level doesn't allow adding to the shared library." : err?.code === "quota_exceeded" ? "The shared library is full." : "Couldn't save. Try again in a moment.";
+    } finally { $("f-save").disabled = S.canWrite === false; }
+  });
+}
+
+/* ---------- routing ---------- */
+function route(soft) {
+  const h = location.hash.slice(1);
+  const view = h.startsWith("r-") ? "reader" : h === "journal" ? "journal" : h === "add" ? "add" : "home";
+  for (const v of ["home", "reader", "journal", "add"]) $(v).hidden = v !== view;
+  if (view !== "reader") { stopPace(false); openId = null; }
+  document.querySelectorAll("#home nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h));
+  if (view === "home") { renderWeek(); renderProgress(); renderPool(); renderLibrary(); if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
+  else if (view === "reader") { const id = h.slice(2); if (soft && openId === id) patchReaderFields(); else renderReader(id); }
+  else if (view === "journal") { renderJournal(); if (!soft) scrollTo(0, 0); }
+  else if (!soft) scrollTo(0, 0);
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("button,a"); if (!b) return;
+  if (b.dataset.jump) { e.preventDefault(); $(b.dataset.jump)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+  if (b.matches(".opts button")) {
+    const r = byId(openId), q = qsOf(r).find(x => x.id === b.dataset.q), i = +b.dataset.i;
+    setAnswer(openId, q.id, i);
+    b.parentElement.querySelectorAll("button").forEach((x, j) => x.className = j === q.answer ? "right" : j === i ? "wrong" : "");
+    const fb = document.querySelector(`[data-fb="${q.id}"]`);
+    fb.innerHTML = (i === q.answer ? "Correct. " : "Not quite. ") + (r.community ? esc(q.explain) : q.explain);
+    return;
+  }
+  if (b.id === "donebtn") { const rec = touch(openId); rec.done = !rec.done; refreshProgress(openId); return; }
+  if (b.id === "pcgo") { pace ? stopPace(true) : startPace(); return; }
+  if (b.dataset.delnight) { const rec = touch(openId); rec.answers.log = (rec.answers.log || []).filter(x => x.date !== b.dataset.delnight); renderSleepList(); refreshProgress(openId); return; }
+  if (b.id === "draw") { draw(); return; }
+  if (b.id === "reshuffle") { const k = weekMix().key; S.weekShift[k] = (S.weekShift[k] || 0) + 1; lsSet("weekShift", S.weekShift); renderWeek(); return; }
+  if (b.id === "copyj") { navigator.clipboard?.writeText(journalText()).then(() => $("copied").textContent = "Copied.", () => $("copied").textContent = "Copy isn't allowed here; select the text below instead."); return; }
+  if (b.id === "delres") {
+    const r = byId(openId); if (!r?.docId) return;
+    if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Click again to remove it for everyone"; return; }
+    S.db.collection("resources").doc(r.docId).delete().then(() => location.hash = "library", () => $("delmsg").textContent = "Couldn't remove it (you may not have permission).");
+  }
+});
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset?.g || t.id === "f-skip" || t.id === "f-comm") {
+    if (t.dataset.g) { const g = t.dataset.g, val = g === "level" ? +t.value : t.value; S.filters[g] = t.checked ? [...new Set([...S.filters[g], val])] : S.filters[g].filter(x => String(x) !== String(val)); }
+    if (t.id === "f-skip") S.filters.skipDone = t.checked;
+    if (t.id === "f-comm") S.filters.community = t.checked;
+    lsSet("filters", S.filters); renderPool(); return;
+  }
+  if (t.closest("#reader") && t.dataset.q) {
+    const v = t.type === "range" ? +t.value : t.value;
+    if (t.type === "range") $("o-" + t.dataset.q).textContent = v;
+    setAnswer(openId, t.dataset.q, v);
+  }
+});
+addEventListener("hashchange", () => route(false));
+addEventListener("claude:export", e => e.detail.setRows("#themes", all().map(r => ({
+  Theme: THEMES[r.theme].name, Title: r.title, Category: CATS[r.cat], Level: LEVELS[r.level], Evidence: EVS[r.ev], Minutes: String(r.mins),
+  Summary: r.summary, Done: isDone(r.id) ? "Yes" : "No", Sources: r.sources.map(s => s.cite + " (" + s.find + ")").join("; ")
+}))));
+
+renderFilters(); initAdd(); route(false); connect();
+}
