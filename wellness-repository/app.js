@@ -106,7 +106,7 @@ async function connect() {
     S.sample = sm || null;
     if (sm) { try { const lim = await sm.limits(); S.webOK = !!lim?.webSearch; S.imgOK = !!lim?.images; } catch {} }
     window.Orig.env({ sample: S.sample, imagesOK: S.imgOK });
-    if (openId && byId(openId)?.cat === "academic") rerenderReader();
+    if (openId) rerenderReader();
   }, () => {});
   try {
     const [db, user] = await Promise.all([window.claude?.use?.("db"), window.claude?.use?.("user")]);
@@ -289,7 +289,7 @@ function renderReader(id) {
   if (!r) { el.innerHTML = `<section class="band"><div class="wrap reader"><h1>Not found</h1><p>This resource isn't in the library (it may still be loading). <a href="#library">Back to the library</a></p></div></section>`; return; }
   openId = id;
   const h = s => r.community ? esc(s) : s;
-  const parts = r.sections.length > 1, og = r.cat === "academic";
+  const parts = r.sections.length > 1, og = true;
   if (og) window.Orig.text(r.id);
   el.innerHTML = `<header class="band rhead t${r.theme}"><div class="wrap reader">
       <p><a class="back" href="#library">Back to the library</a></p>
@@ -306,7 +306,7 @@ function renderReader(id) {
         ${parts ? `<span class="n">Part ${i + 1} of ${r.sections.length}</span>` : ""}
         ${s.h ? `<h2>${h(s.h)}</h2>` : ""}${s.body}${og ? window.Orig.traceHTML(r, "s" + i) : ""}${errataHTML(s.errata)}${(s.qs || []).map(q => qHTML(r, q)).join("")}</section>`).join("")}
       ${errataHTML(r.errata)}
-      ${r.cat === "academic" ? window.Rescan.panelHTML(r, scanCtx(r)) : ""}
+      ${window.Rescan.panelHTML(r, scanCtx(r))}
       <div class="donebar"><button type="button" class="pri" id="donebtn"></button><span class="small muted" id="donetxt"></span></div>
       <div class="bottom">
         ${r.related?.length ? `<h2>Connected resources</h2><div class="rel">${r.related.map(byId).filter(Boolean).map(x => `<a class="chip th t${x.theme}" href="#r-${esc(x.id)}">${x.theme} · ${esc(x.title)}</a>`).join("")}</div>` : ""}

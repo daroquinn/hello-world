@@ -14,7 +14,7 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 - **Weekly mix:** one resource from four themes each ISO week, starting at the lowest unfinished level
 - **Random picker:** toggleable filters for theme, category, level, evidence, "skip finished" and "include community-added"
 - **Every resource ends with** the sources it mentions, where to find each one, and where to look for similar resources
-- **Rescan and self-correct (reading guides):** paste the original text or load a PDF/text file, optionally let Claude search the web, and Claude checks the guide's citations, figures, claims and wording against it. Each finding shows the exact wording, a suggested replacement, confidence and evidence. Editors can apply a fix: it is stored as a correction (`corrections/<resourceId>`, editors-only write) and overlaid on the guide, highlighted, with undo. Wording that can't be matched becomes a visible correction note instead.
+- **Rescan and self-correct (every resource):** paste the original text or load a PDF/text file, optionally let Claude search the web, and Claude checks the resource's summary, citations, figures, claims and wording against it. Each finding shows the exact wording, a suggested replacement, confidence and evidence. Editors can apply a fix: it is stored as a correction (`corrections/<resourceId>`, editors-only write) and overlaid on the guide, highlighted, with undo. Wording that can't be matched becomes a visible correction note instead.
 - **Add a resource:** a form that saves to the shared library; `## ` starts a section, `? ` a free-text question, `?? Q | a | *right | c` a multiple-choice check
 
 ## Files
@@ -23,8 +23,8 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 | --- | --- |
 | `index.html` | Page layout and styles |
 | `app.js` | Rendering, weekly mix, picker, storage, routing |
-| `rescan.js` | Rescan/self-correct panel, PDF reading (pdf.js from cdnjs), correction overlay |
-| `origtext.js` | "Original text, annotated" viewer for reading guides: the reader supplies the original (paste, PDF/text file, or photos that Claude transcribes); Claude traces each idea in the guide to its passage. The copy and photos stay in the browser (localStorage, IndexedDB), never in the shared database |
+| `rescan.js` | Rescan/self-correct panel on every resource, PDF reading (pdf.js from cdnjs), correction overlay |
+| `origtext.js` | "Original text, annotated" viewer for every resource: the reader supplies the original (paste, PDF/text file, or photos that Claude transcribes); Claude traces each idea in the guide to its passage. The copy and photos stay in the browser (localStorage, IndexedDB), never in the shared database |
 | `library-more.js` | Exercises adapted from printed harm reduction handouts (NHRC/LLC, Pat Deegan, Insight Check Tools, Middle Path Counseling), each crediting its original |
 | `library-mi.js` | Motivational interviewing and motivation handouts (Wright State Boonshoft, "MI: The Basics, OARS", UW MC7-a educator's guide, Commit to Study LASSI), each crediting its original |
 | `library-cbt.js` | Cognitive distortions and imposter fears (NIH OITE Resilient Scientist Workbook II, PA Child Welfare Resource Center Handout #15 reprinting Burns, an untitled Burns-based handout), paraphrased and credited |

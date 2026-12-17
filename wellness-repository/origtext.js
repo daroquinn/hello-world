@@ -1,4 +1,4 @@
-/* "Original text, annotated" for reading guides.
+/* "Original text, annotated" for every resource.
    - The reader supplies the original: pasted text, a .pdf/.txt/.md file, or photos of the pages, which Claude
      transcribes (figures described in brackets) and which stay viewable beside the text for their graphics.
      The copy is shared with the rescan panel and kept only in this browser (text in localStorage, photos in
@@ -125,7 +125,7 @@ Reply with the transcription only.`;
 
   /* ---------- asking Claude ---------- */
   function prompt(r, P) {
-    return `You are annotating a "reading guide" (a plain-language study guide to a published work) against the original work, so a reader can see where each idea in the guide comes from.
+    return `You are annotating ${window.Rescan.describe(r)} (below, "the guide") against the original work, so a reader can see where each idea in the guide comes from.
 
 GUIDE (location labels in brackets):
 ${window.Rescan.guideText(r)}
@@ -133,7 +133,7 @@ ${window.Rescan.guideText(r)}
 ORIGINAL TEXT, in numbered paragraphs (may be partial):
 ${P.map((p, i) => `[${i + 1}]${p.page ? ` (page ${p.page})` : ""} ${p.t}`).join("\n")}
 
-Task: break the guide's [summary] and each part [s0], [s1], … into its distinct ideas: claims, findings, definitions, numbers, recommendations, examples and attributions. Skip comprehension questions, exercise instructions, the [title] and the [src…] list unless they assert something about the work. For each idea give:
+Task: break the guide's [summary] and each part [s0], [s1], … into its distinct ideas: claims, findings, definitions, numbers, recommendations, examples and attributions. ${r.cat === "academic" ? "Skip comprehension questions, exercise instructions, the [title] and the [src…] list unless they assert something about the work." : "Include each part's steps, instructions and examples, since these usually come from the original handout; trace a question prompt ([q:…]) under the part it belongs to. Skip the [title] and the [src…] list."} For each idea give:
 - "loc": the guide location label ("summary", "s0", "s1", …)
 - "guide": a phrase copied exactly from the guide at that location that expresses the idea (at most 15 words)
 - "idea": the idea in at most 15 plain words
@@ -147,11 +147,17 @@ Rules: never invent paragraph numbers or quotes; only quote text that appears in
 Reply with JSON only, in this shape:
 {"overview":"one or two sentences on how closely the guide follows the original","coverage":"one sentence on which parts of the original the guide covers or leaves out","ideas":[{"loc":"s0","guide":"","idea":"","paras":[1],"quote":"","how":"stated","note":""}]}`;
   }
+  // A question location ("q:id") is filed under the part that holds the question.
+  function qLoc(r, loc) {
+    const id = loc.startsWith("q:") ? loc.slice(2) : null;
+    const i = id ? r.sections.findIndex(s => (s.qs || []).some(q => q.id === id)) : -1;
+    return i >= 0 ? "s" + i : "summary";
+  }
   function clean(res, P, r) {
     const str = (v, n) => String(v ?? "").slice(0, n);
     const locs = new Set(["summary", "title", ...r.sections.map((_, i) => "s" + i)]);
     const ideas = (Array.isArray(res?.ideas) ? res.ideas : []).slice(0, 80).map(x => ({
-      loc: locs.has(String(x?.loc)) ? String(x.loc) : "summary", guide: str(x?.guide, 200), idea: str(x?.idea, 200), quote: str(x?.quote, 400), note: str(x?.note, 300),
+      loc: locs.has(String(x?.loc)) ? String(x.loc) : qLoc(r, String(x?.loc || "")), guide: str(x?.guide, 200), idea: str(x?.idea, 200), quote: str(x?.quote, 400), note: str(x?.note, 300),
       how: HOW[x?.how] ? x.how : "inferred",
       paras: (Array.isArray(x?.paras) ? x.paras : []).map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= P.length).slice(0, 6)
     }));

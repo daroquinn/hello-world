@@ -1,4 +1,4 @@
-/* Rescan & self-correct for reading guides.
+/* Rescan & self-correct for every resource (reading guides, worksheets, reference sheets, self-care practices).
    - The reader supplies the original (pasted text, a .pdf/.txt/.md file) and/or turns on web search.
    - Claude (sample capability) compares the guide with it and returns findings as JSON.
    - Editors apply a finding: it's stored in db "corrections/<resourceId>" and overlaid on the static text at render,
@@ -59,6 +59,15 @@ window.Rescan = (() => {
     return o;
   }
 
+  /* What kind of resource this is, for prompts and labels. */
+  const KIND = { academic: "reading guide", worksheet: "worksheet", reference: "reference sheet", selfcare: "self-care practice" };
+  const noun = r => KIND[r.cat] || "resource";
+  function describe(r) {
+    return r.cat === "academic"
+      ? `a "reading guide": a plain-language study guide that summarises published work for a mental-wellness learning site`
+      : `a ${noun(r)} for a mental-wellness learning site, rewritten in plain language from an original handout, worksheet or publication${r.adapted?.title ? ` ("${plain(r.adapted.title)}"${r.adapted.by ? `, ${plain(r.adapted.by)}` : ""})` : ""}. Its summary, explanations, steps and question prompts should match what the original says`;
+  }
+
   /* ---------- guide as plain text with locations ---------- */
   function guideText(r) {
     const out = [`[title] ${r.title}`, `[summary] ${r.summary}`];
@@ -90,7 +99,7 @@ window.Rescan = (() => {
       claim: "claim: a statement that misrepresents the source's methods, findings or conclusions, or states them with more certainty than the source does",
       language: "language: tortured, unclear, jargon-heavy, run-on or awkward wording; suggest a plainer rewrite with exactly the same meaning"
     };
-    return `You are fact-checking a "reading guide": a plain-language study guide that summarises published research for a mental-wellness learning site. Readers rely on it being accurate.
+    return `You are fact-checking ${describe(r)}. Below it is called "the guide". Readers rely on it being accurate.
 
 Look only for these kinds of problems:
 ${kinds.map(k => "- " + defs[k]).join("\n")}
@@ -148,8 +157,8 @@ Reply with JSON only, in this shape:
   function panelHTML(r, ctx) {
     const m = st(r.id), last = ctx.fixDoc?.lastScan;
     return `<section class="scan" id="scan">
-      <h2>Rescan and check this guide</h2>
-      <p>Summaries can drift from their sources. Give Claude the original work and it checks this guide's citations, numbers, claims and wording against it, then suggests fixes. ${ctx.isEditor ? "Fixes you apply are highlighted in the guide and can be undone." : "Only editors can apply fixes; you can still run a check."}</p>
+      <h2>Rescan and check this ${noun(r)}</h2>
+      <p>Summaries can drift from their sources. Upload or paste the original and Claude checks this ${noun(r)}'s citations, numbers, claims and wording against it, then suggests fixes. ${ctx.isEditor ? `Fixes you apply are highlighted in the ${noun(r)} and can be undone.` : "Only editors can apply fixes; you can still run a check."}</p>
       ${last ? `<p class="note small">Last checked ${esc(new Date(last.at).toLocaleString())} using ${esc(last.mode)}: ${esc(last.flagged)} issue${last.flagged === 1 ? "" : "s"} flagged. ${esc(last.overall || "")}</p>` : `<p class="note small">This guide hasn't been checked yet.</p>`}
       <div class="row"><label class="f" for="sc-src">Original text <span class="muted small">(abstract, results, or the whole paper)</span></label>
         <textarea id="sc-src" style="min-height:140px" placeholder="Paste the source text here, or load a file below.">${esc(m.src)}</textarea>
@@ -177,7 +186,7 @@ Reply with JSON only, in this shape:
         ${it.quote ? `<p class="diff"><del>${esc(it.quote)}</del>${it.suggestion ? ` <ins>${esc(it.suggestion)}</ins>` : ""}</p>` : ""}
         <p>${esc(it.problem)}</p>
         ${it.evidence ? `<p class="small muted">Evidence: ${esc(it.evidence)}</p>` : ""}
-        ${it.quote && !found && !done ? `<p class="small" style="color:var(--bad)">That exact wording wasn't found in the guide, so applying it adds a correction note instead of replacing text.</p>` : ""}
+        ${it.quote && !found && !done ? `<p class="small" style="color:var(--bad)">That exact wording wasn't found on this page, so applying it adds a correction note instead of replacing text.</p>` : ""}
         <p style="display:flex;gap:8px;flex-wrap:wrap">${done ? `<span class="ok small" style="font-weight:700">Applied</span>` : ""}
           ${can ? `<button type="button" data-scapply="${i}">Apply fix</button>` : ""}<button type="button" data-scdismiss="${i}">Dismiss</button></p></div>`;
     };
@@ -224,5 +233,5 @@ Reply with JSON only, in this shape:
   }
   function undo(ctx, id) { return ctx.save({ edits: (ctx.fixDoc?.edits || []).filter(e => e.id !== id) }); }
 
-  return { apply, panelHTML, findingsHTML, run, applyFinding, undo, readFile, st, MAXSRC, guideText, plain };
+  return { noun, describe, apply, panelHTML, findingsHTML, run, applyFinding, undo, readFile, st, MAXSRC, guideText, plain };
 })();
