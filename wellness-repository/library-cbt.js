@@ -189,7 +189,7 @@ window.LIB.push(
     { cite: "Clance, P. R., & Imes, S. A. (1978). The imposter phenomenon in high achieving women: Dynamics and therapeutic intervention. Psychotherapy: Theory, Research & Practice, 15(3), 241–247.", find: "APA PsycNet; libraries. (Cited from memory.)" },
     { cite: "Clance, P. R. (1985). The Impostor Phenomenon: Overcoming the Fear That Haunts Your Success. Peachtree. (Listed in the workbook.)", find: "Libraries; secondhand." },
     { cite: "Bravata, D. M., et al. (2020). Prevalence, predictors, and treatment of impostor syndrome: A systematic review. Journal of General Internal Medicine, 35(4), 1252–1275.", find: "Free via PubMed Central. (Cited from memory; check figures before relying on them.)" },
-    { cite: "Weir, K. (2013/2018). Feel like a fraud? APA gradPSYCH / Psychological Science Agenda. The workbook lists apa.org/science/about/psa/2018/09/imposter-syndrome.", find: "apa.org (URL as printed; not checked)." },
+    { cite: "American Psychological Association, Psychological Science Agenda (September 2018), article on imposter syndrome. Listed in the workbook as apa.org/science/about/psa/2018/09/imposter-syndrome.", find: "apa.org (URL as printed; not checked)." },
     { cite: "Time: How to deal with impostor syndrome. Listed in the workbook as time.com/5312483/how-to-deal-with-impostor-syndrome/.", find: "time.com (URL as printed; not checked)." }],
   similar: [{ name: "Clance Impostor Phenomenon Scale (CIPS), a 20-item self-test", where: "paulineroseclance.com" }, { name: "Self-compassion exercises (Kristin Neff)", where: "self-compassion.org" }]
 },
