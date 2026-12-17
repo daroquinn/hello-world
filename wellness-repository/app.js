@@ -30,6 +30,8 @@ const S = {
 };
 
 /* ---------- resources ---------- */
+/* Curated entries may use ev: "practice" for skills worksheets; show those under "Theory or practice". */
+window.LIB.forEach(r => { if (!EVS[r.ev]) r.ev = "foundational"; });
 const rawAll = () => [...window.LIB, ...S.community];
 let patchCache = new Map();
 const all = () => rawAll().map(r => {
@@ -541,7 +543,8 @@ document.addEventListener("input", e => {
   if (t.id === "sc-web") { window.Rescan.st(openId).web = t.checked; return; }
   if (t.dataset?.qc) { setAnswer(openId, t.dataset.qc, [...document.querySelectorAll(`[data-qc="${t.dataset.qc}"]`)].filter(x => x.checked).map(x => +x.value)); return; }
   if (t.dataset?.qr) { setAnswer(openId, t.dataset.qr, +t.value); return; }
-  if (t.dataset?.qg) { const cur = { ...(S.resp[openId]?.answers?.[t.dataset.qg] || {}) }; cur[t.dataset.row] = +t.value; setAnswer(openId, t.dataset.qg, cur); return; }
+  if (t.dataset?.qg) { const cur = { ...(S.resp[openId]?.answers?.[t.dataset.qg] || {}) }; cur[t.dataset.row] = +t.value; setAnswer(openId, t.dataset.qg, cur);
+    const q = qsOf(byId(openId)).find(x => x.id === t.dataset.qg), fb = $("gfb-" + t.dataset.qg); if (q && fb) fb.innerHTML = window.QT.gridFb(q, cur); return; }
   if (t.dataset?.spend) { const o = $("sp-" + t.dataset.q); if (o) o.innerHTML = window.QT.spendText(+t.value || 0); }
   if (t.closest("#reader") && t.dataset.q) {
     const v = t.type === "range" ? +t.value : t.value;

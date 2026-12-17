@@ -2,6 +2,7 @@
    checks: tick-all-that-apply → array of option indexes
    choice: pick one (not graded) → option index
    grid:   one choice per row (e.g. frequency, Yes/Maybe/No) → {rowIndex: colIndex}
+           with `answers` (a column index per row) it becomes a graded matching quiz
    line:   one-line text; number: a number (with optional unit)
    spend:  weekly amount with month (×4) and year (×52) worked out
    log:    repeating entries with named fields → array of objects
@@ -27,7 +28,7 @@ window.QT = (() => {
       const val = v && typeof v === "object" ? v : {};
       return `<div class="q"><p>${p}</p><div class="scroll"><table class="grid"><thead><tr><th></th>${q.cols.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${
         q.rows.map((r, ri) => `<tr><td>${r}</td>${q.cols.map((c, ci) => `<td><input type="radio" name="${id}-${ri}" id="${id}-${ri}-${ci}" data-qg="${q.id}" data-row="${ri}" value="${ci}" ${val[ri] === ci ? "checked" : ""} aria-label="${esc(plain(r))}: ${esc(plain(c))}"></td>`).join("")}</tr>`).join("")
-      }</tbody></table></div><p class="saved" data-saved="${q.id}"></p></div>`;
+      }</tbody></table></div>${q.answers ? `<p class="fb" id="gfb-${q.id}" aria-live="polite">${gridFb(q, val)}</p>` : ""}<p class="saved" data-saved="${q.id}"></p></div>`;
     }
     if (q.type === "line" || q.type === "number") {
       return `<div class="q"><p><label for="${id}">${p}</label></p><div style="display:flex;gap:8px;align-items:center"><input type="${q.type === "number" ? "number" : "text"}" id="${id}" data-q="${q.id}" value="${esc(v ?? "")}" ${q.type === "number" ? `min="${q.min ?? 0}" max="${q.max ?? 100000}" style="max-width:10em"` : ""}>${q.unit ? `<span>${q.unit}</span>` : ""}</div><p class="saved" data-saved="${q.id}"></p></div>`;
@@ -40,6 +41,14 @@ window.QT = (() => {
     if (q.type === "log") return `<div class="q"><p>${p}</p><form data-logform="${q.id}" class="grid2">${q.fields.map(f => fieldHTML(q, f)).join("")}
         <p style="grid-column:1/-1;margin:4px 0 0"><button type="submit" class="pri">Add entry</button></p></form><div id="lgl-${q.id}">${logList(q, v)}</div></div>`;
     return "";
+  }
+  /* Graded grid: feedback once every row has an answer, naming the right column for each miss. */
+  function gridFb(q, v) {
+    const val = v && typeof v === "object" ? v : {};
+    if (!q.answers || Object.keys(val).length < q.rows.length) return q.answers ? "Answer every row to check your matches." : "";
+    const miss = q.rows.map((r, i) => +val[i] === q.answers[i] ? null : `<li>${r}: <b>${q.cols[q.answers[i]]}</b></li>`).filter(Boolean);
+    const n = q.rows.length - miss.length;
+    return `<b>${n} of ${q.rows.length} correct.</b>${miss.length ? ` The ones to revisit:<ul>${miss.join("")}</ul>` : " Nice work."}${q.explain ? " " + q.explain : ""}`;
   }
   function spendText(w) { return w > 0 ? `About <b>${money(w * 4)}</b> a month and <b>${money(w * 52)}</b> a year.` : "Enter a weekly amount to see the monthly and yearly totals."; }
   function fieldHTML(q, f) {
@@ -71,11 +80,11 @@ window.QT = (() => {
   function fmt(q, v) {
     if (q.type === "checks") return (v || []).map(i => plain(q.options[i])).join("; ");
     if (q.type === "choice") return plain(q.options[v] ?? "");
-    if (q.type === "grid") return Object.entries(v || {}).map(([r, c]) => `${plain(q.rows[r])}: ${plain(q.cols[c])}`).join("; ");
+    if (q.type === "grid") return Object.entries(v || {}).map(([r, c]) => `${plain(q.rows[r])}: ${plain(q.cols[c])}${q.answers ? (q.answers[r] === c ? " (correct)" : " (should be " + plain(q.cols[q.answers[r]]) + ")") : ""}`).join("; ");
     if (q.type === "spend") return `$${v} a week (about ${money(v * 4)} a month, ${money(v * 52)} a year)`;
     if (q.type === "number") return `${v}${q.unit ? " " + plain(q.unit) : ""}`;
     if (q.type === "log") return (v || []).map(e => q.fields.map(f => e[f.k] ? `${plain(f.label)}: ${e[f.k]}` : "").filter(Boolean).join(", ")).join(" | ");
     return String(v);
   }
-  return { TYPES, html, fmt, answered, readLog, clearLog, logList, spendText };
+  return { TYPES, html, fmt, answered, readLog, clearLog, logList, spendText, gridFb };
 })();
