@@ -29,6 +29,7 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 | `library-mi.js` | Motivational interviewing and motivation handouts (Wright State Boonshoft, "MI: The Basics, OARS", UW MC7-a educator's guide, Commit to Study LASSI), each crediting its original |
 | `library-cbt.js` | Cognitive distortions and imposter fears (NIH OITE Resilient Scientist Workbook II, PA Child Welfare Resource Center Handout #15 reprinting Burns, an untitled Burns-based handout), paraphrased and credited |
 | `library-sc.js` | Fierce self-compassion workshop handout and practices (Kristin Neff), and DBT crisis skills STOP and TIPP (university counselling-centre handouts adapted from Perepletchikova & Axelrod and Linehan), paraphrased and credited |
+| `library-dbt.js` | DBT distress-tolerance and emotion-regulation handouts (square breathing, self-soothe, ACCEPTS, crisis kit, PLEASE, food and mood, sleep tips, pleasant events, opposite action) and short self-compassion worksheets (University of Arizona CAPS, UT Austin Longhorn Wellness Center), condensed and credited |
 | `qtypes.js` | Worksheet question types: checklists, single choice, Yes/Maybe/No and frequency grids, one-line and number fields, spending calculator, repeating logs |
 
 ## Storage
