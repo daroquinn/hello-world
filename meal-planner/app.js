@@ -16,6 +16,7 @@
     checked: new Set(),
     hasFile: new Set(), // recipe ids whose original file is saved in the planner
     includeOptional: true,
+    guides: {},        // itemId -> your guide (null = built-in guide deleted)
     bought: [],        // [{ id, itemId, amount (base units), qty, unit, addedAt }] bought without a plan
     catalog: [],
     match: null,
@@ -126,6 +127,7 @@
       S.setKV('checked', [...state.checked]),
       S.setKV('includeOptional', state.includeOptional),
       S.setKV('bought', state.bought),
+      S.setKV('guides', state.guides),
     ]);
   }
 
@@ -379,7 +381,7 @@
   const typeForName = (n) => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[(/\.([a-z]+)$/i.exec(n) || [])[1]?.toLowerCase()] || 'application/pdf');
   const ORIGINAL_RE = /--([A-Za-z0-9_]+)\.(pdf|png|jpe?g|webp)$/i;
   function backupData() {
-    return { app: 'meal-planner', version: 2, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, checked: [...state.checked], includeOptional: state.includeOptional, bought: state.bought };
+    return { app: 'meal-planner', version: 2, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, checked: [...state.checked], includeOptional: state.includeOptional, bought: state.bought, guides: state.guides };
   }
   async function writeFileTo(dir, name, data) {
     const fh = await dir.getFileHandle(name, { create: true });
@@ -527,6 +529,7 @@
     if (Array.isArray(data.checked)) state.checked = new Set(data.checked);
     if (typeof data.includeOptional === 'boolean') state.includeOptional = data.includeOptional;
     if (Array.isArray(data.bought)) state.bought = data.bought;
+    if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
     factsCache.clear();
     rebuildCatalog(); await savePrefs(); renderAll();
     status.textContent = `Restored ${data.recipes.length} recipe${data.recipes.length === 1 ? '' : 's'}, ${files} original file${files === 1 ? '' : 's'} and your settings from “${dir.name}” (backup from ${new Date(data.exportedAt).toLocaleString()}).`;
@@ -959,6 +962,129 @@
     renderPlan(); renderList();
   });
 
+  // ---------- Ingredient guides (choose / store / prep / serve) ----------
+  const GL = window.MP_GUIDE_LIB;
+  function guideFor(id) {
+    const g = Object.prototype.hasOwnProperty.call(state.guides, id) ? state.guides[id] : (window.MP_GUIDES || {})[id];
+    return GL.isEmpty(g) ? null : g;
+  }
+  const builtInGuide = (id) => { const g = (window.MP_GUIDES || {})[id]; return GL.isEmpty(g) ? null : g; };
+  const guideBtn = (i) => (guideFor(i.id)
+    ? `<div><button type="button" class="link-btn small guide-has" data-guide="${i.id}" title="How to choose, store, prep and serve it">📖 Guide</button></div>`
+    : `<div><button type="button" class="link-btn small guide-add" data-guide="${i.id}" title="Add notes on choosing, storing and prepping it">+ Guide</button></div>`);
+  let guideId = null;
+  function openGuide(id) {
+    const item = itemById(id);
+    if (!item) return;
+    guideId = id;
+    $('#gTitle').textContent = `${item.name}: guide`;
+    const g = guideFor(id);
+    if (g) showGuideView(g); else showGuideForm(null);
+    $('#guideDialog').showModal();
+  }
+  function showGuideView(g) {
+    $('#gView').hidden = false; $('#gForm').hidden = true;
+    $('#gBody').innerHTML = GL.toHtml(g, esc);
+    const mine = Object.prototype.hasOwnProperty.call(state.guides, guideId);
+    const src = [g.source ? `Source: ${esc(g.source)}` : '', mine && g.updatedAt ? `Last edited ${esc(fmtDay(g.updatedAt))}` : '', !mine ? 'Built-in guide' : ''].filter(Boolean).join(' · ');
+    $('#gSource').innerHTML = src;
+    $('#gCopy').textContent = 'Copy as text';
+  }
+  const kindOptions = (sel) => GL.KINDS.map((k) => `<option value="${k.key}" ${k.key === sel ? 'selected' : ''}>${k.name}</option>`).join('');
+  function sectionRow(s) {
+    return `<div class="g-sec">
+      <div class="g-sec-head">
+        <label>Kind <select data-g="kind">${kindOptions(s.kind || 'select')}</select></label>
+        <label class="g-label">Sub-heading (optional) <input data-g="label" value="${esc(s.label || '')}" placeholder="e.g. Young chayotes"></label>
+        <span class="g-move">
+          <button type="button" class="btn small ghost" data-gmove="-1" aria-label="Move up" title="Move up">↑</button>
+          <button type="button" class="btn small ghost" data-gmove="1" aria-label="Move down" title="Move down">↓</button>
+          <button type="button" class="btn small ghost" data-gdel aria-label="Remove section" title="Remove section">✕</button>
+        </span>
+      </div>
+      <textarea data-g="text" rows="4">${esc(s.text || '')}</textarea>
+    </div>`;
+  }
+  function showGuideForm(g) {
+    $('#gView').hidden = true; $('#gForm').hidden = false;
+    const secs = g && g.sections && g.sections.length ? g.sections : GL.KINDS.slice(0, 4).map((k) => ({ kind: k.key, label: '', text: '' }));
+    $('#gSections').innerHTML = secs.map(sectionRow).join('');
+    $('#gSourceIn').value = (g && g.source) || '';
+    $('#gPasteText').value = '';
+    $('#gMsg').textContent = '';
+    const mine = Object.prototype.hasOwnProperty.call(state.guides, guideId) && state.guides[guideId];
+    $('#gRevert').hidden = !(mine && builtInGuide(guideId));
+    $('#gDelete').hidden = !guideFor(guideId);
+    $('#gCancel').textContent = guideFor(guideId) ? 'Cancel' : 'Close';
+  }
+  const formSections = () => [...$('#gSections').querySelectorAll('.g-sec')].map((r) => ({
+    kind: r.querySelector('[data-g=kind]').value,
+    label: r.querySelector('[data-g=label]').value.trim(),
+    text: r.querySelector('[data-g=text]').value.replace(/\s+$/, '').replace(/^\s+/, ''),
+  }));
+  async function saveGuides(msg) {
+    await savePrefs();
+    staleTabs.add('list'); staleTabs.add('prices');
+    if (activeTab() === 'prices' && !$('#guideOnly').checked) { staleTabs.delete('prices'); updatePriceRows(guideId); } else renderTabIfStale(activeTab());
+    if (msg) $('#dataStatus').textContent = msg;
+  }
+  $('#gEdit').addEventListener('click', () => showGuideForm(guideFor(guideId)));
+  $('#gClose').addEventListener('click', () => $('#guideDialog').close());
+  $('#gCancel').addEventListener('click', () => { const g = guideFor(guideId); if (g) showGuideView(g); else $('#guideDialog').close(); });
+  $('#gCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(GL.toText(guideFor(guideId), itemById(guideId).name)); $('#gCopy').textContent = 'Copied ✓'; } catch (e) { $('#gCopy').textContent = 'Copy failed'; }
+  });
+  $('#gAddSection').addEventListener('click', () => {
+    const last = formSections().pop();
+    $('#gSections').insertAdjacentHTML('beforeend', sectionRow({ kind: last ? last.kind : 'select' }));
+    $('#gSections .g-sec:last-child textarea').focus();
+  });
+  $('#gSections').addEventListener('click', (e) => {
+    const row = e.target.closest('.g-sec');
+    if (!row) return;
+    if (e.target.closest('[data-gdel]')) { row.remove(); return; }
+    const mv = e.target.closest('[data-gmove]');
+    if (mv) {
+      if (+mv.dataset.gmove < 0 && row.previousElementSibling) row.previousElementSibling.before(row);
+      if (+mv.dataset.gmove > 0 && row.nextElementSibling) row.nextElementSibling.after(row);
+      mv.focus();
+    }
+  });
+  $('#gSplit').addEventListener('click', () => {
+    const parts = GL.splitText($('#gPasteText').value);
+    if (!parts.length) { $('#gMsg').textContent = 'Nothing to split: paste some text first.'; return; }
+    // Replace the blank starter boxes rather than adding below them.
+    [...$('#gSections').querySelectorAll('.g-sec')].forEach((r) => { if (!r.querySelector('[data-g=text]').value.trim() && !r.querySelector('[data-g=label]').value.trim()) r.remove(); });
+    $('#gSections').insertAdjacentHTML('beforeend', parts.map(sectionRow).join(''));
+    $('#gPasteText').value = '';
+    $('#gForm .g-paste').open = false;
+    $('#gMsg').textContent = `Added ${parts.length} section${parts.length === 1 ? '' : 's'}: ${parts.map((p) => GL.KIND_NAME[p.kind] + (p.label ? ` (${p.label})` : '')).join(', ')}. Check the kinds, then save.`;
+  });
+  $('#gForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const sections = formSections().filter((x) => x.text);
+    if (!sections.length) { $('#gMsg').textContent = 'Write something in at least one section, or close to leave it without a guide.'; return; }
+    const g = { sections, source: $('#gSourceIn').value.trim() || undefined, updatedAt: new Date().toISOString() };
+    state.guides[guideId] = g;
+    await saveGuides();
+    showGuideView(g);
+  });
+  $('#gDelete').addEventListener('click', async () => {
+    const name = itemById(guideId).name;
+    if (!confirm(`Delete the guide for ${name}?`)) return;
+    if (builtInGuide(guideId)) state.guides[guideId] = null; else delete state.guides[guideId];
+    await saveGuides(`Deleted the guide for ${name}.`);
+    $('#guideDialog').close();
+  });
+  $('#gRevert').addEventListener('click', async () => {
+    if (!confirm('Throw away your changes and go back to the built-in guide?')) return;
+    delete state.guides[guideId];
+    await saveGuides();
+    showGuideView(guideFor(guideId));
+  });
+  $('#guideOnly').addEventListener('change', () => renderPrices());
+  $('#guideDialog').addEventListener('close', () => { $('#gForm').hidden = true; });
+
   // ---------- Shopping list ----------
   function buyLabel(l) {
     if (l.have) return '<span class="ok">have at home</span>';
@@ -983,7 +1109,7 @@
         const uses = l.uses.map((u) => `${u.recipe}: ${u.raw}`).join('\n');
         html += `<tr class="${done ? 'done' : ''}">
           <td class="c-check"><input type="checkbox" data-got="${l.item.id}" ${done ? 'checked' : ''} aria-label="Got it"></td>
-          <td class="c-item"><span class="iname" title="${esc(uses)}">${esc(l.item.name)}</span>${seasonTag(l.item)}${l.item.note ? `<div class="small warn">${esc(l.item.note)}</div>` : ''}<div class="small src-links">${[...new Map(l.uses.map((u) => [u.recipeId, u.recipe])).entries()].map(([rid, title]) => `<button type="button" class="link-btn" data-orig="${rid}" data-orig-item="${l.item.id}" title="Open the original ${esc(title)} file to see how ${esc(l.item.name.toLowerCase())} is used">${esc(title)} <span aria-hidden="true">↗</span></button>`).join(' · ')}</div></td>
+          <td class="c-item"><span class="iname" title="${esc(uses)}">${esc(l.item.name)}</span>${seasonTag(l.item)}${guideFor(l.item.id) ? ` <button type="button" class="link-btn small" data-guide="${l.item.id}" title="How to choose, store and prep ${esc(l.item.name.toLowerCase())}">Guide</button>` : ''}${l.item.note ? `<div class="small warn">${esc(l.item.note)}</div>` : ''}<div class="small src-links">${[...new Map(l.uses.map((u) => [u.recipeId, u.recipe])).entries()].map(([rid, title]) => `<button type="button" class="link-btn" data-orig="${rid}" data-orig-item="${l.item.id}" title="Open the original ${esc(title)} file to see how ${esc(l.item.name.toLowerCase())} is used">${esc(title)} <span aria-hidden="true">↗</span></button>`).join(' · ')}</div></td>
           <td class="hide-sm">${l.unquantified && !l.amount ? '<span class="small">some</span>' : esc(PL.fmtAmount(l.amount, l.item))}${l.approx ? ' <span class="small" title="Includes an estimated conversion">≈</span>' : ''}</td>
           <td class="c-buy">${buyLabel(l)}</td>
           <td class="num c-est">${l.have || l.bought ? '' : money(l.cost)}</td>
@@ -1042,8 +1168,9 @@
     const q = P.fold($('#priceSearch').value);
     const onlyPantry = $('#pantryOnly').checked;
     const onlySeason = $('#seasonOnly').checked;
+    const onlyGuide = $('#guideOnly').checked;
     const items = state.catalog
-      .filter((i) => (!q || P.fold(i.name + ' ' + (i.aliases || []).join(' ')).includes(q)) && (!onlyPantry || state.pantry.has(i.id)) && (!onlySeason || isInSeason(i)))
+      .filter((i) => (!q || P.fold(i.name + ' ' + (i.aliases || []).join(' ')).includes(q)) && (!onlyPantry || state.pantry.has(i.id)) && (!onlySeason || isInSeason(i)) && (!onlyGuide || guideFor(i.id)))
       .sort((a, b) => priceSort.dir * priceCompare(priceSort.key)(a, b));
     $('#priceTable').innerHTML = `<div class="table-wrap"><table class="price-table stack-sm"><thead><tr>${priceHeader()}</tr></thead><tbody>
       ${items.slice(0, PRICE_FIRST).map((i) => priceRowsHtml(i)).join('')}</tbody></table></div>`;
@@ -1072,7 +1199,7 @@
         // One row per package size; the item's name and controls sit on the first row.
         return sizes.map((p, k) => `<tr class="${k ? 'size-row' : ''}" data-row-item="${i.id}">
           <td class="p-have">${k ? '' : `<input type="checkbox" data-pantry="${i.id}" ${state.pantry.has(i.id) ? 'checked' : ''} aria-label="I have this at home">`}</td>
-          <td class="p-item">${k ? '<span class="small">another size</span>' : `<span class="iname">${esc(i.name)}</span>${seasonTag(i)}${i.note ? `<div class="small warn">${esc(i.note)}</div>` : ''}${i.sold === 'weight' ? '<div class="small">sold by weight</div>' : ''}${sizes.length > 1 ? `<div class="small">${sizes.length} sizes: the list buys the cheapest mix</div>` : ''}`}</td>
+          <td class="p-item">${k ? '<span class="small">another size</span>' : `<span class="iname">${esc(i.name)}</span>${seasonTag(i)}${i.note ? `<div class="small warn">${esc(i.note)}</div>` : ''}${i.sold === 'weight' ? '<div class="small">sold by weight</div>' : ''}${sizes.length > 1 ? `<div class="small">${sizes.length} sizes: the list buys the cheapest mix</div>` : ''}${guideBtn(i)}`}</td>
           <td class="hide-sm small">${k ? '' : esc(i.cat)}</td>
           <td class="p-pkg"><input class="label-input" data-label="${i.id}" data-size="${k}" value="${esc(p.label)}" aria-label="Package description"></td>
           <td class="num p-price">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" data-size="${k}" value="${p.price.toFixed(2)}" aria-label="Price">${priceSourceHtml(i, p)}</td>
@@ -1414,9 +1541,10 @@
   // When a dialog closes, bring the tab behind it up to date.
   ['recipeDialog', 'itemDialog'].forEach((id) => $('#' + id).addEventListener('close', () => renderTabIfStale(activeTab())));
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort],[data-orig],[data-tagfilter]');
+    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort],[data-orig],[data-tagfilter],[data-guide]');
     if (!t) return;
     const d = t.dataset;
+    if (d.guide) { openGuide(d.guide); return; }
     if (d.tab) { e.preventDefault(); switchTab(d.tab); return; }
     if (d.edititem) { openItemEditor(d.edititem); return; }
     if (t.id === 'needsUndo') { await undoNeedsDelete(); return; }
@@ -1849,7 +1977,7 @@
 
   // backup / restore (recipes + settings; PDFs themselves are not included)
   $('#exportData').addEventListener('click', () => {
-    const data = { version: 1, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, bought: state.bought };
+    const data = { version: 1, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, bought: state.bought, guides: state.guides };
     const json = JSON.stringify(data);
     $('#backupText').value = json;
     const a = $('#downloadBackup');
@@ -1944,6 +2072,7 @@
       state.hasFile = new Set(await S.keys('files'));
       state.includeOptional = await S.getKV('includeOptional', true);
       state.bought = await S.getKV('bought', []);
+      state.guides = await S.getKV('guides', {});
     } catch (e) {
       $('#uploadStatus').innerHTML = '<span class="warn">This browser blocked local storage, so nothing you do here will be saved.</span>';
     }

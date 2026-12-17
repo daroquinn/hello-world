@@ -182,6 +182,7 @@
         <input type="search" id="priceSearch" placeholder="Filter items…">
         <label class="check"><input type="checkbox" id="pantryOnly"> only items I have at home</label>
         <label class="check"><input type="checkbox" id="seasonOnly"> only produce in season now</label>
+        <label class="check"><input type="checkbox" id="guideOnly"> only items with a guide</label>
         <span class="spacer"></span>
         <button id="exportData" class="btn">Back up data</button>
         <label class="btn">Restore backup<input type="file" id="importData" accept="application/json" hidden></label>
@@ -290,10 +291,48 @@
     </form>
   </dialog>
 
+  <dialog id="guideDialog" aria-labelledby="gTitle">
+    <div class="dialog-head">
+      <h2 id="gTitle" style="flex:1;margin:0">Guide</h2>
+      <button type="button" class="btn ghost" id="gClose" aria-label="Close">✕</button>
+    </div>
+    <div id="gView">
+      <div id="gBody" class="guide-grid"></div>
+      <p id="gSource" class="small"></p>
+      <div class="toolbar" style="margin-top:8px">
+        <button type="button" class="btn ghost" id="gCopy">Copy as text</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" id="gEdit">Edit guide</button>
+      </div>
+    </div>
+    <form id="gForm" hidden novalidate>
+      <p class="small" style="margin-top:0">One box per section. <em>Kind</em> sets the column (Choose, Store, Prep, Serve, Notes); the optional sub-heading separates e.g. mature and young. Leave a blank line between paragraphs.</p>
+      <div id="gSections"></div>
+      <button type="button" class="btn small" id="gAddSection">Add a section</button>
+      <details class="g-paste">
+        <summary>Paste text and split it into sections</summary>
+        <p class="small">Paste a whole sheet (from a document, a web page, or text recognition of a photo). Lines like <em>Store</em>, <em>Prep</em> or <em>Young chayotes</em> become headings; the sections are added below the ones you already have, so check them before saving.</p>
+        <textarea id="gPasteText" rows="6"></textarea>
+        <button type="button" class="btn small" id="gSplit">Split into sections</button>
+      </details>
+      <label class="g-src">Source (optional) <input id="gSourceIn" placeholder="e.g. Farmers' market handout, or a web address"></label>
+      <p id="gMsg" class="status" aria-live="polite"></p>
+      <div class="toolbar" style="margin-top:8px">
+        <button type="button" class="btn danger" id="gDelete">Delete guide</button>
+        <button type="button" class="btn ghost" id="gRevert">Back to built-in guide</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="gCancel">Cancel</button>
+        <button type="submit" class="btn primary">Save guide</button>
+      </div>
+    </form>
+  </dialog>
+
   <template id="tplEmpty"><div class="empty"></div></template>
 
   <script src="data/catalog.js"></script>
   <script src="data/seasons-tx.js"></script>
+  <script src="data/guides.js"></script>
+  <script src="lib/guides.js"></script>
   <script src="lib/parse.js"></script>
   <script src="lib/planner.js"></script>
   <script src="lib/pdf-extract.js"></script>
