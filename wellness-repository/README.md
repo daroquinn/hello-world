@@ -27,6 +27,7 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 | `library-ab.js`, `library-cde.js` | The curated resources (plain data; edit or add entries here) |
 | `library-more.js` | Exercises adapted from printed harm reduction handouts (NHRC/LLC, Pat Deegan, Insight Check Tools, Middle Path Counseling), each crediting its original |
 | `library-mi.js` | Motivational interviewing and motivation handouts (Wright State Boonshoft, "MI: The Basics, OARS", UW MC7-a educator's guide, Commit to Study LASSI), each crediting its original |
+| `library-cbt.js` | Cognitive distortions and imposter fears (NIH OITE Resilient Scientist Workbook II, PA Child Welfare Resource Center Handout #15 reprinting Burns, an untitled Burns-based handout), paraphrased and credited |
 | `qtypes.js` | Worksheet question types: checklists, single choice, Yes/Maybe/No and frequency grids, one-line and number fields, spending calculator, repeating logs |
 
 ## Storage
