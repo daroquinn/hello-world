@@ -54,7 +54,7 @@ window.LIB.push(
 },
 
 {
-  id: "a-values", theme: "A", cat: "worksheet", level: 1, ev: "practice", mins: 15,
+  id: "a-values", theme: "F", cat: "worksheet", level: 1, ev: "practice", mins: 15,
   format: "Exercise",
   title: "Quick values sort",
   summary: "Pick the values that matter most to you, then check how your current habits line up with them. A gentle, low-pressure way into change talk.",

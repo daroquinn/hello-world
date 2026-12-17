@@ -73,7 +73,7 @@ window.LIB.push(
 
 /* ---------- Distraction: Wise Mind ACCEPTS ---------- */
 {
-  id: "b-accepts", theme: "B", cat: "selfcare", level: 1, ev: "practice", mins: 10, format: "Self-care plan",
+  id: "b-accepts", theme: "E", cat: "selfcare", level: 1, ev: "practice", mins: 10, format: "Self-care plan",
   title: "Distraction with Wise Mind ACCEPTS",
   summary: "A DBT checklist of ways to step away from a painful emotion for a while: Activities, Contributing, Comparisons, Emotions, Pushing away, Thoughts, Sensations.",
   adapted: { title: "Distraction (Wise Mind ACCEPTS)", ...CAPS, note: "The handout's list has six headings; DBT's seventh, Comparisons, is added here." },

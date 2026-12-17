@@ -265,7 +265,7 @@ window.LIB.push(
 },
 
 {
-  id: "e-cravings", theme: "E", cat: "selfcare", level: 1, ev: "practice", mins: 8, format: "Self-care plan",
+  id: "e-cravings", theme: "D", cat: "selfcare", level: 1, ev: "practice", mins: 8, format: "Self-care plan",
   title: "Getting through cravings: the 3 Ds and HALTS",
   summary: "Cravings rise, peak and pass. Three quick moves (delay, distract, deep breathing), plus a HALTS check for what's behind the urge.",
   adapted: { ...INSIGHT("3: Looking after yourself during cravings"), note: AUS },
@@ -293,7 +293,7 @@ window.LIB.push(
 },
 
 {
-  id: "b-urge-surfing", theme: "B", cat: "worksheet", level: 2, ev: "moderate", mins: 10, format: "Guided exercise",
+  id: "b-urge-surfing", theme: "D", cat: "worksheet", level: 2, ev: "moderate", mins: 10, format: "Guided exercise",
   title: "Urge surfing",
   summary: "Instead of fighting a craving, watch it rise, peak and fall like a wave. A mindfulness skill from relapse prevention research.",
   adapted: { ...INSIGHT("3: Looking after yourself during cravings") },
@@ -421,7 +421,7 @@ window.LIB.push(
 
 /* ---------- Middle Path Counseling (DBT-informed stair-step) ---------- */
 {
-  id: "b-observe", theme: "B", cat: "worksheet", level: 1, ev: "practice", mins: 5, format: "Daily log",
+  id: "b-observe", theme: "D", cat: "worksheet", level: 1, ev: "practice", mins: 5, format: "Daily log",
   title: "Observe without judging: tracking your use",
   summary: "DBT's first step: notice when, how much and why you use, without calling yourself names. A few days of tracking shows the patterns.",
   adapted: { ...MPC },
@@ -474,7 +474,7 @@ window.LIB.push(
 },
 
 {
-  id: "e-replace", theme: "E", cat: "selfcare", level: 2, ev: "practice", mins: 15, format: "Self-care plan",
+  id: "e-replace", theme: "D", cat: "selfcare", level: 2, ev: "practice", mins: 15, format: "Self-care plan",
   title: "Replace, don't just remove: skills that do the same job",
   summary: "Using less leaves a gap. Work out what cannabis does for you, then match each job to a DBT skill that does it more safely.",
   adapted: { ...MPC, note: "Adds the standard safety caution for the cold-water TIP skill." },
@@ -501,7 +501,7 @@ window.LIB.push(
 },
 
 {
-  id: "c-wise-mind", theme: "C", cat: "reference", level: 2, ev: "moderate", mins: 15, format: "Interactive mini-lecture",
+  id: "c-wise-mind", theme: "D", cat: "reference", level: 2, ev: "moderate", mins: 15, format: "Interactive mini-lecture",
   title: "Withdrawal, Wise Mind and self-compassion while cutting back",
   summary: "What cannabis withdrawal feels like and how long it lasts, DBT's three states of mind around substance use, an optional 30-day pause, and how to treat yourself after a slip.",
   adapted: { ...MPC },

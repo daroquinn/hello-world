@@ -33,6 +33,8 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 | `library-meaning.js` | Theme F, values, ethics & meaning: logotherapy (Frankl) mini-lecture, meaning diary, values compass and ethical code, paradoxical intention and dereflection, tragic optimism |
 | `qtypes.js` | Worksheet question types: checklists, single choice, Yes/Maybe/No and frequency grids, one-line and number fields, spending calculator, repeating logs |
 
+A resource's `theme` field, not the letter in its `id`, decides where it is listed. Some ids keep their original letter after a move (for example `a-values` is in F; `b-observe`, `b-urge-surfing`, `e-cravings`, `e-replace` and `c-wise-mind` are in D; `b-accepts` is in E), because saved answers are keyed by id.
+
 ## Storage
 
 When published as a Claude artifact with the `db`, `user` and `sample` (with web search) capabilities, responses are saved to
