@@ -25,11 +25,19 @@ const S = {
   db: null, uid: null, cloud: false, canWrite: null,
   filters: lsGet("filters", { theme: [], cat: [], level: [], ev: [], skipDone: true, community: true }),
   weekShift: lsGet("weekShift", {}),
+  fixes: {}, fixesReady: false, sample: null, webOK: false, isEditor: false,
   lastDraw: null
 };
 
 /* ---------- resources ---------- */
-const all = () => [...window.LIB, ...S.community];
+const rawAll = () => [...window.LIB, ...S.community];
+let patchCache = new Map();
+const all = () => rawAll().map(r => {
+  const ed = S.fixes[r.id]?.edits; if (!ed?.length) return r;
+  const k = r.id + JSON.stringify(ed).length + ":" + ed.map(e => e.id).join(",");
+  if (!patchCache.has(k)) patchCache.set(k, window.Rescan.apply(r, ed));
+  return patchCache.get(k);
+});
 const byId = id => all().find(r => r.id === id);
 const qsOf = r => r.sections.flatMap(s => s.qs || []);
 const answered = (r, a) => qsOf(r).filter(q => q.type !== "pacer").filter(q => { const v = a?.[q.id]; return v !== undefined && v !== "" && !(Array.isArray(v) && !v.length); }).length;
@@ -96,6 +104,19 @@ async function connect() {
     S.db = db;
     S.uid = user ? await user.id() : null;
     if (user?.can) { try { S.canWrite = await user.can("data.write"); } catch {} }
+    if (user?.canEdit) { try { S.isEditor = !!(await user.canEdit()); } catch {} }
+    window.claude.use("sample").then(async sm => {
+      S.sample = sm || null;
+      if (sm) { try { S.webOK = !!(await sm.limits())?.webSearch; } catch {} }
+      if (openId && byId(openId)?.cat === "academic") rerenderReader();
+    }, () => {});
+    db.collection("corrections").onSnapshot(snap => {
+      const next = {};
+      for (const d of snap.docs) if (d.exists) next[d.id] = JSON.parse(JSON.stringify(d.data()));
+      const changed = openId && JSON.stringify(next[openId] || null) !== JSON.stringify(S.fixes[openId] || null);
+      S.fixes = next; if (!snap.metadata.fromCache) S.fixesReady = true;
+      if (changed) rerenderReader(); else route(true);
+    }, () => {});
     $("addlock").hidden = S.canWrite !== false; $("f-save").disabled = S.canWrite === false;
 
     db.collection("resources").onSnapshot(snap => {
@@ -247,25 +268,61 @@ function renderReader(id) {
   el.innerHTML = `<header class="band rhead t${r.theme}"><div class="wrap reader">
       <p><a class="back" href="#library">Back to the library</a></p>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"><span class="chip">${r.theme} · ${esc(THEMES[r.theme].name)}</span><span class="chip">${esc(CATS[r.cat])}</span><span class="chip">${LEVELS[r.level]}</span><span class="chip">${EVS[r.ev]} evidence</span><span class="chip">${r.mins} min</span></div>
-      <h1>${esc(r.title)}</h1><p style="font-size:18px">${esc(r.summary)}</p>
+      <h1>${esc(r.title)}</h1><p style="font-size:18px">${esc(r.summary)}${r.summaryFixed ? ` <span class="chip">Corrected</span>` : ""}</p>
+      ${r.fixedCount ? `<p class="small"><a href="#r-${esc(r.id)}" data-jump="scan" style="color:#fff">${r.fixedCount} correction${r.fixedCount === 1 ? "" : "s"} applied after a rescan</a></p>` : ""}
       <div class="prog" aria-hidden="true"><i id="pbar"></i></div><p class="small" id="ptext" style="margin-top:6px"></p>
       ${parts ? `<nav class="parts scroll" aria-label="Parts">${r.sections.map((s, i) => `<a href="#r-${esc(r.id)}" data-jump="p${i}">${i + 1}${s.h ? ". " + esc(String(s.h).replace(/^Part \d+ · /, "").replace(/^\d+ · /, "")) : ""}</a>`).join("")}</nav>` : ""}
     </div></header>
     <article class="band t${r.theme}" style="padding-top:0"><div class="wrap reader">
       ${r.sections.map((s, i) => `<section class="part" id="p${i}">
         ${parts ? `<span class="n">Part ${i + 1} of ${r.sections.length}</span>` : ""}
-        ${s.h ? `<h2>${h(s.h)}</h2>` : ""}${s.body}${(s.qs || []).map(q => qHTML(r, q)).join("")}</section>`).join("")}
+        ${s.h ? `<h2>${h(s.h)}</h2>` : ""}${s.body}${errataHTML(s.errata)}${(s.qs || []).map(q => qHTML(r, q)).join("")}</section>`).join("")}
+      ${errataHTML(r.errata)}
+      ${r.cat === "academic" ? window.Rescan.panelHTML(r, scanCtx(r)) : ""}
       <div class="donebar"><button type="button" class="pri" id="donebtn"></button><span class="small muted" id="donetxt"></span></div>
       <div class="bottom">
         ${r.related?.length ? `<h2>Connected resources</h2><div class="rel">${r.related.map(byId).filter(Boolean).map(x => `<a class="chip th t${x.theme}" href="#r-${esc(x.id)}">${x.theme} · ${esc(x.title)}</a>`).join("")}</div>` : ""}
         <h2>Sources mentioned</h2>
-        ${r.sources.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Where to find it</th></tr></thead><tbody>${r.sources.map(s => `<tr><td>${esc(s.cite)}</td><td>${esc(s.find)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">None listed.</p>`}
+        ${r.sources.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Where to find it</th></tr></thead><tbody>${r.sources.map(s => `<tr><td>${esc(s.cite)}${s.fixed ? ` <span class="chip">Corrected</span>` : ""}</td><td>${esc(s.find)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">None listed.</p>`}
         <h2>Where to look for similar resources</h2>
         ${r.similar.length ? `<ul>${r.similar.map(s => `<li><b>${esc(s.name)}</b>${s.where ? ": " + esc(s.where) : ""}</li>`).join("")}</ul>` : `<p class="muted">None listed.</p>`}
         ${r.community && S.canWrite !== false ? `<p><button type="button" id="delres">Remove from shared library</button> <span id="delmsg" class="small"></span></p>` : ""}
       </div></div></article>`;
   refreshProgress(id); initSleep(r); initPacer();
   window.scrollTo(0, 0);
+}
+function errataHTML(list) {
+  if (!list?.length) return "";
+  return list.map(e => `<p class="erratum"><b>Correction:</b> where this says “${esc(e.find)}”, ${e.replace ? `read “${esc(e.replace)}”` : "treat it with caution"}. <span class="muted">${esc(e.problem)}</span></p>`).join("");
+}
+function scanCtx(r) {
+  return { raw: r, fixDoc: S.fixes[r.id], isEditor: S.isEditor, sampleOK: !!S.sample, webOK: S.webOK, sample: S.sample, save: p => saveFix(r.id, p) };
+}
+const fixQ = {};
+function saveFix(rid, partial) {
+  if (!S.db || !S.fixesReady) return Promise.reject(new Error("not ready"));
+  const run = () => {
+    const body = { ...(S.fixes[rid] || {}), ...partial, updated: Date.now() };
+    S.fixes[rid] = body; patchCache = new Map();
+    if (openId === rid) rerenderReader();
+    return S.db.collection("corrections").doc(rid).set(body);
+  };
+  return (fixQ[rid] = (fixQ[rid] || Promise.resolve()).catch(() => {}).then(run));
+}
+function rerenderReader() {
+  if (!openId || $("reader").hidden) return;
+  const a = document.activeElement;
+  if (a && a.closest?.("#reader") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id !== "sc-file") { pendingRerender = true; return; }
+  const y = scrollY; renderReader(openId); scrollTo(0, y);
+}
+let pendingRerender = false;
+document.addEventListener("focusout", () => setTimeout(() => { if (pendingRerender) { pendingRerender = false; rerenderReader(); } }, 0));
+function scanUI(r) {
+  return {
+    msg: t => { window.Rescan.st(r.id).msg = t; const m = $("sc-msg"); if (m) m.textContent = t; },
+    busy: b => { if ($("sc-run")) { $("sc-run").disabled = b; $("sc-run").textContent = b ? "Checking… this can take a minute" : "Run the check"; } if ($("sc-stop")) $("sc-stop").hidden = !b; },
+    refresh: () => { const o = $("sc-out"); if (o && openId === r.id) o.innerHTML = window.Rescan.findingsHTML(byId(r.id), scanCtx(byId(r.id))); }
+  };
 }
 function refreshProgress(id) {
   if (openId !== id || $("reader").hidden) return;
@@ -449,6 +506,11 @@ document.addEventListener("click", e => {
     fb.innerHTML = (i === q.answer ? "Correct. " : "Not quite. ") + (r.community ? esc(q.explain) : q.explain);
     return;
   }
+  if (b.id === "sc-run") { const r = byId(openId); window.Rescan.run(r, scanCtx(r), scanUI(r)); return; }
+  if (b.id === "sc-stop") { window.Rescan.st(openId).ctrl?.abort(); return; }
+  if (b.dataset.scdismiss) { window.Rescan.st(openId).dismissed.add(+b.dataset.scdismiss); scanUI(byId(openId)).refresh(); return; }
+  if (b.dataset.scapply) { const r = byId(openId); b.disabled = true; b.textContent = "Applying…"; window.Rescan.applyFinding(r, scanCtx(r), +b.dataset.scapply)?.catch(() => { b.disabled = false; b.textContent = "Couldn't save; try again"; }); return; }
+  if (b.dataset.scundo) { b.disabled = true; window.Rescan.undo(scanCtx(byId(openId)), b.dataset.scundo).catch(() => { b.disabled = false; b.textContent = "Couldn't undo; try again"; }); return; }
   if (b.id === "donebtn") { const rec = touch(openId); rec.done = !rec.done; refreshProgress(openId); return; }
   if (b.id === "pcgo") { pace ? stopPace(true) : startPace(); return; }
   if (b.dataset.delnight) { const rec = touch(openId); rec.answers.log = (rec.answers.log || []).filter(x => x.date !== b.dataset.delnight); renderSleepList(); refreshProgress(openId); return; }
@@ -469,11 +531,25 @@ document.addEventListener("input", e => {
     if (t.id === "f-comm") S.filters.community = t.checked;
     lsSet("filters", S.filters); renderPool(); return;
   }
+  if (t.id === "sc-src") { window.Rescan.st(openId).src = t.value; return; }
+  if (t.dataset?.sck) { const m = window.Rescan.st(openId); m.kinds = t.checked ? [...new Set([...m.kinds, t.dataset.sck])] : m.kinds.filter(k => k !== t.dataset.sck); return; }
+  if (t.id === "sc-web") { window.Rescan.st(openId).web = t.checked; return; }
   if (t.closest("#reader") && t.dataset.q) {
     const v = t.type === "range" ? +t.value : t.value;
     if (t.type === "range") $("o-" + t.dataset.q).textContent = v;
     setAnswer(openId, t.dataset.q, v);
   }
+});
+document.addEventListener("change", async e => {
+  const t = e.target; if (t.id !== "sc-file" || !t.files?.[0]) return;
+  const id = openId, msg = $("sc-filemsg"), say = x => { if (msg) msg.textContent = x; };
+  try {
+    const text = await window.Rescan.readFile(t.files[0], say);
+    const m = window.Rescan.st(id); m.src = text;
+    if ($("sc-src") && openId === id) $("sc-src").value = text;
+    say(`${text.length.toLocaleString()} characters read from ${t.files[0].name}` + (text.length > window.Rescan.MAXSRC ? " (the first 60,000 will be used)" : ""));
+  } catch (err) { say(err?.message && err.message !== "load" ? err.message : "Couldn't read that file. Paste the text instead."); }
+  t.value = "";
 });
 addEventListener("hashchange", () => route(false));
 addEventListener("claude:export", e => e.detail.setRows("#themes", all().map(r => ({

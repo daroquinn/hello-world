@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mental wellness depository</title>
-<meta name="claude:search" content="A library of mental wellness resources grouped by theme: motivational interviewing, metacognition, self-compassion, harm reduction, and sleep and mental hygiene. Each resource is rated by level (preparatory, intro, advanced) and strength of evidence, academic readings are split into short parts with comprehension questions you answer on the page, and a weekly plan and a filtered random picker suggest what to do next. Like a self-paced course workbook or a therapy worksheet library.">
+<meta name="claude:search" content="A library of mental wellness resources grouped by theme: motivational interviewing, metacognition, self-compassion, harm reduction, and sleep and mental hygiene. Each resource is rated by level (preparatory, intro, advanced) and strength of evidence, academic readings are split into short parts with comprehension questions you answer on the page, a weekly plan and a filtered random picker suggest what to do next, and reading guides can be rescanned against their original sources so Claude can flag and correct citation, data and wording errors. Like a self-paced course workbook or a therapy worksheet library.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
@@ -150,6 +150,15 @@ form label.f{display:block;font-weight:700;margin-bottom:4px}
 pre{background:var(--soft);padding:12px;border-radius:10px;overflow-x:auto;font-size:14px}
 .note{padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}
 [hidden]{display:none!important}
+.scan{padding:22px 0;border-bottom:1.5px solid var(--line)}
+.finding{background:var(--soft);border-radius:14px;padding:14px 16px;margin:12px 0;border-inline-start:4px solid var(--line)}
+.finding.k-citation{border-inline-start-color:var(--B)}.finding.k-data{border-inline-start-color:var(--A)}.finding.k-claim{border-inline-start-color:var(--C)}.finding.k-language{border-inline-start-color:var(--E)}
+.diff del,.applied del{color:var(--bad)}.diff ins,.applied ins{color:var(--ok);text-decoration:none;font-weight:600}
+.conf-high{border-color:var(--ok)}.conf-low{border-color:var(--bad)}
+.applied{padding-left:18px}.applied li{margin:8px 0}
+mark.fix{background:color-mix(in srgb,var(--E) 22%,transparent);color:inherit;border-bottom:2px solid var(--E);padding:0 2px}
+.erratum{background:var(--soft);border-inline-start:4px solid var(--E);padding:10px 12px;border-radius:8px;font-size:15px}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
 footer.band{background:var(--soft);font-size:15px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 </style>
@@ -269,6 +278,7 @@ footer.band{background:var(--soft);font-size:15px}
 
 <script src="library-ab.js"></script>
 <script src="library-cde.js"></script>
+<script src="rescan.js"></script>
 <script src="app.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#addf input,#addf textarea,#addf select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
