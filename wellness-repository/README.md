@@ -5,7 +5,7 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 
 ## What's in it
 
-- **Themes:** A Motivational interviewing · B Metacognition · C Self-compassion · D Harm reduction · E Sleep & mental hygiene
+- **Themes:** A Motivational interviewing · B Metacognition · C Self-compassion · D Harm reduction · E Sleep & mental hygiene · F Values, ethics & meaning
 - **Categories:** academic resources, therapy worksheets, reference sheets & backgrounders, self-care & bioregulation
 - **Ratings:** level of rigor (Preparatory, Intro, Advanced) and strength of evidence (Strong, Moderate, Emerging, Theory or practice)
 - **Chunked readings:** each academic reading guide is split into parts with comprehension questions between them; mini-lectures (e.g. Neff's three components, fierce and tender self-compassion) pair each part with a short exercise
@@ -30,6 +30,7 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 | `library-cbt.js` | Cognitive distortions and imposter fears (NIH OITE Resilient Scientist Workbook II, PA Child Welfare Resource Center Handout #15 reprinting Burns, an untitled Burns-based handout), paraphrased and credited |
 | `library-sc.js` | Fierce self-compassion workshop handout and practices (Kristin Neff), and DBT crisis skills STOP and TIPP (university counselling-centre handouts adapted from Perepletchikova & Axelrod and Linehan), paraphrased and credited |
 | `library-dbt.js` | DBT distress-tolerance and emotion-regulation handouts (square breathing, self-soothe, ACCEPTS, crisis kit, PLEASE, food and mood, sleep tips, pleasant events, opposite action) and short self-compassion worksheets (University of Arizona CAPS, UT Austin Longhorn Wellness Center), condensed and credited |
+| `library-meaning.js` | Theme F, values, ethics & meaning: logotherapy (Frankl) mini-lecture, meaning diary, values compass and ethical code, paradoxical intention and dereflection, tragic optimism |
 | `qtypes.js` | Worksheet question types: checklists, single choice, Yes/Maybe/No and frequency grids, one-line and number fields, spending calculator, repeating logs |
 
 ## Storage

@@ -7,7 +7,8 @@ const THEMES = {
   B: { name: "Metacognition", blurb: "Thinking about thinking: spotting thinking traps, reframing, and changing how you relate to worry." },
   C: { name: "Self-compassion", blurb: "Kristin Neff's model and practices for meeting difficulty with kindness, both tender and fierce." },
   D: { name: "Harm reduction", blurb: "Practical, evidence-based ways to reduce the risks of alcohol and drug use, whatever your goal." },
-  E: { name: "Sleep & mental hygiene", blurb: "Evidence-graded habits for sleep, breathing and movement: the everyday care of a nervous system." }
+  E: { name: "Sleep & mental hygiene", blurb: "Evidence-graded habits for sleep, breathing and movement: the everyday care of a nervous system." },
+  F: { name: "Values, ethics & meaning", blurb: "What matters to you and why: logotherapy's search for meaning, values clarification, and everyday ethics." }
 };
 const CATS = { academic: "Academic resource", worksheet: "Therapy worksheet", reference: "Reference sheet / backgrounder", selfcare: "Self-care & bioregulation" };
 const LEVELS = { 1: "Preparatory", 2: "Intro", 3: "Advanced" };
