@@ -311,7 +311,7 @@ function renderReader(id) {
       <div class="bottom">
         ${r.related?.length ? `<h2>Connected resources</h2><div class="rel">${r.related.map(byId).filter(Boolean).map(x => `<a class="chip th t${x.theme}" href="#r-${esc(x.id)}">${x.theme} · ${esc(x.title)}</a>`).join("")}</div>` : ""}
         <h2>Sources mentioned</h2>
-        ${r.sources.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Where to find it</th></tr></thead><tbody>${r.sources.map(s => `<tr><td>${esc(s.cite)}${s.fixed ? ` <span class="chip">Corrected</span>` : ""}</td><td>${esc(s.find)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">None listed.</p>`}
+        ${r.sources.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Where to find it</th></tr></thead><tbody>${r.sources.map(s => `<tr><td>${boldOrig(s.cite)}${s.fixed ? ` <span class="chip">Corrected</span>` : ""}</td><td>${boldOrig(s.find)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">None listed.</p>`}
         <h2>Where to look for similar resources</h2>
         ${r.similar.length ? `<ul>${r.similar.map(s => `<li><b>${esc(s.name)}</b>${s.where ? ": " + esc(s.where) : ""}</li>`).join("")}</ul>` : `<p class="muted">None listed.</p>`}
         ${r.community && S.canWrite !== false ? `<p><button type="button" id="delres">Remove from shared library</button> <span id="delmsg" class="small"></span></p>` : ""}
@@ -319,6 +319,8 @@ function renderReader(id) {
   refreshProgress(id); initSleep(r); initPacer();
   window.scrollTo(0, 0);
 }
+// In "Sources mentioned", the word "original" is bolded so the original work stands out.
+const boldOrig = t => esc(t).replace(/\b(original)\b/gi, "<b>$1</b>");
 function errataHTML(list) {
   if (!list?.length) return "";
   return list.map(e => `<p class="erratum"><b>Correction:</b> where this says “${esc(e.find)}”, ${e.replace ? `read “${esc(e.replace)}”` : "treat it with caution"}. <span class="muted">${esc(e.problem)}</span></p>`).join("");
