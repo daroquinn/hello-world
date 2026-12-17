@@ -243,16 +243,18 @@ window.LIB.push(
 
 /* ---------- Academic: reading map from the Rutgers syllabus ---------- */
 {
-  id: "f-reading-map", theme: "F", cat: "academic", level: 3, ev: "practice", mins: 25, format: "Reading list",
+  id: "f-reading-map", theme: "F", cat: "academic", level: 3, ev: "practice", mins: 40, format: "Reading list",
   title: "Reading map: existential, phenomenological and humanistic psychotherapy (Rutgers syllabus)",
-  summary: "The readings, videos and films from the first eight classes of a graduate course, grouped by school, with a quick check on who belongs where and a space to plan your own reading.",
-  adapted: { title: "Existential, Phenomenological, & Humanistic Psychotherapy [EPHum] syllabus, Spring 2022 (last worked on Jan 9, 2022)", by: "Louis Sass, GSAPP, Rutgers University", year: 2022, where: "Course syllabus; the readings themselves are on the course's Canvas site, so find them through a library", note: "Pages 1–7 photographed (classes 1–8 of 15). Video links are named but not copied, since IDs transcribed from a photo can be wrong; search the titles." },
+  summary: "The readings, videos and films from all fifteen classes of a graduate course, from existential schools through phenomenological psychopathology to culture, plus the syllabus's reference shelf, with quick checks and a space to plan your own reading.",
+  adapted: { title: "Existential, Phenomenological, & Humanistic Psychotherapy [EPHum] syllabus, Spring 2022 (last worked on Jan 9, 2022)", by: "Louis Sass, GSAPP, Rutgers University", year: 2022, where: "Course syllabus; the readings themselves are on the course's Canvas site, so find them through a library", note: "All 16 pages photographed. The syllabus labels two parts \"Part Five\" (phenomenology, and multicultural issues); here they're parts five and six. Video links are named but not copied, since IDs transcribed from a photo can be wrong; search the titles." },
   sections: [
     { h: "The course in brief",
       body: `<p>A graduate clinical psychology course on existential, phenomenological and humanistic approaches, with an emphasis on existential-humanistic therapy, existential analysis, and phenomenological approaches to treating severe mental illness, plus cultural issues. The final paper reconsiders a case through at least two frameworks (Yalom, Schneider, Spinelli, van Deurzen, Cohn, Laing, Frankl).</p>
 <dl class="defs"><dt>Phenomenological focus</dt><dd>Time, space, causality, self-experience, intersubjectivity.</dd><dt>Existential focus</dt><dd>Freedom, mortality, Angst.</dd></dl>
-<p>Key text: Cooper, M. (2003). <i>Existential Therapies</i>. Sage. Chapters are noted below.</p>`,
-      qs: [{ id: "rm1", type: "choice", prompt: "Where would I like to start?", options: ["Overview (Cooper ch. 1–2)", "Sartre", "Logotherapy and American existential-humanistic therapy", "The British school", "Heidegger and Daseinsanalysis"] }] },
+<p>Key text: Cooper, M. (2003). <i>Existential Therapies</i>. Sage. Chapters are noted below.</p>
+<p><b>Why the course exists</b> (from its rationale, paraphrased): more than other approaches, existential and humanistic therapies stress meaning and a person's worldview. Phenomenology adds attention to implicit, \"pre-reflective\" experience: the lived body, cultural horizons, feelings of inauthenticity, anomie, bodily alienation, abandonment and cultural dislocation. The syllabus notes a revival of existential therapy in the UK and US, the influence of these ideas on third-wave CBT and relational psychodynamic therapy, and the roots of \"embodied and embedded\" (4E) cognitive science in Husserl, Merleau-Ponty and Heidegger.</p>
+<p class="note small">Parts five and six use films, plays, poems and first-person accounts of psychosis, delusions and suicidal depression. Read those with care, and skip them on a hard day.</p>`,
+      qs: [{ id: "rm1", type: "choice", prompt: "Where would I like to start?", options: ["Overview (Cooper ch. 1–2)", "Sartre", "Logotherapy and American existential-humanistic therapy", "The British school", "Heidegger and Daseinsanalysis", "Phenomenology and psychopathology", "Culture and critical phenomenology"] }] },
     { h: "Part one: overview",
       body: `<p><b>Readings</b></p><ul>
 <li>Cooper, ch. 1: Introduction: the rich tapestry of existential therapies (pp. 1–5).</li>
@@ -302,12 +304,72 @@ window.LIB.push(
 <p><b>Class 8: Heidegger and existential phenomenology</b></p><ul>
 <li><i>Being and Time</i>: pp. 118–122 (everyday self and \"the They\"), 231–240 (death).</li>
 <li>Rilke, the eighth <i>Duino Elegy</i> (the animal's \"Open\" versus the human world).</li>
-<li>Cooper, ch. 8: Brief existential therapies (pp. 129–137); ch. 9: Dimensions of existential therapeutic practice (pp. 138–146); ch. 10: The challenge of change (pp. 147–151).</li></ul>
-<p class="small muted">The photos end at class 8 of 15.</p>`,
+<li>Cooper, ch. 8: Brief existential therapies (pp. 129–137); ch. 9: Dimensions of existential therapeutic practice (pp. 138–146); ch. 10: The challenge of change (pp. 147–151).</li>
+<li>In class: a demonstration of existential-phenomenological therapy by Alfred Längle, a colleague of Frankl's, with a client who was adopted and never felt loved by his adoptive mother; discussion of Rilke in relation to Heidegger.</li>
+<li>Recommended: Tolstoy, \"The Death of Ivan Ilyich\" (1886), on mortality; the film <i>A Single Man</i> (Tom Ford, from Christopher Isherwood's 1964 novel; the syllabus dates it 2004, but it came out in 2009); background video of Erik Craig on the Daseinsanalytic approach.</li></ul>`,
       qs: [{ id: "rm4", type: "mc", prompt: "Terror management theory studies…", options: ["How awareness of death shapes behaviour and beliefs", "How to manage panic attacks", "Political terrorism"], answer: 0, explain: "TMT tests, experimentally, how reminders of mortality push people to defend their worldviews and self-esteem." }] },
+    { h: "Part five: phenomenology and psychopathology",
+      body: `<p><b>Class 9: feelings of being</b></p><ul>
+<li>Ratcliffe, M. (2005). The feeling of being. <i>Journal of Consciousness Studies, 12</i>, 43–60.</li>
+<li>Fuchs, T. (2019). The interactive phenomenal field and the life space: a sketch of an ecological concept of psychotherapy. <i>Psychopathology, 52</i>, 67–74.</li>
+<li>Literary example: Beckett, <i>Murphy</i> (1938), ch. 6 (pp. 107–113).</li>
+<li>In class: Terrence Malick's <i>The Tree of Life</i> (2011); Malick studied Heidegger. Video: Kirk Schneider on awe in therapy, \"Psychotherapy and the Mystery of Being\".</li>
+<li>Recommended: Sass, L. (1992). Heidegger, schizophrenia, and the ontological difference. <i>Philosophical Psychology, 5</i>, 109–132; Gingerich (1987), \"Heidegger and the Aztecs\", in Swann &amp; Krupat (Eds.), <i>Recovering the Word</i>; Musil, \"The Perfecting of a Love\" (1911), contrasted with Woolf's <i>To the Lighthouse</i>.</li></ul>
+<p><b>Class 10: phenomenological psychotherapy, empathy and understanding</b></p><ul>
+<li>Englander, M. (2019). Empathy training from a phenomenological perspective. <i>Journal of Phenomenological Psychology, 50</i>, 42–59.</li>
+<li>Sass, L. (2022). Subjectivity, schizophrenia, and the self: an introduction to phenomenological psychopathology. In Slife, Yanchar &amp; Richardson (Eds.), <i>Routledge International Handbook of Theoretical and Philosophical Psychology</i>.</li>
+<li>In class: \"Husserl and the Adventure of Phenomenology\" (a 12-minute lecture); the EAWE interview; first-person passages by Elyn Saks and Antonin Artaud.</li>
+<li>Recommended: Nordgaard, Sass &amp; Parnas (2013), The psychiatric interview: validity, structure, and subjectivity, <i>European Archives of Psychiatry and Clinical Neuroscience, 263</i>, 353–364; Englander (2014), The practice of phenomenological empathy, <i>Journal of Phenomenological Psychology, 45</i>, 5–26; Ratcliffe (2012), Phenomenology as a form of empathy, <i>Inquiry, 55</i>(5), 473–495; Masterpasqua (2016), Mindfulness, mentalizing, humanism: a transtheoretical convergence, <i>Journal of Psychotherapy Integration, 26</i>, 5–10, doi:10.1037/a0039635.</li>
+<li>Background: Ellenberger (1958), a clinical introduction to psychiatric phenomenology and existential analysis, in May, Angel &amp; Ellenberger (Eds.), <i>Existence</i>; Parnas et al. (2005), EASE: Examination of Anomalous Self-Experience, <i>Psychopathology, 38</i>(5), 236–258; Sass et al. (2017), EAWE: Examination of Anomalous World Experience, <i>Psychopathology, 50</i>(1), 10–54.</li></ul>
+<p><b>Class 11: schizophrenia, language and psychotherapy</b></p><ul>
+<li>Sass, L., &amp; Pienkos, E. (2015). Beyond words: linguistic experience in melancholia, mania, and schizophrenia. <i>Phenomenology and the Cognitive Sciences, 14</i>(3), 475–495. doi:10.1007/s11097-013-9340-0</li>
+<li>Lander, N., &amp; Nahon, D. (2005). <i>The Integrity Model of Existential Psychotherapy in Working with the \"Difficult Patient\"</i>. Routledge. Ch. 9 (pp. 136–146).</li>
+<li>Davidson, L., history of the peer support movement (webinar slides).</li>
+<li>Recommended: Sass (2017), \"Languages of inwardness\", ch. 6 of <i>Madness and Modernism</i> (revised ed.); Steven Millhauser, \"The History of a Disturbance\" (<i>New Yorker</i>, 2007). Background: Sass (2021), Everywhere and nowhere, <i>Critical Inquiry</i>; Sass, Husserl, Heidegger, and the paradox of subjectivity, <i>Continental Philosophy Review</i>.</li></ul>
+<p><b>Class 12: delusions and their treatment</b></p><ul>
+<li>Sass &amp; Pienkos (2013), Delusions: the phenomenological approach, in Fulford et al. (Eds.), <i>Oxford Handbook of Philosophy of Psychiatry</i>, pp. 632–657.</li>
+<li>Sass (2019), Three dangers: phenomenological reflections on the psychotherapy of psychosis, <i>Psychopathology, 52</i>, 126–134.</li>
+<li>Škodlar &amp; Henriksen (2019), Toward a phenomenological psychotherapy for schizophrenia, <i>Psychopathology, 52</i>, 117–125. doi:10.1159/000500163</li>
+<li>Cohn, H. (1997). <i>Existential Thought and Therapeutic Practice</i>. Sage. Ch. 11, Withdrawal and delusion (pp. 105–118).</li>
+<li>Recommended: Feyaerts et al. (2021), Delusions beyond beliefs, <i>Lancet Psychiatry</i>; Sass &amp; Byrom (2015), Self-disturbance and the bizarre, <i>Psychopathology, 48</i>, 1–8. Background: Škodlar et al. (2013), a clinical-phenomenological critique of CBT for schizophrenia, <i>Psychopathology, 46</i>, 249–265; Nelson et al. (2020), Improving treatments for psychotic disorders, <i>Psychosis</i>, doi:10.1080/17522439.2020.1742200; Sass (2014), Explanation and description in phenomenological psychopathology, <i>Journal of Psychopathology, 20</i>, 366–376.</li></ul>
+<p><b>Class 13: mood disorders and other conditions</b></p><ul>
+<li>Ratcliffe, M. (2018). Interpersonal structure of depression. <i>Psychoanalytic Psychotherapy</i>. (The volume and page numbers on the syllabus look garbled; search the title.)</li>
+<li>Røseth, I., &amp; Bongaardt, R. (2018). A phenomenological understanding of post-partum depression and its treatment. In Englander (Ed.), <i>Phenomenology and the Social Context of Psychiatry</i>, pp. 121–136.</li>
+<li>Lander &amp; Nahon, ch. 8, Working with post-traumatic stress (pp. 126–135). (The syllabus spells the second author \"Hahon\" here.)</li>
+<li>In class: excerpts from Lars von Trier's <i>Melancholia</i>, compared with <i>Last Year at Marienbad</i>; Sylvia Plath's poem \"Lorelei\".</li>
+<li>Recommended: Shahar &amp; Govrin (2017), Psychodynamizing and existentializing cognitive-behavioral interventions: the case of behavioral activation, <i>Psychotherapy, 54</i>(3), 267–272, doi:10.1037/pst0000115 (behavioural activation is the idea behind <a href="#r-e-pleasant">pleasant events</a>); Sarah Kane, <i>4.48 Psychosis</i>; Lander &amp; Nahon ch. 6, on antisocial personality; Sass &amp; Pienkos (2013), Space, time, and atmosphere, <i>Journal of Consciousness Studies, 20</i>, 131–152; Fuchs (2005), Corporealized and disembodied minds, <i>Philosophy, Psychiatry &amp; Psychology, 12</i>, 95–107.</li></ul>`,
+      qs: [{ id: "rm7", type: "mc", prompt: "Ratcliffe's \"existential feelings\" are…", options: ["Emotions about a specific event, like grief over a loss", "Background bodily feelings that shape how the whole world shows up, such as belonging or estrangement", "Philosophical beliefs about existence"], answer: 1, explain: "They're pre-reflective: not about one thing, but the frame in which everything appears (real or unreal, familiar or strange)." },
+        { id: "rm8", type: "mc", prompt: "On the syllabus, EASE and EAWE are…", options: ["Rating scales for depression", "Interviews examining anomalous self-experience and anomalous world experience", "Brief existential therapies"], answer: 1, explain: "Examination of Anomalous Self-Experience (Parnas et al., 2005) and Examination of Anomalous World Experience (Sass et al., 2017)." }] },
+    { h: "Part six: culture, critical phenomenology and conclusion",
+      body: `<p><b>Class 14: multicultural dimensions of treatment</b></p><ul>
+<li>Hoffman, L., Granger, N., Jr., &amp; Mansilla, M. (2016). Multiculturalism and meaning in existential and positive psychology. In Russo-Netzer, Schulenberg &amp; Batthyany (Eds.), <i>Clinical Perspectives on Meaning</i>, pp. 111–130. Springer. doi:10.1007/978-3-319-41397-6_6</li>
+<li>Lander &amp; Nahon, ch. 10, Working with cultural diversity (pp. 147–156).</li>
+<li>Zahavi &amp; Loidolt, \"Critical phenomenology\" (submitted at the time; largely on Frantz Fanon).</li>
+<li>Anzaldúa, \"Creativity and switching modes of consciousness\" and \"Metaphors in the tradition of the shaman\", in <i>The Gloria Anzaldúa Reader</i> (2009).</li>
+<li>Video: Mick Cooper comparing existential, humanistic and CBT approaches; a short video summary of Fanon's <i>Black Skin, White Masks</i>.</li>
+<li>Recommended: Sanchez (2020), Mexican existentialism, in Sanchez (Ed.), <i>Latin American and Latinx Philosophy</i>; Fanon, <i>Black Skin, White Masks</i> (Philcox trans., 2008); Luxon (2021), Fanon's psychiatric hospital as a waystation to freedom, <i>Theory, Culture &amp; Society</i>, doi:10.1177/0263276420981612; Robcis (2020), Frantz Fanon, institutional psychotherapy, and the decolonization of psychiatry, <i>Journal of the History of Ideas, 81</i>(2), 303–325.</li>
+<li>Background: Fanon, <i>Decolonizing Madness</i> (Gibson, ed., 2014) or <i>Alienation and Freedom</i> (Khalfa &amp; Young, eds., 2018); Beneduce (2014), afterword on Fanon and critical ethnopsychiatry; Weiss, Murphy &amp; Salamon (Eds.) (2020), <i>50 Concepts for a Critical Phenomenology</i>.</li></ul>
+<p><b>Class 15: indigenous psychology; conclusion</b></p><ul>
+<li>Sass, L. (2021). \"A flaw in the great diamond of the world\": reflections on subjectivity and the enterprise of psychology. <i>The Humanistic Psychologist</i>.</li>
+<li>Sass, L., &amp; Alvarez, E. Metaphor, magic, and mental disorder: poetics and ontology in Mexican (Purépecha) curanderismo. <i>Transcultural Psychiatry</i> (in press at the time).</li>
+<li>Recommended: Cohn ch. 3, Existential psychotherapy and psychoanalysis; Spinelli ch. 2, The worldview; Maffie, \"Philosophy without Europe\". Background: Ortega, M. (2016). <i>In-Between: Latina Feminist Phenomenology, Multiplicity, and the Self</i>. SUNY Press.</li></ul>`,
+      qs: [{ id: "rm9", type: "text", prompt: "Which cultural or critical perspective is missing from what I've read so far, and what's one reading here that could fill it?" }] },
+    { h: "The syllabus's reference shelf",
+      body: `<p><b>More of <i>Being and Time</i></b> (Stambaugh pages): 49–55 and 139–144 (understanding and interpretation); 178–183 (care); 186–196 (Dasein, worldliness, reality); 326–335 (taking care versus theoretical discovery); 397–398 (Dasein and the meaning of being).</p>
+<dl class="defs">
+<dt>Phenomenological philosophy</dt><dd>Moran, D. (2000). <i>Introduction to Phenomenology</i>. Routledge (especially ch. 6, 7 and 11, on Heidegger and Sartre).</dd>
+<dt>Phenomenological psychopathology</dt><dd>Stanghellini, Broome, Raballo et al. (Eds.) (2019). <i>The Oxford Handbook of Phenomenological Psychopathology</i>. OUP.</dd>
+<dt>Phenomenological approaches to therapy</dt><dd>Special issue of <i>Psychopathology, 52</i>(2), 2019, eds. Fuchs, Messas &amp; Stanghellini, doi:10.1159/000502266; Pérez-Álvarez et al. (2011), New life for schizophrenia psychotherapy in the light of phenomenology, <i>Clinical Psychology &amp; Psychotherapy, 18</i>, 187–201, doi:10.1002/cpp.716.</dd>
+<dt>Existential psychotherapy</dt><dd>Spinelli (2007); du Plock, S. (Ed.) (1997), <i>Case Studies in Existential Psychotherapy and Counselling</i>, Wiley (twelve British-school therapists; see Milton, du Plock and Goldenberg); the twice-yearly journal <i>Existential Analysis</i>.</dd>
+<dt>Humanistic psychotherapy</dt><dd>Cain, Keenan &amp; Rubin (Eds.) (2016). <i>Humanistic Psychotherapies: Handbook of Research and Practice</i> (2nd ed.). APA Books.</dd>
+<dt>Existential-humanistic psychotherapy</dt><dd>Schneider, K. J., &amp; Krug, O. T. (2010). <i>Existential–Humanistic Therapy</i>. APA.</dd>
+<dt>Brief existential therapy</dt><dd>Bugental (1995), Preliminary sketches for a short-term existential-humanistic therapy, in Schneider &amp; May (Eds.), <i>The Psychology of Existence</i>; Strasser, F., &amp; Strasser, A. (1997). <i>Existential Time-Limited Therapy</i>. Wiley.</dd>
+<dt>Person-centred counselling</dt><dd>Tolan, J. (2017). <i>Skills in Person-Centred Counselling</i> (3rd ed.). Sage.</dd>
+<dt>Integration</dt><dd>The 2016 special issue of the <i>Journal of Psychotherapy Integration, 26</i>(1), on humanism, existentialism and psychotherapy integration (the appendix prints the first editor as \"Ghahar\"; it's Shahar, as in part one).</dd></dl>`,
+      qs: [] },
     { h: "Plan your reading",
       body: `<p>Cooper's <i>Existential Therapies</i> is the spine: about 150 pages that cover every school here. A realistic route is Cooper ch. 1–2, then the chapter for whichever school draws you, then one primary text. The <a href="#r-f-existential">existential psychotherapy reading guide</a> and <a href="#r-f-logotherapy">logotherapy sheet</a> are gentler starting points.</p>`,
-      qs: [{ id: "rm5", type: "checks", prompt: "Readings I want to get hold of:", options: ["Cooper, Existential Therapies", "Spinelli, Practising Existential Psychotherapy", "Laing, The Divided Self", "Yalom, Existential Psychotherapy", "Sartre, Being and Nothingness (excerpts)", "Heidegger, Being and Time (excerpts)", "Vos et al. (2015) meta-analysis", "Angus et al. (2015) research review"] },
+      qs: [{ id: "rm5", type: "checks", prompt: "Readings I want to get hold of:", options: ["Cooper, Existential Therapies", "Spinelli, Practising Existential Psychotherapy", "Laing, The Divided Self", "Yalom, Existential Psychotherapy", "Sartre, Being and Nothingness (excerpts)", "Heidegger, Being and Time (excerpts)", "Vos et al. (2015) meta-analysis", "Angus et al. (2015) research review", "Ratcliffe (2005), The feeling of being", "Moran, Introduction to Phenomenology", "Oxford Handbook of Phenomenological Psychopathology", "Fanon, Black Skin, White Masks", "Cohn, Existential Thought and Therapeutic Practice"] },
         { id: "rm6", type: "text", prompt: "My reading plan, and where I'll find each item (library, interlibrary loan, PsycNet):" }] }
   ],
   related: ["f-existential", "f-logotherapy", "f-exist-freedom", "f-lebenswelt"],
@@ -316,14 +378,72 @@ window.LIB.push(
     COOPER,
     { cite: "Spinelli, E. (2007). Practising Existential Psychotherapy: The Relational World. London: Sage.", find: "Libraries." },
     VOS,
+    { cite: "Ratcliffe, M. (2005). The feeling of being. Journal of Consciousness Studies, 12(8–10), 43–60.", find: "Ingenta Connect; author versions online. (Issue numbers from memory; volume and pages as printed.)" },
+    { cite: "Parnas, J., Møller, P., Kircher, T., Thalbitzer, J., Jansson, L., Handest, P., & Zahavi, D. (2005). EASE: Examination of Anomalous Self-Experience. Psychopathology, 38(5), 236–258.", find: "Karger; PubMed. (The syllabus lists the first six authors and \"et al.\"; the seventh is from memory.)" },
+    { cite: "Moran, D. (2000). Introduction to Phenomenology. London: Routledge.", find: "Libraries." },
     { cite: "Angus, L., Watson, J. C., Elliott, R., Schneider, K., & Timulak, L. (2015). Humanistic psychotherapy research 1990–2015: From methodological innovation to evidence-supported treatment outcomes and beyond. Psychotherapy Research, 25(3), 330–347. https://doi.org/10.1080/10503307.2014.989290", find: "Taylor & Francis; PubMed (PMID 25517088, as printed)." }],
   similar: [{ name: "Society for Existential Analysis (UK): journal Existential Analysis", where: "Search the society's name" },
     { name: "Existential-Humanistic Institute (Kirk Schneider and colleagues)", where: "Search the institute's name" }]
+},
+
+/* ---------- Reference: Seattle University existential-phenomenological approach ---------- */
+{
+  id: "f-seattle", theme: "F", cat: "reference", level: 1, ev: "practice", mins: 15, format: "Reference sheet",
+  title: "Existential-phenomenological therapy: core commitments and a starter shelf",
+  summary: "What one existential-phenomenological training programme says the approach stands for, a way to apply its lens to yourself, and its suggested reading, from five starter books to the classics.",
+  adapted: { title: "Existential-Phenomenological Psychology (MA in Psychology) and Suggested Reading List", by: "Department of Psychology, Seattle University", where: "Seattle University website (printed); search \"Seattle University existential-phenomenological psychology\"", note: "Printed web pages. Some pages of the extended reading list weren't photographed, so that list is partial here." },
+  sections: [
+    { h: "What the approach stands for",
+      body: `<p>The programme describes existential phenomenology as a deeply humanistic set of approaches that resists reading the human condition through narrow technical lenses. It grounds therapy in an in-depth, embodied and historical understanding of human existence, and rejects reductionistic views of people. Its focus is the <b>meanings</b> we make, the <b>values</b> we invest in and uphold, and the <b>choices</b> reflected in what we understand and do.</p>
+<p>Its stated commitments, paraphrased:</p><ul>
+<li><b>People in their own terms.</b> Clients are understood not simply as patients with a diagnosis, but in their full uniqueness, dignity and humanity.</li>
+<li><b>Context.</b> Psychological illness and health arise within family, community, systems of power, culture and history, and practice should reflect that.</li>
+<li><b>Setting aside pre-judgements.</b> Phenomenology helps therapists notice and bracket theoretical assumptions, biases and blind spots, such as seeing clients as clusters of symptoms to be handled with checklists and scripted interventions.</li>
+<li><b>Listening for meaning.</b> Appreciating each person's situation, needs and perspectives helps them create richer meanings and deepen their relationships.</li>
+<li><b>Not detached technicians.</b> Good therapists are responsibly committed, with humility, warmth and compassion.</li>
+<li><b>Wider human sciences.</b> Anthropology, social medicine, post-colonial, feminist, queer and critical race theory inform work on cultural identity and difference.</li>
+<li><b>Not defined by circumstances.</b> Though lives can be deeply affected by trauma or exclusion, people need not be limited to or defined by those forces.</li></ul>
+<p>It names Husserl, Levinas, Buber, de Beauvoir, Frankl, Gadamer, Rogers, May and Yalom among its inspirations.</p>`,
+      qs: [{ id: "se1", type: "mc", prompt: "In this approach, setting aside pre-judgements mainly helps a therapist to…", options: ["Reach a diagnosis faster", "See the person's own situation and meanings more clearly", "Avoid having any opinions at all"], answer: 1, explain: "Bracketing isn't having no views; it's noticing them so they don't crowd out what the person is actually living." },
+        { id: "se2", type: "choice", prompt: "The commitment I'd most want from someone helping me:", options: ["Understanding me in my own terms", "Seeing my context", "Setting aside assumptions", "Helping me find richer meanings", "Warmth and humility", "Attention to culture and identity", "Not being defined by what happened to me"] }] },
+    { h: "Turn the lens on yourself",
+      body: `<p>You can use the same stance on yourself. Take a label you use for yourself (\"lazy\", \"anxious\", \"a mess\"), then describe the same thing phenomenologically: what it's like from the inside, in what context, and what it means to you. Compare the <a href="#r-c-sc-science">self-compassion</a> idea of common humanity, and the <a href="#r-b-observe">describe, don't judge</a> skill.</p>`,
+      qs: [{ id: "se3", type: "line", prompt: "A label I use for myself:" },
+        { id: "se4", type: "text", prompt: "The fuller description: what it's like, when and where it happens, what pressures surround it, and what it means to me:" },
+        { id: "se5", type: "text", prompt: "Something about me this label leaves out:" }] },
+    { h: "A starter shelf",
+      body: `<p>The programme's five suggested places to begin:</p><ul>
+<li>Frankl, V. <i>Man's Search for Meaning</i>. Various editions. (See the <a href="#r-f-logotherapy">logotherapy sheet</a>.)</li>
+<li>May, R. (1983). <i>The Discovery of Being: Writings in Existential Psychology</i>. Norton.</li>
+<li>Rogers, C. (1961). <i>On Becoming a Person: A Therapist's View of Psychotherapy</i>. Various editions.</li>
+<li>Yalom, I. (1980). <i>Existential Psychotherapy</i>. Basic Books.</li>
+<li>Yalom, I. D. (2001). <i>The Gift of Therapy: An Open Letter to a New Generation of Therapists and Their Patients</i>. HarperCollins.</li></ul>`,
+      qs: [] },
+    { h: "The extended list (partial)",
+      body: `<p>On the extended list, * marks an overview of existential phenomenology and ** a text often used in courses. Some pages weren't photographed.</p>
+<dl class="defs">
+<dt>Key readings</dt><dd>Barrett, W. (1978). <i>The Illusion of Technique</i> (meaning in a technological civilisation); Barrett, W. (1958). <i>Irrational Man</i> (existentialism in historical context); Kunz, G. (1998). <i>The Paradox of Power and Weakness: Levinas and an Alternative Paradigm for Psychology</i>. SUNY; May, R. (1979). <i>The Meaning of Anxiety</i> (2nd ed.); Rogers, C. (1951). <i>Client-Centered Therapy</i>; Valle, R. S., &amp; Halling, S. (1989). <i>Existential-Phenomenological Perspectives in Psychology</i>. Plenum; van den Berg, J. H. (1972). <i>A Different Existence</i>. Duquesne (an introduction to phenomenological psychopathology).</dd>
+<dt>Other introductions</dt><dd>Becker, C. S. (1992). <i>Living and Relating: An Introduction to Phenomenology</i>. Sage; Friedman, M. (Ed.) (1973). <i>The Worlds of Existentialism</i>; Gantt &amp; Williams (Eds.) (2002). <i>Psychology for the Other: Levinas and the Practice of Psychology</i>; Giorgi, A. (1970). <i>Psychology as a Human Science</i>; Giorgi et al. (Eds.). <i>Duquesne Studies in Phenomenological Psychology</i>, vols. I–IV; May, R. (1967). <i>Psychology and the Human Dilemma</i>; Moran, D. (2000). <i>Introduction to Phenomenology</i>; Spinelli, E. (1989). <i>The Interpreted World</i>; Stewart &amp; Mickunas (1990). <i>Exploring Phenomenology</i> (2nd ed.).</dd>
+<dt>Classic philosophy</dt><dd>Boss, <i>Psychoanalysis and Daseinsanalysis</i>; Buber, <i>I and Thou</i> and <i>The Knowledge of Man</i>; Foucault, <i>Madness and Civilization</i>; Gadamer, <i>Truth and Method</i>**; Husserl, \"Philosophy as a Rigorous Science\" (in Lauer, <i>Edmund Husserl: Phenomenology and the Crisis of Philosophy</i>) and <i>Ideas</i> (Kersten trans.); Heidegger, <i>Being and Time</i>** (Stambaugh trans.); Kierkegaard, <i>Works of Love</i> and <i>The Sickness Unto Death</i>; Levinas, <i>Ethics and Infinity</i>** and <i>Totality and Infinity</i>**; Merleau-Ponty, <i>Phenomenology of Perception</i> (\"difficult, but extremely penetrating\") and <i>The Primacy of Perception</i>**; Ricoeur, <i>Freedom and Nature</i> and <i>Freud and Philosophy</i>; Sartre, <i>Being and Nothingness</i>; Scheler, <i>The Nature of Sympathy</i>; Van Dusen, <i>The Natural Depth in Man</i>.</dd>
+<dt>Clinical psychology and psychotherapy</dt><dd>Binswanger, <i>Being-in-the-World</i> (Needleman trans.); Bugental, <i>The Art of the Psychotherapist</i>; Cushman, <i>Constructing the Self, Constructing America</i>*; Davidson, L. (2003). <i>Living Outside Mental Illness: Qualitative Studies of Recovery in Schizophrenia</i>; Fierman (Ed.), <i>Effective Psychotherapy: The Contributions of Hellmuth Kaiser</i>; Fischer, C. T. <i>Individualizing Psychological Assessment</i> (phenomenological assessment); Friedman, M. (1985). <i>The Healing Dialogue in Psychotherapy</i>; Gendlin, E. T. (1986). <i>Let Your Body Interpret Your Dreams</i>; Hycner, R. (1991). <i>Between Person and Person</i>; Kaplan, B. (1965). <i>The Inner World of Mental Illness</i> (first-hand accounts); Kopp, S. (1976). <i>If You Meet the Buddha on the Road, Kill Him</i>; Laing, <i>The Divided Self</i> and <i>The Politics of Experience</i>; Rank, O. <i>Will Therapy</i>; Richardson, Fowers &amp; Guignon (1999). <i>Re-envisioning Psychology</i>.</dd>
+<dt>Specific topics and qualitative research</dt><dd>Coles, R. (1967–1978). <i>Children of Crisis</i>, vols. 1–5; Dahlberg, Drew &amp; Nyström (2001). <i>Reflective Lifeworld Research</i>; Egendorf, A. (1985). <i>Healing from the War: Trauma and Transformation after Vietnam</i>; Eiseley, L. (1962). <i>The Immense Journey</i>; Giorgi, A. (1985). <i>Phenomenology and Psychological Research</i>. Duquesne; Henry, J. (1965). <i>Culture Against Man</i> and (1973) <i>Pathways to Madness</i>; James, W. <i>The Varieties of Religious Experience</i>; Kafka, F. <i>Letter to His Father</i>; Karlsson, G. (1995). <i>Psychological Qualitative Research from a Phenomenological Perspective</i>; Knowles, R. T. (1986). <i>Human Development and Human Possibility: Erikson in the Light of Heidegger</i>; Kuhn, T. (1962). <i>The Structure of Scientific Revolutions</i> (\"important for understanding scientism\"); Lewis, C. S. <i>A Grief Observed</i>; Lifton, R. (1983). <i>The Life of the Self</i>; May, R. (1994). <i>The Courage to Create</i>; May, R. (1979). <i>The Meaning of Anxiety</i>*; Mayeroff, M. (1972). <i>On Caring</i>; Murray, E. L. (Ed.) (1987). <i>Imagination and Phenomenological Psychology</i>; Richards, M. C. (1964). <i>Centering in Pottery, Poetry, and the Person</i>; Romanyshyn, R. (1989). <i>Technology as Symptom and Dream</i>; Rubin, L. (1977). <i>Worlds of Pain</i> and (1981) <i>Women of a Certain Age: The Midlife Search for Self</i>; Sass, L. A. (1992). <i>Madness and Modernism</i>; Smith, J. A. (Ed.) (2003). <i>Qualitative Psychology: A Practical Guide to Research Methods</i>. Sage; Valle, R. S. (Ed.) (1998). <i>Phenomenological Inquiry in Psychology: Existential and Transpersonal Dimensions</i>; von Eckartsberg, R. (1986). <i>Life-World Experience</i>; Willig, C. (2001). <i>Introducing Qualitative Research in Psychology</i> (\"a good primer\"; the list misprints it as \"Quantitative\"); Zimmer, H. (1957). <i>The King and the Corpse</i>.</dd>
+<dt>Existentialism in literature</dt><dd>Camus, <i>The Stranger</i> and <i>The Plague</i>; Ibsen, <i>Peer Gynt</i> and <i>The Wild Duck</i>; Sartre, <i>Nausea</i>; Tolstoy, <i>The Death of Ivan Ilyich</i>; Wallant, E. L., <i>The Children at the Gate</i> and <i>The Tenants of Moonbloom</i>.</dd>
+<dt>Journals</dt><dd><i>Contemporary Psychoanalysis</i>; <i>Journal of Phenomenological Psychology</i>; <i>Methods: A Journal for Human Science</i>; <i>Phenomenology and Pedagogy</i>; <i>The Humanistic Psychologist</i>.</dd></dl>
+<p>For course-by-course readings, see the <a href="#r-f-reading-map">Rutgers reading map</a>.</p>`,
+      qs: [{ id: "se6", type: "checks", prompt: "Books I'd like to read:", options: ["Frankl, Man's Search for Meaning", "May, The Discovery of Being", "Rogers, On Becoming a Person", "Yalom, Existential Psychotherapy", "Yalom, The Gift of Therapy", "Barrett, Irrational Man", "Kopp, If You Meet the Buddha on the Road", "Buber, I and Thou", "Moran, Introduction to Phenomenology", "Davidson, Living Outside Mental Illness", "Lewis, A Grief Observed", "Mayeroff, On Caring", "Camus, The Plague", "Tolstoy, The Death of Ivan Ilyich"] }] }
+  ],
+  related: ["f-reading-map", "f-existential", "f-logotherapy", "f-lebenswelt"],
+  sources: [
+    { cite: "Seattle University, Department of Psychology. Existential-Phenomenological Psychology; Suggested Reading List [Web pages].", find: "seattleu.edu (search the programme name)." },
+    { cite: "Yalom, I. D. (1980). Existential Psychotherapy. Basic Books.", find: "Libraries and bookshops." },
+    { cite: "Rogers, C. R. (1961). On Becoming a Person: A Therapist's View of Psychotherapy. Houghton Mifflin.", find: "Libraries and bookshops." }],
+  similar: [{ name: "Duquesne University's tradition of phenomenological psychology (Giorgi and colleagues)", where: "Search \"Duquesne phenomenological psychology\"" },
+    { name: "Irvin Yalom, The Gift of Therapy (short chapters, readable for non-clinicians)", where: "Libraries and bookshops" }]
 }
 );
 
 /* Cross-links from earlier entries. */
-for (const [id, add] of [["f-logotherapy", ["f-existential", "f-reading-map"]], ["f-values-ethics", ["f-tombstone", "f-exist-ethics"]], ["a-values", ["f-tombstone"]], ["f-paradox", ["f-exist-freedom"]], ["f-tragic-optimism", ["f-tombstone", "f-existential"]]]) {
+for (const [id, add] of [["f-logotherapy", ["f-existential", "f-reading-map"]], ["f-values-ethics", ["f-tombstone", "f-exist-ethics"]], ["a-values", ["f-tombstone"]], ["f-paradox", ["f-exist-freedom"]], ["f-tragic-optimism", ["f-tombstone", "f-existential"]], ["f-reading-map", ["f-seattle"]], ["f-existential", ["f-seattle"]]]) {
   const r = window.LIB.find(x => x.id === id);
   if (r) r.related = [...new Set([...(r.related || []), ...add])];
 }
