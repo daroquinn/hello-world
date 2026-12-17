@@ -395,6 +395,7 @@ function renderSleepList() {
 /* breathing pacer */
 const PATTERNS = {
   slow: { name: "Slow breathing (about 6 a minute)", steps: [["Breathe in", 5000, 1], ["Breathe out", 5000, .55]] },
+  tipp: { name: "Paced breathing (4 in, 6 out)", steps: [["Breathe in", 4000, 1], ["Breathe out slowly", 6000, .55]] },
   sigh: { name: "Cyclic sighing", steps: [["Breathe in through the nose", 2500, .85], ["Top up with a second short inhale", 1000, 1], ["Long, slow exhale through the mouth", 6000, .55]] }
 };
 let pace = null;
