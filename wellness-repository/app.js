@@ -101,6 +101,12 @@ function markSaved(qid) { const el = document.querySelector(`[data-saved="${qid}
 
 async function connect() {
   const t = setTimeout(() => { if (!S.cloud) setSync("Cloud storage isn't reachable yet; answers are saved on this device."); }, 10000);
+  window.claude?.use?.("sample").then(async sm => {
+    S.sample = sm || null;
+    if (sm) { try { const lim = await sm.limits(); S.webOK = !!lim?.webSearch; S.imgOK = !!lim?.images; } catch {} }
+    window.Orig.env({ sample: S.sample, imagesOK: S.imgOK });
+    if (openId && byId(openId)?.cat === "academic") rerenderReader();
+  }, () => {});
   try {
     const [db, user] = await Promise.all([window.claude?.use?.("db"), window.claude?.use?.("user")]);
     if (!db) { clearTimeout(t); setSync("Sign in to sync your journal across devices. For now, answers are saved on this device."); return; }
@@ -108,11 +114,6 @@ async function connect() {
     S.uid = user ? await user.id() : null;
     if (user?.can) { try { S.canWrite = await user.can("data.write"); } catch {} }
     if (user?.canEdit) { try { S.isEditor = !!(await user.canEdit()); } catch {} }
-    window.claude.use("sample").then(async sm => {
-      S.sample = sm || null;
-      if (sm) { try { S.webOK = !!(await sm.limits())?.webSearch; } catch {} }
-      if (openId && byId(openId)?.cat === "academic") rerenderReader();
-    }, () => {});
     db.collection("corrections").onSnapshot(snap => {
       const next = {};
       for (const d of snap.docs) if (d.exists) next[d.id] = JSON.parse(JSON.stringify(d.data()));
@@ -268,12 +269,14 @@ function renderReader(id) {
   if (!r) { el.innerHTML = `<section class="band"><div class="wrap reader"><h1>Not found</h1><p>This resource isn't in the library (it may still be loading). <a href="#library">Back to the library</a></p></div></section>`; return; }
   openId = id;
   const h = s => r.community ? esc(s) : s;
-  const parts = r.sections.length > 1;
+  const parts = r.sections.length > 1, og = r.cat === "academic";
+  if (og) window.Orig.text(r.id);
   el.innerHTML = `<header class="band rhead t${r.theme}"><div class="wrap reader">
       <p><a class="back" href="#library">Back to the library</a></p>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"><span class="chip">${r.theme} · ${esc(THEMES[r.theme].name)}</span><span class="chip">${esc(CATS[r.cat])}</span><span class="chip">${LEVELS[r.level]}</span><span class="chip">${EVS[r.ev]} evidence</span><span class="chip">${r.mins} min</span></div>
       <h1>${esc(r.title)}</h1><p style="font-size:18px">${esc(r.summary)}${r.summaryFixed ? ` <span class="chip">Corrected</span>` : ""}</p>
       ${r.adapted ? `<p class="adapted">Adapted from “${esc(r.adapted.title)}”, ${esc(r.adapted.by)}${r.adapted.year ? ` (${esc(r.adapted.year)})` : ""}. Rewritten as an interactive exercise; see the original at ${esc(r.adapted.where)}.${r.adapted.note ? " " + esc(r.adapted.note) : ""}</p>` : ""}
+      ${og ? `<p class="og-row">${window.Orig.traceHTML(r, "summary").replace('class="og-trace small"', 'class="og-trace small" style="margin:0"')}<button type="button" class="og-open" data-ogopen="">Original text, annotated</button></p>` : ""}
       ${r.fixedCount ? `<p class="small"><a href="#r-${esc(r.id)}" data-jump="scan" style="color:#fff">${r.fixedCount} correction${r.fixedCount === 1 ? "" : "s"} applied after a rescan</a></p>` : ""}
       <div class="prog" aria-hidden="true"><i id="pbar"></i></div><p class="small" id="ptext" style="margin-top:6px"></p>
       ${parts ? `<nav class="parts scroll" aria-label="Parts">${r.sections.map((s, i) => `<a href="#r-${esc(r.id)}" data-jump="p${i}">${i + 1}${s.h ? ". " + esc(String(s.h).replace(/^Part \d+ · /, "").replace(/^\d+ · /, "")) : ""}</a>`).join("")}</nav>` : ""}
@@ -281,7 +284,7 @@ function renderReader(id) {
     <article class="band t${r.theme}" style="padding-top:0"><div class="wrap reader">
       ${r.sections.map((s, i) => `<section class="part" id="p${i}">
         ${parts ? `<span class="n">Part ${i + 1} of ${r.sections.length}</span>` : ""}
-        ${s.h ? `<h2>${h(s.h)}</h2>` : ""}${s.body}${errataHTML(s.errata)}${(s.qs || []).map(q => qHTML(r, q)).join("")}</section>`).join("")}
+        ${s.h ? `<h2>${h(s.h)}</h2>` : ""}${s.body}${og ? window.Orig.traceHTML(r, "s" + i) : ""}${errataHTML(s.errata)}${(s.qs || []).map(q => qHTML(r, q)).join("")}</section>`).join("")}
       ${errataHTML(r.errata)}
       ${r.cat === "academic" ? window.Rescan.panelHTML(r, scanCtx(r)) : ""}
       <div class="donebar"><button type="button" class="pri" id="donebtn"></button><span class="small muted" id="donetxt"></span></div>
@@ -514,6 +517,7 @@ document.addEventListener("click", e => {
     fb.innerHTML = (i === q.answer ? "Correct. " : "Not quite. ") + (r.community ? esc(q.explain) : q.explain);
     return;
   }
+  if (b.dataset.ogopen !== undefined && !b.closest("#orig")) { const r = byId(openId); if (r) window.Orig.open(r, { onChange: rerenderReader }, b.dataset.ogopen); return; }
   if (b.id === "sc-run") { const r = byId(openId); window.Rescan.run(r, scanCtx(r), scanUI(r)); return; }
   if (b.id === "sc-stop") { window.Rescan.st(openId).ctrl?.abort(); return; }
   if (b.dataset.scdismiss) { window.Rescan.st(openId).dismissed.add(+b.dataset.scdismiss); scanUI(byId(openId)).refresh(); return; }
@@ -541,7 +545,7 @@ document.addEventListener("input", e => {
     if (t.id === "f-comm") S.filters.community = t.checked;
     lsSet("filters", S.filters); renderPool(); return;
   }
-  if (t.id === "sc-src") { window.Rescan.st(openId).src = t.value; return; }
+  if (t.id === "sc-src") { window.Orig.remember(openId, t.value); return; }
   if (t.dataset?.sck) { const m = window.Rescan.st(openId); m.kinds = t.checked ? [...new Set([...m.kinds, t.dataset.sck])] : m.kinds.filter(k => k !== t.dataset.sck); return; }
   if (t.id === "sc-web") { window.Rescan.st(openId).web = t.checked; return; }
   if (t.dataset?.qc) { setAnswer(openId, t.dataset.qc, [...document.querySelectorAll(`[data-qc="${t.dataset.qc}"]`)].filter(x => x.checked).map(x => +x.value)); return; }
@@ -568,7 +572,7 @@ document.addEventListener("change", async e => {
   const id = openId, msg = $("sc-filemsg"), say = x => { if (msg) msg.textContent = x; };
   try {
     const text = await window.Rescan.readFile(t.files[0], say);
-    const m = window.Rescan.st(id); m.src = text;
+    window.Orig.remember(id, text, true);
     if ($("sc-src") && openId === id) $("sc-src").value = text;
     say(`${text.length.toLocaleString()} characters read from ${t.files[0].name}` + (text.length > window.Rescan.MAXSRC ? " (the first 60,000 will be used)" : ""));
   } catch (err) { say(err?.message && err.message !== "load" ? err.message : "Couldn't read that file. Paste the text instead."); }

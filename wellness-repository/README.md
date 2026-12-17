@@ -24,6 +24,7 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 | `index.html` | Page layout and styles |
 | `app.js` | Rendering, weekly mix, picker, storage, routing |
 | `rescan.js` | Rescan/self-correct panel, PDF reading (pdf.js from cdnjs), correction overlay |
+| `origtext.js` | "Original text, annotated" viewer for reading guides: the reader supplies the original (paste, PDF/text file, or photos that Claude transcribes); Claude traces each idea in the guide to its passage. The copy and photos stay in the browser (localStorage, IndexedDB), never in the shared database |
 | `library-ab.js`, `library-cde.js` | The curated resources (plain data; edit or add entries here) |
 | `library-more.js` | Exercises adapted from printed harm reduction handouts (NHRC/LLC, Pat Deegan, Insight Check Tools, Middle Path Counseling), each crediting its original |
 | `library-mi.js` | Motivational interviewing and motivation handouts (Wright State Boonshoft, "MI: The Basics, OARS", UW MC7-a educator's guide, Commit to Study LASSI), each crediting its original |

@@ -133,9 +133,9 @@ Reply with JSON only, in this shape:
       for (let i = 1; i <= pdf.numPages && text.length < MAXSRC; i++) {
         progress(`Reading page ${i} of ${pdf.numPages}…`);
         const c = await (await pdf.getPage(i)).getTextContent();
-        text += c.items.map(it => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n\n";
+        text += `\n\n— page ${i} —\n` + c.items.map(it => it.str + (it.hasEOL ? "\n" : " ")).join("") + "\n\n";
       }
-      if (!text.trim()) throw new Error("This PDF has no selectable text (it may be a scan). Paste the text instead.");
+      if (!text.replace(/— page \d+ —/g, "").trim()) throw new Error("This PDF has no selectable text (it may be a scan). Paste the text instead.");
       return text;
     }
     return await file.text();
@@ -224,5 +224,5 @@ Reply with JSON only, in this shape:
   }
   function undo(ctx, id) { return ctx.save({ edits: (ctx.fixDoc?.edits || []).filter(e => e.id !== id) }); }
 
-  return { apply, panelHTML, findingsHTML, run, applyFinding, undo, readFile, st, MAXSRC };
+  return { apply, panelHTML, findingsHTML, run, applyFinding, undo, readFile, st, MAXSRC, guideText, plain };
 })();

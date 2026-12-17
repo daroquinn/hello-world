@@ -172,6 +172,49 @@ mark.fix{background:color-mix(in srgb,var(--E) 22%,transparent);color:inherit;bo
 details summary{cursor:pointer;font-weight:600;min-height:32px}
 footer.band{background:var(--soft);font-size:15px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+
+/* original text, annotated */
+.og-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.rhead .og-open{color:#fff}
+.rhead .og-trace .muted{color:rgb(255 255 255/.8)}.rhead .og-pchip{color:#fff;border-color:rgb(255 255 255/.6)}
+.og-trace{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 4px}
+.og-pchip{min-height:32px;padding:2px 10px;font-size:13.5px;border-color:var(--line)}
+.og-k{display:inline-flex;align-items:center;min-height:26px;padding:1px 9px;border-radius:999px;font-size:13px;font-weight:700;border:1.5px solid var(--hc);color:var(--hc);background:transparent}
+button.og-k{min-height:32px}
+.h-stated{--hc:var(--E)}.h-inferred{--hc:var(--D)}.h-added{--hc:var(--B)}.h-missing{--hc:var(--bad)}
+dialog.orig{width:min(1240px,100vw - 24px);max-width:none;height:min(920px,100dvh - 24px);max-height:none;padding:0;border:0;border-radius:18px;background:var(--bg);color:var(--ink);overflow:hidden;display:none;flex-direction:column}
+dialog.orig[open]{display:flex}
+dialog.orig::backdrop{background:rgb(4 16 20/.6)}
+.og-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:16px clamp(16px,3vw,28px);background:var(--td);color:#fff}
+.og-head h2{font-size:clamp(20px,2.6vw,28px);margin:0}.og-head p{margin:2px 0}.og-kicker{text-transform:uppercase;letter-spacing:.06em;font-weight:700;opacity:.85}
+.og-x{flex:none;color:#fff}
+@media(max-width:600px){.og-head{padding:12px 14px}.og-head h2{font-size:18px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}}
+.og-body{flex:1;overflow:auto;padding:16px clamp(16px,3vw,28px)}
+.og-one{max-width:760px}
+.og-cols{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:28px;align-items:start}
+@media(min-width:900px){.og-body:has(.og-cols){overflow:hidden;display:flex}.og-cols{flex:1;height:100%}.og-ideas,.og-text{height:100%;overflow:auto;padding-inline-end:8px}}
+@media(max-width:899px){.og-cols{grid-template-columns:minmax(0,1fr)}.og-ideas{border-bottom:1.5px solid var(--line);padding-bottom:12px}}
+.og-sub{font-size:20px;margin-top:4px}
+.og-ideas h3:not(.og-sub){font-size:16px;margin:18px 0 6px}
+.og-legend{list-style:none;padding:0;margin:8px 0}.og-legend li{margin:4px 0}
+.og-sw{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--hc);margin-inline-end:6px;vertical-align:-1px}
+.og-list{list-style:none;padding:0;margin:0}
+.og-list li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;padding:8px;border-radius:12px}
+.og-list p{margin:2px 0}.og-g{font-weight:600}
+.og-n,.og-b{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 5px;border-radius:999px;background:var(--hc);color:var(--bg);font-weight:800;font-size:13px}
+.og-b{min-height:0;border:0;margin:0 2px;vertical-align:1px;cursor:pointer}
+.og-text{font-family:Georgia,serif;font-size:17px;line-height:1.6}
+.og-p{position:relative;padding:4px 8px 4px 40px;border-radius:10px;margin:0 0 10px}
+.og-p.og-near{background:color-mix(in srgb,var(--D) 8%,transparent)}
+.og-pn{position:absolute;left:6px;top:7px;font:600 12px Figtree,sans-serif;color:var(--mute)}
+.og-page{font:700 13px Figtree,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);border-top:1.5px dashed var(--line);padding-top:10px;margin-top:18px;display:flex;gap:10px;align-items:center}
+.og-photo img{max-width:100%;border-radius:10px;border:1.5px solid var(--line);margin-bottom:12px}
+mark.og-m{background:color-mix(in srgb,var(--hc) 22%,transparent);color:inherit;border-bottom:2px solid var(--hc);padding:0 1px}
+.og-flash{animation:ogf 1.6s ease-out}
+@keyframes ogf{0%,40%{box-shadow:0 0 0 4px var(--acc)}100%{box-shadow:0 0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){.og-flash{animation:none;outline:3px solid var(--acc)}}
+.og-edit{margin-top:24px;font-family:Figtree,sans-serif;font-size:16px}.og-edit summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.og-cta{background:var(--soft);border-radius:14px;padding:12px 16px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -298,6 +341,7 @@ footer.band{background:var(--soft);font-size:15px}
 <script src="library-meaning.js"></script>
 <script src="library-exist.js"></script>
 <script src="rescan.js"></script>
+<script src="origtext.js"></script>
 <script src="app.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#addf input,#addf textarea,#addf select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
