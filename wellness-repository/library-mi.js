@@ -186,18 +186,18 @@ window.LIB.push(
   id: "a-uw-guide", theme: "A", cat: "academic", level: 2, ev: "strong", mins: 30, format: "Reading guide",
   title: "Reading guide: the spirit and four processes of MI (UW MC7-a, LO-1 and LO-2)",
   summary: "A chunked guide to the University of Washington's MI unit for behavioral health support specialists: what MI is, whether it works, the guiding spirit, and engaging, focusing, evoking and planning.",
-  adapted: { ...UW, note: "Only the opening pages, LO-1, LO-2 and the start of LO-3 were in the photos; LO-4 to LO-9 are not covered. The printed version was marked valid until 12/31/2025, so check for a newer one. Activities written for classrooms are adapted for one person." },
+  adapted: { ...UW, note: "This guide covers the opening pages, LO-1, LO-2, the unit summary and the reading lists; the later objectives each have their own guide or worksheet (see the first table). The printed version was marked valid until 12/31/2025, so check for a newer one. Activities written for classrooms are adapted for one person." },
   sections: [
     { h: "Where this fits",
       body: `<p>The unit teaches MI to behavioral health support specialists (BHSSs) in three tiers, which line up with this site's levels:</p>
 <div class="scroll"><table class="ref"><thead><tr><th>Tier</th><th>Learning objectives</th><th>Here</th></tr></thead><tbody>
 <tr><td>Foundations</td><td>LO-1 describe the guiding spirit; LO-2 recognise the four processes</td><td>This guide; <a href="#r-a-mi-quiz">vocabulary quiz</a></td></tr>
-<tr><td>Advanced</td><td>LO-3 OARS; LO-4 focusing on a goal; LO-5 change vs sustain talk; LO-6 co-creating a plan</td><td><a href="#r-a-uw-oars">LO-3 guide</a>; <a href="#r-a-change-sustain">change and sustain talk</a></td></tr>
-<tr><td>Practicum</td><td>LO-7 to LO-9: using OARS, eliciting goals and evoking change talk with real patients</td><td>Not for self-study; needs supervised practice</td></tr></tbody></table></div>`,
+<tr><td>Advanced</td><td>LO-3 OARS; LO-4 focusing on a goal; LO-5 change vs sustain talk; LO-6 co-creating a plan</td><td><a href="#r-a-uw-oars">LO-3 guide</a>; <a href="#r-a-uw-focus">LO-4 guide</a> and <a href="#r-a-bubble">bubble sheet</a>; <a href="#r-a-uw-evoke">LO-5 guide</a>; <a href="#r-a-action-plan">brief action plan</a></td></tr>
+<tr><td>Practicum</td><td>LO-7 to LO-9: using OARS, eliciting goals, and evoking change talk or making a plan with real patients</td><td><a href="#r-a-oars-selfcheck">OARS self-check</a> for everyday conversations; LO-8 and LO-9 are folded into the LO-4 and LO-5 guides. Real practicum work needs supervision.</td></tr></tbody></table></div>`,
       qs: [{ id: "g0", type: "mc", prompt: "Which tier of the unit is built around real patient encounters?", options: ["Foundations", "Advanced", "Practicum"], answer: 2, explain: "Practicum objectives (LO-7 to LO-9) involve actual patients." }] },
     { h: "What MI is, and does it work?",
       body: `<p>The guide calls MI a brief, person-centered, evidence-based \"way of being\" with patients, usable across health care, forensic and community settings. It helps people consider current behaviours (such as substance use), notice any <b>discrepancy</b> between current and desired behaviour, and resolve it toward positive change.</p>
-<p>On evidence, it cites a review of reviews (Frost et al., 2018) for MI improving outcomes, particularly for substance use, and points to MINT's database of meta-analyses. <i>Reading note:</i> that review also judged much of the underlying evidence to be of low to moderate quality, with effects varying by behaviour. Use the rescan below to check this summary against the paper.</p>`,
+<p>On evidence, it cites a review of reviews (Frost et al., 2018) for MI improving outcomes, particularly for substance use, and points to MINT's database of meta-analyses. The guide's own annotated bibliography adds detail: the review covered 104 reviews, including 39 meta-analyses, and found significantly positive outcomes for the behaviours MI was created for (such as smoking and alcohol use), especially in studies with greater fidelity to MI, while calling for more high-quality studies of other health behaviours. <i>Reading note:</i> as we recall it, the review also rated much of the underlying evidence as low to moderate quality. Use the rescan below to check this against the paper. For a second view, see the <a href="#r-a-lundahl">Lundahl meta-analysis guide</a>.</p>`,
       qs: [{ id: "g1", type: "mc", prompt: "According to the guide, MI helps people resolve a discrepancy between…", options: ["What they say and what they do in sessions", "Their current and their desired behaviour", "Their goals and their clinician's goals"], answer: 1, explain: "Noticing that gap, and resolving it toward change, is central." }] },
     { h: "Directing, following, guiding",
       body: `<p>The <b>guiding</b> spirit is a middle way between <b>directing</b> (advising or telling someone how to feel or act) and <b>following</b> (listening while letting the conversation go wherever the person takes it). Guiding is open, calm and compassionate, and believes the person can change in a certain direction (Miller & Rollnick, 2023).</p>
@@ -222,7 +222,13 @@ window.LIB.push(
 <li><b>Evoking:</b> drawing out, reflecting and highlighting change talk (desire, ability, reasons, need), then commitment and steps taken. Sustain talk signals ambivalence; the balance of change to sustain talk predicts actual change.</li>
 <li><b>Planning:</b> once motivation is enough, drawing out the person's own plan. If they hesitate, shift back to earlier processes.</li></ol>`,
       qs: [{ id: "g8", type: "mc", prompt: "If someone becomes hesitant during planning, the guide suggests…", options: ["Pushing on with the plan", "Shifting back to earlier processes such as engaging", "Ending the session"], answer: 1, explain: "The processes aren't a one-way ladder." },
-        { id: "g9", type: "text", prompt: "For a change you're considering, which process are you in right now? What would the next step look like?" }] }
+        { id: "g9", type: "text", prompt: "For a change you're considering, which process are you in right now? What would the next step look like?" }] },
+    { h: "Unit summary and what to read next",
+      body: `<p>The unit closes by tying it together: grounding care in the guiding spirit shows openness, compassion and belief that the person can change; it builds a working alliance in which people are active participants in their own care; and OARS helps people identify their own goals while the helper navigates the natural resistance to change.</p>
+<p>Its annotated bibliography recommends, in order: Miller &amp; Rollnick's 4th edition (the foundational text, with key changes toward a more person-led approach); Rollnick, Miller &amp; Butler for brief medical settings; Hohman (2023) for social work and connecting people to services, including racial, social and environmental justice work; Rosengren's skills workbook (exercises still useful, though it follows the 3rd edition); and Tahan &amp; Sminkey (2012) on MI in case management. The reference list also points to research on MI across cultures (Bahafzallah et al., 2020; Oh &amp; Lee, 2016; Self et al., 2023) and on culturally adapting treatments (Bernal et al., 2009; Hwang, 2020).</p>
+<p class="note small"><b>Inconsistencies in the guide's own citations:</b> Rosengren's book appears as a 2017 \"Practitioner Workbook\" and as a 2018 \"Practitioner's Guide\" (the published title is <i>Building Motivational Interviewing Skills: A Practitioner Workbook</i>, 2nd ed.); Rollnick et al.'s subtitle appears as both \"Helping Patients\" and \"Helping Clients Change Behavior\". Check before citing.</p>`,
+      qs: [{ id: "g10", type: "mc", prompt: "Which book does the guide recommend for applying MI in brief medical appointments?", options: ["Hohman (2023)", "Rollnick, Miller & Butler (2022)", "Tahan & Sminkey (2012)"], answer: 1, explain: "It's organised around the four processes in busy medical settings." },
+        { id: "g11", type: "text", prompt: "Which reading would you pick next, and why?" }] }
   ],
   related: ["a-uw-oars", "a-mi-quiz", "a-mi-basics", "b-backstory", "a-lundahl"],
   sources: [
@@ -232,6 +238,17 @@ window.LIB.push(
     { cite: "Frey, J., & Hall, A. (2021). Motivational Interviewing for Mental Health Clinicians: A Toolkit for Skills Enhancement. PESI. (Sample reading listed in the guide.)", find: "PESI; bookshops." },
     { cite: "Levounis, P., Arnaout, B., & Marienfeld, C. (2017). Motivational Interviewing for Clinical Practice. American Psychiatric Association Publishing. https://doi.org/10.1176/appi.books.9781615371860 (sample reading listed in the guide).", find: "APA Publishing; libraries." },
     { cite: "Naar-King, S., & Suarez, M. (2021). Motivational Interviewing with Adolescents and Young Adults (2nd ed.). Guilford Press. (Sample reading listed in the guide.)", find: "Guilford Press; libraries." },
+    { cite: "Hohman, M. (2023). Motivational Interviewing in Social Work Practice (2nd ed.). Guilford Press. (Annotated bibliography.)", find: "Guilford Press; libraries." },
+    { cite: "Tahan, H. A., & Sminkey, P. V. (2012). Motivational interviewing: Building rapport with clients to encourage desirable behavioral and lifestyle changes. Professional Case Management, 17(4), 164–172. https://doi.org/10.1097/NCM.0b013e318253f029", find: "Journal site; libraries." },
+    { cite: "Hettema, J., Steele, J., & Miller, W. R. (2005). Motivational interviewing. Annual Review of Clinical Psychology, 1, 91–111. https://doi.org/10.1146/annurev.clinpsy.1.102803.143833", find: "annualreviews.org; libraries." },
+    { cite: "Lundahl, B., & Burke, B. L. (2009). The effectiveness and applicability of motivational interviewing: A practice-friendly review of four meta-analyses. Journal of Clinical Psychology, 65(11), 1232–1245. https://doi.org/10.1002/jclp.20638", find: "Wiley Online Library; libraries." },
+    { cite: "Bahafzallah, L., Hayden, K. A., Raffin Bouchal, S., Singh, P., & King-Shier, K. M. (2020). Motivational interviewing in ethnic populations. Journal of Immigrant and Minority Health, 22(4), 816–851. https://doi.org/10.1007/s10903-019-00940-3", find: "Springer; libraries." },
+    { cite: "Oh, H., & Lee, C. (2016). Culture and motivational interviewing. Patient Education and Counseling, 99(11), 1914–1919. https://doi.org/10.1016/j.pec.2016.06.010", find: "ScienceDirect; libraries." },
+    { cite: "Self, K. J., Borsari, B., Ladd, B. O., Nicolas, G., Gibson, C. J., Jackson, K., & Manuel, J. K. (2023). Cultural adaptations of motivational interviewing: A systematic review. Psychological Services, 20(Suppl. 1), 7–.", find: "APA PsycNet. Page range as printed in the guide (incomplete)." },
+    { cite: "Bernal, G., Jiménez-Chafey, M. I., & Domenech Rodríguez, M. M. (2009). Cultural adaptation of treatments: A resource for considering culture in evidence-based practice. Professional Psychology: Research and Practice, 40(4), 361–368. https://doi.org/10.1037/a0016401", find: "APA PsycNet." },
+    { cite: "Hwang, W. C. (2020). Culturally adapted psychotherapy. In B. J. Carducci et al. (Eds.), The Wiley Encyclopedia of Personality and Individual Differences (pp. 263–267). Wiley.", find: "Wiley; libraries." },
+    { cite: "Sue, D. W. (2003). Cultural competence in the treatment of ethnic minority populations. In Psychological Treatment of Ethnic Minority Populations. Council of National Psychological Associations for the Advancement of Ethnic Minority Interests.", find: "apa.org/pi/oema/resources/brochures/treatment-minority.pdf (as printed)." },
+    { cite: "Motivational Interviewing Network of Trainers (2017, July 12). Systematic and meta-analyses of research on motivational interviewing.", find: "motivationalinterviewing.org/sites/default/files/mi_research_reviews_2017.pdf (as printed)." },
     ROS
   ],
   similar: [
@@ -268,7 +285,19 @@ window.LIB.push(
     { h: "Summaries, and a quick drill",
       body: `<p>Summaries gather what someone has said into a compact, organised form and let the listener check they're following. The guide's example: \"From everything you just told me, you're really working hard on getting housing. You're frustrated with people trying to tell you what to do about your drinking. You've also had some setbacks with missing an appointment, but you keep coming in to get the paperwork done. You're proud of the progress you have made. Did I get all that right?\"</p>
 <p>The guide's \"popcorn\" activity has students call out quick examples of each skill. Do it solo below.</p>`,
-      qs: [{ id: "u7", type: "text", prompt: "Popcorn: one open question, one affirmation, one reflection and one summary sentence, as fast as you can:" }] }
+      qs: [{ id: "u7", type: "text", prompt: "Popcorn: one open question, one affirmation, one reflection and one summary sentence, as fast as you can:" }] },
+    { h: "Label the OARS in a script",
+      body: `<p>The guide suggests finding or writing a short helper–client script and labelling each helper line. Here's one, written for this site.</p>
+<p>Client: \"I'm here because my sister made me come. I don't really have a drinking problem.\"</p>`,
+      qs: [{ id: "u8", type: "grid", prompt: "Which skill is each helper line?",
+          rows: ["\"Thanks for coming in, even though it wasn't your idea.\"", "\"What has your sister noticed that worries her?\"", "\"You're not convinced it's a problem.\"", "\"So you came for your sister, you don't see drinking as a big issue, and the hangovers on workdays are getting old. Did I get that right?\""],
+          cols: ["Open question", "Affirmation", "Reflection", "Summary"], answers: [1, 0, 2, 3] }] },
+    { h: "Closed versus open: a script to try",
+      body: `<p>The guide's paired role play uses the same topic twice. First, read only these closed prompts, with nothing added: \"How long have you been unhoused?\" \"Have you tried to get housing before?\" \"Are you ready to get housing now?\" Then switch roles and use only these: \"Tell me a little bit about your housing situation over the past year.\" \"What are your goals for housing?\" \"What would be good next steps for us to work on towards your housing goals?\"</p>
+<p>Solo version: answer the closed set about a topic of your own (sleep, money, a habit), then the open set, and compare.</p>`,
+      qs: [{ id: "u9", type: "text", prompt: "My topic, and my answers to three closed questions about it:" },
+        { id: "u10", type: "text", prompt: "My answers to three open questions on the same topic:" },
+        { id: "u11", type: "text", prompt: "What changed between the two sets: length, feeling, ideas that came up?" }] }
   ],
   related: ["a-uw-guide", "a-oars-open", "a-oars-reflect", "a-oars-summary"],
   sources: [
@@ -276,7 +305,8 @@ window.LIB.push(
     MR23, RMB,
     { cite: "Motivational Interviewing Network of Trainers (2020). Practice exercise guidelines for participant trainers (listed in the guide, for LO-2).", find: "motivationalinterviewing.org/sites/default/files/training_exercise_handouts.pdf (as printed)." }
   ],
-  similar: [MINT, { name: "Building Motivational Interviewing Skills (Rosengren)", where: "Guilford Press; libraries" }]
+  similar: [MINT, { name: "Building Motivational Interviewing Skills (Rosengren)", where: "Guilford Press; libraries" },
+    { name: "MI Center for Change, \"OARS skills!\" video playlist (listed in the guide; playlist PL2_hw3L0x5vxz87I9NSQak4P_0BMOVdsI as printed, final character unclear in the photo)", where: "YouTube (search \"MI Center for Change OARS\")" }]
 },
 
 {
@@ -372,6 +402,175 @@ window.LIB.push(
     { cite: "Breines, J. G., & Chen, S. (2012). Self-compassion increases self-improvement motivation. Personality and Social Psychology Bulletin, 38(9), 1133–1143.", find: "SAGE Journals; libraries." }
   ],
   similar: [{ name: "The Learning Scientists: free guides to six evidence-based study strategies", where: "learningscientists.org" }, { name: "Your college learning or academic success centre (often runs LASSI)", where: "Campus website" }]
+}
+);
+
+
+/* ---------- UW guide, remaining pages: LO-4 to LO-9 ---------- */
+const UWS = { cite: "Collins, S. (2025). Meta-Competency 7-a: Motivational Interviewing. BHSS Educator's Guide, Version 1. University of Washington Psychiatry & Behavioral Sciences. CC BY-NC.", find: "University of Washington Psychiatry & Behavioral Sciences (search the title)." };
+const MARTINO = { cite: "Martino, S., Ball, S. A., Gallon, S. L., Hall, D., Garcia, M., Ceperich, S., Farentions, C., Hamilton, J., & Haussotter, W. (2006). Motivational Interviewing Assessment: Supervisory Tools for Enhancing Proficiency. Northwest Frontier Addiction Technology Transfer Center. (Pages 82–85 on evocation, page 86 on planning, per the guide; author names as printed.)", find: "motivationalinterviewing.org/sites/default/files/mia-step.pdf (as printed)." };
+window.LIB.push(
+
+{
+  id: "a-uw-focus", theme: "A", cat: "academic", level: 3, ev: "moderate", mins: 25, format: "Reading guide",
+  title: "Reading guide: focusing on a goal (UW MC7-a, LO-4 and LO-8)",
+  summary: "How MI agrees on a direction: broad exploration versus predefined goals, bubble sheets for agenda mapping, clarifying conversations when someone doesn't know what they want, and how focusing skill is rated.",
+  adapted: { ...UW, note: "Combines LO-4 (Advanced) with LO-8 (Practicum), which builds on it. Classroom role plays are adapted for one person." },
+  sections: [
+    { h: "Focusing, by setting",
+      body: `<p><b>Focusing</b> is the second process: mutually deciding on a direction, centred on the person's own goals. Think of it as the goal setting that underpins every later conversation.</p>
+<p>In <b>case management or counselling</b>, focusing starts broad. The helper helps the person explore different parts of their life and find what they're most ready, willing and able to work on (\"What brings you here today?\" \"What goals do you have for our sessions?\"). In <b>structured settings</b> such as a vocational training programme, a goal is already set (finish the programme), so focusing narrows to choices within it, such as which track to sign up for.</p>`,
+      qs: [{ id: "f1", type: "mc", prompt: "In a vocational programme with a predefined goal, focusing mainly involves…", options: ["Exploring every area of life", "Choices within the set goal, such as which track to take", "Skipping straight to planning"], answer: 1, explain: "The overall goal is given; the person still chooses how." }] },
+    { h: "Two ways to hone focus without telling people what to do",
+      body: `<p>Even with well-defined tasks, telling people what to do creates resistance. Two alternatives:</p>
+<ol><li><b>Start broad, then connect.</b> Ask open questions about the person's goals, then point out where they overlap with what the setting offers: \"It's great that you're interested in feeling more confident asking for what you want. We cover being more assertive in our public speaking class. What do you think about that?\"</li>
+<li><b>Open questions about what's available.</b> Still open-ended, but steered from the start: \"Thanks for coming into the vocational counseling program today. What brought you here?\" \"What kinds of jobs are you interested in training for?\"</li></ol>
+<p>In LO-8 the guide adds: be <b>transparent</b> when an institutional agenda exists, and stay expansive about the person's own goals to avoid discord.</p>`,
+      qs: [{ id: "f2", type: "mc", prompt: "What does the guide say helpers should do about institutional agendas?", options: ["Keep them hidden so the person feels free", "Be transparent about them, while showing interest in the person's own goals", "Put them first"], answer: 1, explain: "Openness about the agenda, plus genuine curiosity about the person's goals." }] },
+    { h: "Bubble sheets and clarifying conversations",
+      body: `<p>A <b>bubble sheet</b> (agenda mapping) is a page of circles, either pre-filled with topics for a more guided conversation or left blank for a person-led one. It shows the setting's \"menu of options\"; the person picks one or adds their own. <a href="#r-a-bubble">Make your own bubble sheet</a>.</p>
+<p>A <b>clarifying conversation</b> fits when someone is dissatisfied but vague (\"Everything's a mess and I don't know where to start,\" \"I don't even know what I want anymore\"). Listen actively, start identifying <i>why</i> they want things better (personal values, for instance), and gently float possible goals with \"I wonder if…\". If they back away, keep listening until another suggestion fits or they offer their own.</p>`,
+      qs: [{ id: "f3", type: "mc", prompt: "Someone says, \"I don't even know what I want anymore.\" Which approach does the guide suggest?", options: ["A bubble sheet of the service's programmes", "A clarifying conversation: listen for values, then gently offer \"I wonder if…\"", "A confidence ruler"], answer: 1, explain: "Clarifying conversations are for unclear direction." },
+        { id: "f4", type: "text", prompt: "Have a clarifying conversation with yourself: what's bothering me, what does that say about what I value, and \"I wonder if…\" one possible goal:" }] },
+    { h: "How focusing skill is rated (LO-8)",
+      body: `<p>In practicum, supervisors rate recordings on five global scores from 1 (weaker) to 5 (stronger): <b>establishing focus, holding focus, developing depth and momentum, partnership</b> and <b>empathy</b>. These come from the Motivational Interviewing Focusing Instrument (MIFI), a coding tool for training and assessing focusing in health care and public health (Gobat et al., 2018).</p>`,
+      qs: [{ id: "f5", type: "checks", prompt: "After a conversation where you helped someone (or yourself) pick a direction, which did you manage?", options: ["Established a focus", "Held the focus without drifting", "Built depth and momentum", "Worked as partners", "Showed empathy"] }] }
+  ],
+  related: ["a-bubble", "a-uw-guide", "a-uw-evoke", "a-values"],
+  sources: [
+    { ...UWS, cite: UWS.cite + " LO-4 and LO-8. Original of this guide." },
+    { cite: "Gobat, N., Copeland, L., Cannings-John, R., Robling, M., Carpenter, J., Cowley, L., Williams, D., Sanders, J., Paranjothy, S., & Moyers, T. (2018). \"Focusing\" in motivational interviewing: Development of a training tool for practitioners. European Journal for Person Centered Healthcare, 6(1), 37–49. https://doi.org/10.5750/ejpch.v6i1.1389", find: "Journal site; Cardiff University repository." },
+    MR23
+  ],
+  similar: [{ name: "CAMH TEACH Project (2022, October 6). Agenda mapping (4-minute video with a bubble sheet example)", where: "youtube.com/watch?v=bqK1WMocoVo (as printed)" }, MINT]
+},
+
+{
+  id: "a-bubble", theme: "A", cat: "worksheet", level: 1, ev: "practice", mins: 10, format: "Therapy worksheet",
+  title: "My bubble sheet: choosing what to work on",
+  summary: "An agenda map for yourself. Tick the areas on your mind, add your own, then pick one to focus on for now.",
+  adapted: { ...UW, note: "Based on the guide's description of bubble sheets (LO-4); the topics are written for this site." },
+  sections: [
+    { h: "What's on the map",
+      body: `<p>A bubble sheet lays out possible topics so you can choose instead of being told. You don't have to work on everything, or anything; seeing the options is the point.</p>`,
+      qs: [{ id: "b1", type: "checks", prompt: "Which of these are on your mind lately?", options: ["Sleep", "Alcohol, cannabis or other substances", "Stress or worry", "Mood", "Money", "Work or study", "Relationships or family", "Loneliness or connection", "Physical health or movement", "Food and eating routines", "Screens and phone use", "Housing or where I live", "Being kinder to myself"] },
+        { id: "b2", type: "line", prompt: "Any bubbles I'd add?" }] },
+    { h: "Pick one",
+      body: `<p>Choose the one you're most <b>ready, willing and able</b> to look at, not necessarily the biggest. Then find a matching exercise: <a href="#r-e-sleep-tips">sleep</a>, <a href="#r-d-cannabis-checkin">cannabis</a>, <a href="#r-b-worry-time">worry</a>, <a href="#r-c-break">self-kindness</a>, or <a href="#r-a-ask-yourself">MI questions to ask yourself</a> for anything else.</p>`,
+      qs: [{ id: "b3", type: "line", prompt: "The bubble I'll focus on for now:" },
+        { id: "b4", type: "scale", prompt: "How ready do I feel to look at it?", min: 0, max: 10, lo: "Not at all", hi: "Completely" },
+        { id: "b5", type: "text", prompt: "Why this one, and not one of the others?" }] }
+  ],
+  related: ["a-uw-focus", "a-ask-yourself", "a-values", "a-rulers"],
+  sources: [{ ...UWS, cite: UWS.cite + " LO-4, bubble sheets." }],
+  similar: [{ name: "CAMH TEACH Project, \"Agenda mapping\" video", where: "youtube.com/watch?v=bqK1WMocoVo (as printed)" }]
+},
+
+{
+  id: "a-uw-evoke", theme: "A", cat: "academic", level: 3, ev: "strong", mins: 25, format: "Reading guide",
+  title: "Reading guide: evoking change talk with DARN CAT (UW MC7-a, LO-5 and LO-9)",
+  summary: "Evocation draws out the why and how of a goal. Learn DARN CAT through the guide's change-versus-sustain table, sort statements yourself, and practise identifying, inviting and responding to change talk.",
+  adapted: { ...UW, note: "Combines LO-5 (Advanced) with LO-9 (Practicum). The guide's housing table is reproduced under its CC BY-NC licence; the matching statements are written for this site." },
+  sections: [
+    { h: "Evocation and DARN CAT",
+      body: `<p><b>Evocation</b> draws out a person's reasons for a goal they set while focusing, to strengthen their resolve: the \"why\" and \"how\". Its shorthand is <b>DARN CAT</b>. The helper draws out and highlights <b>D</b>esire, <b>A</b>bility, <b>R</b>easons and <b>N</b>eed; then, as the person gets closer to wanting change, helps cement <b>C</b>ommitment, <b>A</b>ctivation (openness or willingness) and <b>T</b>aking steps.</p>
+<p>Language toward the goal is <b>change talk</b>; language for keeping things as they are is <b>sustain talk</b>, which reflects ambivalence. The balance between them predicts change (Miller &amp; Rollnick, 2023), and helpers can shift it by underscoring change talk.</p>`,
+      qs: [{ id: "e1", type: "mc", prompt: "Which part of DARN CAT is \"I'm getting my ducks in a row\"?", options: ["Desire", "Commitment", "Taking steps"], answer: 2, explain: "It describes action already under way." }] },
+    { h: "The guide's example: moving inside or camping",
+      body: `<div class="scroll"><table class="ref"><thead><tr><th></th><th>Change talk</th><th>Sustain talk</th></tr></thead><tbody>
+<tr><td>Desire</td><td>\"I want to get housing.\"</td><td>\"I am happy camping outside.\"</td></tr>
+<tr><td>Ability</td><td>\"I can get these forms done.\"</td><td>\"I don't know if I can complete the forms myself.\"</td></tr>
+<tr><td>Reasons</td><td>\"I want housing so my kid can come visit me.\"</td><td>\"Camping works for me because I don't need to live by anyone else's rules.\"</td></tr>
+<tr><td>Need</td><td>\"I gotta move inside.\"</td><td>\"I don't need an apartment right now.\"</td></tr>
+<tr><td>Commitment</td><td>\"I can get it together to move in.\"</td><td>\"I've made up my mind to camp this summer.\"</td></tr>
+<tr><td>Activation</td><td>\"I am willing to consider housing.\"</td><td>\"I'm considering camping this summer.\"</td></tr>
+<tr><td>Taking steps</td><td>\"I'm getting my ducks in a row to move into housing.\"</td><td>\"I'm getting more camping gear today.\"</td></tr></tbody></table></div>
+<p class="note small">Reading note: \"I can get it together to move in\" sounds as much like Ability as Commitment. Commitment language is usually more decisive (\"I will\", \"I'm going to\"). The categories overlap, so don't worry about borderline cases.</p>`,
+      qs: [{ id: "e2", type: "grid", prompt: "Match each change statement to its DARN CAT category:",
+          rows: ["\"I wish I didn't feel so foggy in the mornings.\"", "\"I've stopped drinking at home before; I could do it again.\"", "\"If I cut back, I'd have more money for the trip.\"", "\"I have to do something before my next check-up.\"", "\"I'm going to stop after two drinks on Friday.\"", "\"I'm willing to try a week off.\"", "\"I poured the rest of the bottle out last night.\""],
+          cols: ["Desire", "Ability", "Reasons", "Need", "Commitment", "Activation", "Taking steps"], answers: [0, 1, 2, 3, 4, 5, 6] }] },
+    { h: "Identify, invite, respond (LO-9)",
+      body: `<p>The guide names three parts of evocation in practice: <b>identifying</b> change talk when it appears, <b>inviting</b> more of it, and <b>responding</b> well (reflecting and highlighting it). Evoking and planning are intertwined: planning needs the motivation evocation builds, and evocation gets more grounded once a concrete plan is in view.</p>
+<p>The guide's practice drill, \"theatre in the round\", has one person describe a concern while others each try an assigned evoking strategy, using a MINT handout of ten such strategies. Common ones in MI texts include evocative open questions, importance and confidence rulers, looking back, looking forward, querying extremes, and exploring goals and values.</p>`,
+      qs: [{ id: "e3", type: "line", prompt: "A concern of my own:" },
+        { id: "e4", type: "text", prompt: "Looking back: what was it like before this was a concern? Looking forward: if nothing changes, what's it like in five years? If it changes?" },
+        { id: "e5", type: "text", prompt: "Underline your own change talk in the answers above, then reflect it back to yourself in one sentence:" }] }
+  ],
+  related: ["a-change-sustain", "a-mi-basics", "a-rulers", "a-uw-focus", "a-action-plan"],
+  sources: [
+    { ...UWS, cite: UWS.cite + " LO-5 and LO-9. Original of this guide." },
+    MR23,
+    { cite: "Substance Abuse and Mental Health Services Administration (2019). Enhancing Motivation for Change in Substance Use Disorder Treatment (TIP 35), chapter 3, \"Motivational Interviewing as a Counseling Style\".", find: "ncbi.nlm.nih.gov/books/NBK571071/ (as printed); free." },
+    { cite: "Eck-Maahs, S. (n.d.). Ten strategies for evoking change talk. Motivational Interviewing Network of Trainers.", find: "motivationalinterviewing.org (PDF linked in the guide)." },
+    { cite: "Bethea, A. R. (n.d.). 10 ways to evoke change talk. Georgia Department of Behavioral Health and Developmental Disabilities.", find: "dbhdd.georgia.gov (search \"ways evoke change talk\")." },
+    MARTINO
+  ],
+  similar: [{ name: "SAMHSA TIP 35 (free full text)", where: "ncbi.nlm.nih.gov/books/NBK571071/" }, MINT]
+},
+
+{
+  id: "a-action-plan", theme: "A", cat: "worksheet", level: 2, ev: "moderate", mins: 20, format: "Therapy worksheet",
+  title: "Brief action plan with a confidence ruler",
+  summary: "MI's planning process for one person: a short SMART plan, a confidence ruler with the two follow-up questions, accountability, and a reframe for past setbacks.",
+  adapted: { ...UW, note: "From LO-6 (co-creating a plan). The plan steps follow the guide's description of brief action planning and are written for self-use." },
+  sections: [
+    { h: "Before you plan",
+      body: `<p>Planning is the fourth MI process, for when motivation is enough. It's fluid: if you notice resistance, go back to engaging; if ambivalence returns, go back to evoking, or refocus the goal. The plan should come from you, honouring your own autonomy. Shifting between processes is normal and likely.</p>`,
+      qs: [{ id: "p1", type: "choice", prompt: "Right now, about this change I feel…", options: ["Ready to plan", "Still on the fence (try the evoking guide first)", "Not sure what the goal is (try the bubble sheet)"] }] },
+    { h: "A SMART plan",
+      body: `<p><b>Brief action planning</b> asks whether you'd like to commit to a concrete plan soon, makes it <b>SMART</b> (specific, measurable, achievable, relevant, time-bound), checks confidence, and sets up accountability.</p>`,
+      qs: [{ id: "p2", type: "line", prompt: "What exactly will I do?" }, { id: "p3", type: "line", prompt: "How much, or how will I know I did it?" },
+        { id: "p4", type: "line", prompt: "When and where, and for how long?" }, { id: "p5", type: "line", prompt: "Why it matters to me:" }] },
+    { h: "Confidence ruler",
+      body: `<p>Rate your confidence that you'll carry out this plan. Then two follow-ups: if you're at 7, why 7 and not a lower number like 5? (This surfaces strengths you may not credit.) And what would get you to a 9? If you're below 7, consider shrinking the plan until it's higher. Variations of the ruler can rate importance, willingness or readiness; see the <a href="#r-a-rulers">rulers worksheet</a>.</p>`,
+      qs: [{ id: "p6", type: "scale", prompt: "Confidence", min: 1, max: 10, lo: "Not at all confident", hi: "Completely confident" },
+        { id: "p7", type: "text", prompt: "Why this number and not a lower one?" },
+        { id: "p8", type: "text", prompt: "What would raise it by two points? What barrier could I remove?" },
+        { id: "p9", type: "text", prompt: "Accountability: how will I keep track, and who (if anyone) will I tell?" }] },
+    { h: "Reframe the setbacks",
+      body: `<p>The urge to force a plan through, the righting reflex, works on yourself too, and it tends to backfire. Check you still want this plan; people change their minds. Instead of self-criticism, <b>reframe</b>: shift a perceived obstacle or past setback into a strength or source of learning. The guide's example: \"I've tried cutting back on drinking before, and I always fail\" becomes \"You've really tried to make this work in the past. What you've learned might help set up a plan that's more achievable.\"</p>`,
+      qs: [{ id: "p10", type: "text", prompt: "A setback or obstacle I'm worried about:" },
+        { id: "p11", type: "text", prompt: "Reframed (what it shows about my effort, and what it taught me):" },
+        { id: "p12", type: "log", prompt: "Check-ins", fields: [{ k: "d", label: "Date", type: "date" }, { k: "r", label: "How it went", type: "choice", options: ["Did it", "Partly", "Didn't", "Changed the plan"] }, { k: "n", label: "What I learned", type: "textarea" }] }] }
+  ],
+  related: ["a-rulers", "a-uw-evoke", "d-stair-step", "c-break"],
+  sources: [
+    { ...UWS, cite: UWS.cite + " LO-6. Original of this exercise." },
+    { cite: "Logan, H. (2024, June 5). The planning task of motivational interviewing and brief action planning! MI Center for Change.", find: "blog.micenterforchange.com (URL as printed in the guide)." },
+    { cite: "Miller, W. R., & Rollnick, S. (2002). Motivational Interviewing (2nd ed.): importance and confidence rulers handout, described in the guide as public domain.", find: "guilford.com/add/miller11_old/change_r.pdf (as printed)." },
+    MARTINO
+  ],
+  similar: [
+    { name: "Urban Indian Health Institute (2013). Motivational interview planning (handout with planning prompts)", where: "uihi.org (PDF linked in the guide)" },
+    { name: "MI Center for Change (2024). Brief action planning for the planning task of MI (2.5-minute video)", where: "youtube.com/watch?v=0CpDEWWv9Z8 (as printed)" },
+    { name: "Dawn Clifford's MI Tips (2019). MI tip of the day: the planning process (video)", where: "youtube.com/watch?v=1t6Erbauwpk (as printed)" }
+  ]
+},
+
+{
+  id: "a-oars-selfcheck", theme: "A", cat: "worksheet", level: 3, ev: "practice", mins: 15, format: "Skills practice",
+  title: "OARS self-check after a real conversation",
+  summary: "The practicum step for one person: after an everyday conversation where you listened, tally your questions, reflections, affirmations and summaries, and track how they change.",
+  adapted: { ...UW, note: "Based on LO-7 (integrating OARS) and its self-evaluation option. The tally isn't the MITI; it's a rough personal version." },
+  sections: [
+    { h: "Pick a safe conversation",
+      body: `${SELF}<p>The guide's practice sessions use \"no exits\" rules: the role-play client avoids crises such as suicidal thoughts, suspected abuse or dangerous intoxication. Do the same: practise on ordinary topics. If someone tells you about a crisis, stop practising and help them reach support (in the US, call or text 988, or 911 in an emergency).</p>
+<p>What to aim for, from the guide: start with open questions; affirm often, even with a smile or nod; reflect a lot, since reflections are the hardest skill and need the most practice; and summarise at transitions (the guide suggests every few minutes in longer encounters).</p>`,
+      qs: [{ id: "c1", type: "mc", prompt: "Which OARS skill does the guide call one of the hardest, needing the most practice?", options: ["Open questions", "Affirmations", "Reflections"], answer: 2, explain: "Especially knowing when to use simple or complex reflections, and when to overshoot or undershoot." }] },
+    { h: "Tally it",
+      body: `<p>Soon after the conversation, estimate your counts. Researchers coding MI with the MITI watch the <b>ratio of reflections to questions</b>; more reflections than questions is generally the aim. (The MITI 4.2 manual gives exact thresholds; check it before relying on any number.)</p>`,
+      qs: [{ id: "c2", type: "log", prompt: "Conversation log", fields: [{ k: "d", label: "Date", type: "date" }, { k: "who", label: "With (no names needed)", type: "text" }, { k: "oq", label: "Open questions", type: "number" }, { k: "cq", label: "Closed questions", type: "number" }, { k: "sr", label: "Simple reflections", type: "number" }, { k: "cr", label: "Complex reflections", type: "number" }, { k: "af", label: "Affirmations", type: "number" }, { k: "su", label: "Summaries", type: "number" }, { k: "n", label: "What went well; what to try next", type: "textarea" }] }] },
+    { h: "Validity check",
+      body: `<p>The guide's alternative to observer scoring is self-evaluation plus a \"validity check\" from the other people present. If it's natural, ask the person afterwards how it felt to talk with you.</p>`,
+      qs: [{ id: "c3", type: "text", prompt: "What did they say, or what did I notice in their response?" }] }
+  ],
+  related: ["a-oars-open", "a-oars-reflect", "a-oars-summary", "a-uw-oars"],
+  sources: [
+    { ...UWS, cite: UWS.cite + " LO-7. Original of this exercise." },
+    { cite: "Center on Alcohol, Substance Use, and Addictions (n.d.). Motivational Interviewing Treatment Integrity (MITI) code 4.2.", find: "casaa.unm.edu/tools/miti.html (as printed)." },
+    { cite: "Center on Alcohol, Substance Use, and Addictions (n.d.). Coding instruments (list of other MI fidelity scales).", find: "casaa.unm.edu/tools/coding-instruments.html (as printed)." }
+  ],
+  similar: [MINT, { name: "Building Motivational Interviewing Skills (Rosengren)", where: "Guilford Press; libraries" }]
 }
 );
 
