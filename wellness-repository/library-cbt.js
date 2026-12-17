@@ -65,13 +65,12 @@ window.LIB.push(
     { h: "What to do next",
       body: `<p>Spotting a trap is step one. Practise with:</p><ul>
 <li><a href="#r-b-ants">ANT journal</a>: catch thoughts as they happen.</li>
-<li><a href="#r-b-hats">HATS</a> and the <a href="#r-b-thought-record">thought record</a>: weigh the evidence and talk back.</li>
+<li><a href="#r-b-hats">HATS</a> and <a href="#r-b-growth">growth-mindset rewrites</a>: weigh the evidence and talk back.</li>
 <li><a href="#r-b-growth">Growth-mindset rewrites</a>: practise reframing ten example thoughts.</li>
-<li><a href="#r-c-imposter">Imposter fears</a>: the same traps applied to \"I don't belong here.\"</li>
-<li>For biases in judgement (rather than mood), see <a href="#r-b-biases">thinking traps and cognitive biases</a>.</li></ul>`,
+<li><a href="#r-c-imposter">Imposter fears</a>: the same traps applied to \"I don't belong here.\"</li></ul>`,
       qs: [] }
   ],
-  related: ["b-ants", "b-hats", "b-thought-record", "b-biases", "b-growth", "c-imposter"],
+  related: ["b-ants", "b-hats", "b-growth", "c-imposter"],
   sources: [NIHsrc, PAsrc,
     { cite: "Cognitive Distortions, adapted from Feeling Good: The New Mood Therapy by David Burns (handout, source unknown).", find: "Printed handout." },
     BURNS80, BURNS89, BECK, ELLIS,
@@ -104,7 +103,7 @@ window.LIB.push(
         { id: "n7", type: "text", prompt: "What am I noticing that might help me shift my thinking?" },
         { id: "n8", type: "text", prompt: "What will I do to put this into practice?" }] }
   ],
-  related: ["b-distortions", "b-hats", "b-thought-record", "b-journal"],
+  related: ["b-distortions", "b-hats"],
   sources: [{ ...NIHsrc, cite: NIHsrc.cite + " Journaling I and III. Original of this exercise." }, BECK,
     { cite: "Rosenberg, M. B. (2015). Nonviolent Communication: A Language of Life (3rd ed.). PuddleDancer Press. (Source of the jackal/giraffe language.)", find: "Libraries; cnvc.org." }],
   similar: [BECKINST, { name: "Feeling Good (Burns): the daily mood log", where: "Libraries; feelinggood.com" }]
@@ -138,7 +137,7 @@ window.LIB.push(
         { id: "h4", type: "text", prompt: "Evidence against it:" },
         { id: "h5", type: "log", prompt: "Examining thoughts", fields: [{ k: "t", label: "Thought (as a statement)", type: "textarea" }, { k: "x", label: "Possible distortion(s)", type: "text" }, { k: "r", label: "Rational responses (aim for 7–10 facts)", type: "textarea" }, { k: "b", label: "Belief in the thought now (0–100)", type: "number" }] }] },
     { h: "T: Talk back like a realistic giraffe",
-      body: `<p>Imagine a good friend had this thought. What would you say to them? Now say it to yourself. Keep it realistic: not \"everything's perfect,\" but kind and true. See <a href="#r-c-break">self-compassion break</a> for a short practice.</p>`,
+      body: `<p>Imagine a good friend had this thought. What would you say to them? Now say it to yourself. Keep it realistic: not \"everything's perfect,\" but kind and true. See <a href="#r-c-soften">soften, soothe, allow</a> for a short practice.</p>`,
       qs: [{ id: "h6", type: "text", prompt: "What I'd say to a friend in this situation:" },
         { id: "h7", type: "text", prompt: "What I'll say to myself:" }] },
     { h: "S: Seek help and use your resources",
@@ -147,7 +146,7 @@ window.LIB.push(
       qs: [{ id: "h8", type: "text", prompt: "People and resources I can turn to:" },
         { id: "h9", type: "line", prompt: "One I'll actually contact this week:" }] }
   ],
-  related: ["b-distortions", "b-thought-record", "c-break", "b-ants"],
+  related: ["b-distortions", "b-ants"],
   sources: [{ ...NIHsrc, cite: NIHsrc.cite + " HATS (pp. 8–10). Original of this exercise." },
     { cite: "Examining Thoughts Worksheet (handout, source unknown), which refers to an \"Identifying Negative Automatic Thoughts\" section of a larger manual we couldn't identify.", find: "Printed handout." },
     BURNS80,
@@ -181,10 +180,10 @@ window.LIB.push(
       qs: [{ id: "i6", type: "log", prompt: "People who've felt this", fields: [{ k: "p", label: "Name", type: "text" }, { k: "w", label: "Who they are", type: "text" }, { k: "q", label: "What they said or did (and where I read it)", type: "textarea" }] },
         { id: "i7", type: "text", prompt: "What would I say to one of them if they told me they felt like a fraud?" }] },
     { h: "Turning it toward compassion",
-      body: `<p>Self-compassion researchers suggest treating the fear as a shared human experience rather than proof of failure. Use the <a href="#r-b-hats">HATS</a> steps on your loudest imposter thought, or try a <a href="#r-c-break">self-compassion break</a>.</p>`,
+      body: `<p>Self-compassion researchers suggest treating the fear as a shared human experience rather than proof of failure. Use the <a href="#r-b-hats">HATS</a> steps on your loudest imposter thought, or try <a href="#r-c-soften">soften, soothe, allow</a>.</p>`,
       qs: [{ id: "i8", type: "text", prompt: "A kinder, realistic statement about my abilities:" }] }
   ],
-  related: ["b-hats", "b-distortions", "c-break", "b-growth"],
+  related: ["b-hats", "b-distortions", "b-growth"],
   sources: [{ ...NIHsrc, cite: NIHsrc.cite + " Journaling II and \"You are not alone\". Original of this exercise." },
     { cite: "Clance, P. R., & Imes, S. A. (1978). The imposter phenomenon in high achieving women: Dynamics and therapeutic intervention. Psychotherapy: Theory, Research & Practice, 15(3), 241–247.", find: "APA PsycNet; libraries. (Cited from memory.)" },
     { cite: "Clance, P. R. (1985). The Impostor Phenomenon: Overcoming the Fear That Haunts Your Success. Peachtree. (Listed in the workbook.)", find: "Libraries; secondhand." },
@@ -245,10 +244,4 @@ window.LIB.push(
   similar: [{ name: "Mindset Kit (free lessons, from PERTS)", where: "mindsetkit.org (listed in the workbook)" }, BECKINST]
 }
 );
-
-/* Point the older reference sheet and thought record at the new material. */
-for (const [id, add] of [["b-biases", ["b-distortions", "b-hats"]], ["b-thought-record", ["b-distortions", "b-hats"]]]) {
-  const r = window.LIB.find(x => x.id === id);
-  if (r) r.related = [...new Set([...(r.related || []), ...add])];
-}
 }

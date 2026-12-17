@@ -25,17 +25,15 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 | `app.js` | Rendering, weekly mix, picker, storage, routing |
 | `rescan.js` | Rescan/self-correct panel, PDF reading (pdf.js from cdnjs), correction overlay |
 | `origtext.js` | "Original text, annotated" viewer for reading guides: the reader supplies the original (paste, PDF/text file, or photos that Claude transcribes); Claude traces each idea in the guide to its passage. The copy and photos stay in the browser (localStorage, IndexedDB), never in the shared database |
-| `library-ab.js`, `library-cde.js` | The curated resources (plain data; edit or add entries here) |
 | `library-more.js` | Exercises adapted from printed harm reduction handouts (NHRC/LLC, Pat Deegan, Insight Check Tools, Middle Path Counseling), each crediting its original |
 | `library-mi.js` | Motivational interviewing and motivation handouts (Wright State Boonshoft, "MI: The Basics, OARS", UW MC7-a educator's guide, Commit to Study LASSI), each crediting its original |
 | `library-cbt.js` | Cognitive distortions and imposter fears (NIH OITE Resilient Scientist Workbook II, PA Child Welfare Resource Center Handout #15 reprinting Burns, an untitled Burns-based handout), paraphrased and credited |
 | `library-sc.js` | Fierce self-compassion workshop handout and practices (Kristin Neff), and DBT crisis skills STOP and TIPP (university counselling-centre handouts adapted from Perepletchikova & Axelrod and Linehan), paraphrased and credited |
-| `library-dbt.js` | DBT distress-tolerance and emotion-regulation handouts (square breathing, self-soothe, ACCEPTS, crisis kit, PLEASE, food and mood, sleep tips, pleasant events, opposite action) and short self-compassion worksheets (University of Arizona CAPS, UT Austin Longhorn Wellness Center), condensed and credited |
-| `library-meaning.js` | Theme F, values, ethics & meaning: logotherapy (Frankl) mini-lecture, meaning diary, values compass and ethical code, paradoxical intention and dereflection, tragic optimism |
+| `library-dbt.js` | DBT distress-tolerance and emotion-regulation handouts (square breathing, self-soothe, ACCEPTS, crisis kit, PLEASE, food and mood, sleep tips, pleasant events, opposite action) and short self-compassion worksheets (University of Arizona CAPS, UT Austin Longhorn Wellness Center, the "Exercise 4" self-compassionate letter), condensed and credited |
 | `library-exist.js` | Theme F, existential therapy and philosophy: ACT tombstone exercise (Third Wave Psychotherapy), Lebenswelt exercise (Nelson, ACA–ACC clearinghouse), an existential psychotherapy reading guide, Stanford hands-on existentialism exercises, a reading map from Louis Sass's Rutgers GSAPP syllabus (all 15 classes and appendices), and Seattle University's existential-phenomenological commitments and reading list |
 | `qtypes.js` | Worksheet question types: checklists, single choice, Yes/Maybe/No and frequency grids, one-line and number fields, spending calculator, repeating logs |
 
-A resource's `theme` field, not the letter in its `id`, decides where it is listed. Some ids keep their original letter after a move (for example `a-values` is in F; `b-observe`, `b-urge-surfing`, `e-cravings`, `e-replace` and `c-wise-mind` are in D; `b-accepts` is in E), because saved answers are keyed by id.
+A resource's `theme` field, not the letter in its `id`, decides where it is listed. Some ids keep their original letter after a move (for example `b-observe`, `b-urge-surfing`, `e-cravings`, `e-replace` and `c-wise-mind` are in D; `b-accepts` is in E), because saved answers are keyed by id.
 
 ## Storage
 

@@ -27,7 +27,7 @@ window.LIB.push(
       body: `<p>This plan is yours. It works whether you're using, cutting back or not using at all. Fill in only what's useful; everything stays in your private journal.</p>`,
       qs: [{ id: "u1", type: "text", prompt: "Substances I use (if any), how I use them, and what already helps lower the risks:" }] },
     { h: "Safer-use strategies",
-      body: `<p>Tick what works for you and skip what doesn't. For overdose signs and naloxone steps, see <a href="#r-d-overdose">Opioid overdose: recognise and respond</a>.</p>`,
+      body: `<p>Tick what works for you and skip what doesn't. For overdose signs and naloxone steps, ask a local harm reduction programme or health department; many offer free naloxone training.</p>`,
       qs: [{ id: "u2", type: "checks", prompt: "Safer use", options: [
         "I carry naloxone and know how to use it.",
         "I check my drugs with test strips or reagent kits.",
@@ -40,7 +40,7 @@ window.LIB.push(
         "I use new supplies every time.",
         "I use sexual health tools such as PrEP, PEP, doxyPEP and condoms."] }] },
     { h: "Mental health and emotional support",
-      body: `<p>Think about what helps you feel grounded or okay, and what you can reach for when things feel like too much. The <a href="#r-e-breathing">breathing pacer</a> and the <a href="#r-c-break">self-compassion break</a> are both quick options.</p>`,
+      body: `<p>Think about what helps you feel grounded or okay, and what you can reach for when things feel like too much. <a href="#r-e-square">Square breathing</a> and <a href="#r-c-soften">soften, soothe, allow</a> are both quick options.</p>`,
       qs: [{ id: "u3", type: "checks", prompt: "Mental health supports I have", options: [
         "Grounding tools (deep breathing, music, etc.)", "Someone to talk to when I feel disconnected", "Journaling or tracking my mood",
         "Medication, therapy or other support, as I'm able", "A routine that keeps me on track"] },
@@ -55,7 +55,7 @@ window.LIB.push(
       qs: [{ id: "u6", type: "text", prompt: "Warning signs or triggers: how I know I might not be doing well:" },
         { id: "u7", type: "text", prompt: "Wellness goals: small things that help me feel balanced or joyful:" }] }
   ],
-  related: ["d-overdose", "d-what-is", "e-breathing", "d-plan"],
+  related: ["d-stair-step", "d-unplanned-log", "e-crisis-kit", "e-cravings"],
   sources: [
     { cite: "National Harm Reduction Coalition & Lighthouse Learning Collective. My Harm Reduction Wellness Plan (worksheet). Original of this exercise.", find: "harmreduction.org (search the title)." },
     { cite: "Quick resources printed on the original sheet: SafeSpot overdose prevention hotline, 1-800-972-0590; LLC harm reduction toolkit (bit.ly/LLCToolkit2024); how to use naloxone, English/Spanish (bit.ly/LLCNaloxone); how to use fentanyl test strips, English/Spanish (bit.ly/LLCFTS); harm reduction resources near you (bit.ly/naloxonefinder).", find: "As printed on the worksheet; we haven't checked these short links." }
@@ -105,7 +105,7 @@ window.LIB.push(
         "Don't drive for at least 6 hours after using."] },
         { id: "t7", type: "text", prompt: "My plan for reducing risk:" }] }
   ],
-  related: ["d-cannabis-safer", "d-cannabis-risks", "d-stair-step", "a-rulers"],
+  related: ["d-cannabis-safer", "d-cannabis-risks", "d-stair-step"],
   sources: [
     { cite: "Deegan, P. (2021). Harm Reduction Tips: Cannabis (worksheet). Pat Deegan PhD & Associates, LLC. Original of this exercise.", find: "patdeegan.com. The worksheet asks that you contact the author before reusing it." },
     LRCUG
@@ -170,10 +170,10 @@ window.LIB.push(
         { id: "l7", type: "text", prompt: "Your culture, including cultural responsibilities?" },
         { id: "l8", type: "text", prompt: "Anything else? (embarrassing or harmful incidents: things you regret, fights, getting ripped off, passing out, losing your phone or wallet)" }] },
     { h: "Looking across your answers",
-      body: `<p>Read back over what you wrote. Use the <a href="#r-a-rulers">importance ruler</a> if one area stands out.</p>`,
+      body: `<p>Read back over what you wrote. If one area stands out, rate from 0 to 10 how important changing it is to you, then ask yourself why it isn't lower.</p>`,
       qs: [{ id: "l9", type: "text", prompt: "Which area matters most to you right now, and why?" }] }
   ],
-  related: ["d-cost-dependence", "a-where-at", "a-values", "a-rulers"],
+  related: ["d-cost-dependence", "a-where-at"],
   sources: [{ cite: "Insight (2024). Check Tool 2: Understanding your substance use. Queensland Health. Original of this exercise (questions 1–2).", find: "insight.qld.edu.au, Check Tools (free)." }],
   similar: [
     { name: "Drinker's Check-Up and other personalised-feedback tools from the MI tradition", where: "CASAA, University of New Mexico: casaa.unm.edu" },
@@ -218,7 +218,7 @@ window.LIB.push(
   adapted: { ...INSIGHT("2: Understanding your substance use (part 3)") },
   sections: [
     { h: "Worry and readiness",
-      body: `<p>These two ratings work like MI's <a href="#r-a-rulers">importance and confidence rulers</a>: there's no right number, and the follow-up questions matter more than the score.</p>`,
+      body: `<p>These two ratings work like MI's importance and confidence rulers (see the <a href="#r-a-action-plan">confidence ruler</a>): there's no right number, and the follow-up questions matter more than the score.</p>`,
       qs: [{ id: "w1", type: "scale", prompt: "How worried are you about your substance use?", min: 1, max: 5, lo: "Not worried at all", hi: "Very worried" },
         { id: "w2", type: "choice", prompt: "Would you like to cut back or quit one or more substances?", options: ["Yes", "Unsure", "No"] },
         { id: "w3", type: "line", prompt: "Which substance(s)?" },
@@ -229,7 +229,7 @@ window.LIB.push(
       qs: [{ id: "w6", type: "checks", prompt: "I'd like to… (tick any)", options: ["Look at ways to stay safer", "Look at ways to cut back or quit", "Both", "Think about another substance", "Leave it for now and check in again later"] },
         { id: "w7", type: "line", prompt: "Someone else I could talk to about my substance use (name or service):" }] }
   ],
-  related: ["a-rulers", "a-cutting-back", "d-cannabis-safer"],
+  related: ["a-cutting-back", "d-cannabis-safer"],
   sources: [{ cite: "Insight (2024). Check Tool 2: Understanding your substance use. Queensland Health. Original of this exercise (questions 5–7).", find: "insight.qld.edu.au, Check Tools (free)." }],
   similar: [{ name: "Readiness rulers and MI handouts", where: "casaa.unm.edu; motivationalinterviewing.org" }]
 },
@@ -241,7 +241,7 @@ window.LIB.push(
   adapted: { ...INSIGHT("3: Thinking about cutting back or quitting?"), note: AUS },
   sections: [
     { h: "Your plan",
-      body: `<p>Writing down your own reasons is a form of change talk (see <a href="#r-a-mi-basics">MI at a glance</a>), and it makes a plan easier to stick to.</p>`,
+      body: `<p>Writing down your own reasons is a form of change talk (see <a href="#r-a-change-sustain">spot change talk and sustain talk</a>), and it makes a plan easier to stick to.</p>`,
       qs: [{ id: "x1", type: "text", prompt: "What would you like to change about your substance use?" },
         { id: "x2", type: "text", prompt: "You're making this change because…" },
         { id: "x3", type: "text", prompt: "People who could support you (family, friends and professionals):" },
@@ -276,7 +276,7 @@ window.LIB.push(
     { h: "The 3 Ds",
       body: `<ul><li><b>Delay:</b> put off the decision for 5 minutes, then 30. Often the craving passes on its own.</li>
 <li><b>Distract:</b> delaying is easier when you're busy. Play a game, eat something, go for a walk, put on music or a show.</li>
-<li><b>Deep breathing:</b> slow breathing can help you stay calm. Try the <a href="#r-e-breathing">breathing pacer</a>.</li></ul>`,
+<li><b>Deep breathing:</b> slow breathing can help you stay calm. Try <a href="#r-e-square">square breathing</a>, which has a pacer.</li></ul>`,
       qs: [{ id: "h1", type: "text", prompt: "My go-to distractions (list a few you can do anywhere):" }] },
     { h: "HALTS: what's behind the urge?",
       body: `<p>Cravings are more likely when you're <b>H</b>ungry or thirsty, <b>A</b>ngry, <b>L</b>onely, <b>T</b>ired, or <b>S</b>ad, stressed or sick. Look after those needs where you can.</p>`,
@@ -287,7 +287,7 @@ window.LIB.push(
       qs: [{ id: "h4", type: "text", prompt: "A reminder of my reasons, in my own words:" },
         { id: "h5", type: "text", prompt: "Something I've done recently that's worth celebrating:" }] }
   ],
-  related: ["b-urge-surfing", "e-breathing", "e-replace", "a-cutting-back"],
+  related: ["b-urge-surfing", "e-replace", "a-cutting-back"],
   sources: [{ cite: "Insight (2024). Check Tool 3: Looking after yourself during cravings. Queensland Health. Original of this exercise.", find: "insight.qld.edu.au, Check Tools (free)." }],
   similar: [{ name: "SAMHSA's National Helpline and recovery resources", where: "samhsa.gov/find-help" }, { name: "SMART Recovery's urge-coping tools (DEADS)", where: "smartrecovery.org" }]
 },
@@ -313,7 +313,7 @@ window.LIB.push(
         { id: "s3", type: "scale", prompt: "Craving strength after", min: 0, max: 10, lo: "None", hi: "Overwhelming" },
         { id: "s4", type: "text", prompt: "What did I learn that will help next time?" }] }
   ],
-  related: ["e-cravings", "b-journal", "b-worry-time", "b-observe"],
+  related: ["e-cravings", "b-observe"],
   sources: [
     { cite: "Insight (2024). Check Tool 3: Looking after yourself during cravings (urge surfing steps). Queensland Health.", find: "insight.qld.edu.au, Check Tools (free)." },
     { cite: "Bowen, S., Witkiewitz, K., Clifasefi, S. L., et al. (2014). Relative efficacy of mindfulness-based relapse prevention, standard relapse prevention, and treatment as usual for substance use disorders: A randomized clinical trial. JAMA Psychiatry, 71(5), 547–556.", find: "jamanetwork.com; PubMed Central." },
@@ -385,7 +385,7 @@ window.LIB.push(
       qs: [{ id: "r3", type: "mc", prompt: "Is there an antidote for a cannabis overdose?", options: ["Yes, naloxone", "No; the effects wear off with time, and serious symptoms need emergency care", "Yes, caffeine"], answer: 1, explain: "Naloxone reverses opioids, not cannabis." },
         { id: "r4", type: "text", prompt: "What would be signs that your cannabis use is becoming more of a problem? When would you know it's time to take a break or get help?" }] }
   ],
-  related: ["d-cannabis-safer", "d-cannabis-tips", "d-overdose"],
+  related: ["d-cannabis-safer", "d-cannabis-tips"],
   sources: [
     { cite: "Insight (2024). Check Tool 4: Cannabis: ways to reduce harms. Queensland Health. Original of this exercise.", find: "insight.qld.edu.au, Check Tools (free)." },
     LRCUG,
@@ -437,7 +437,7 @@ window.LIB.push(
         { k: "before", label: "What was happening right before?" }, { k: "feel", label: "What was I feeling or coping with?" }] },
         { id: "o4", type: "text", prompt: "After a few days: what patterns do you see?" }] }
   ],
-  related: ["d-stair-step", "d-unplanned-log", "b-journal"],
+  related: ["d-stair-step", "d-unplanned-log"],
   sources: [
     { cite: "Middle Path Counseling (2025, July 30). Harm reduction for daily weed use: A DBT-informed stair-step approach (blog post), step 1. Original of this exercise.", find: "Search the title online." },
     LINEHAN
@@ -465,7 +465,7 @@ window.LIB.push(
       body: `<p>Each step is easier when your body is looked after. DBT's <b>PLEASE</b> skill: treat <b>P</b>hysica<b>L</b> illness, balanced <b>E</b>ating, <b>A</b>void mood-altering substances, balanced <b>S</b>leep, and <b>E</b>xercise.</p>`,
       qs: [{ id: "p9", type: "checks", prompt: "This week I'll work on…", options: ["Treating physical illness or pain", "Eating regular, balanced meals", "Avoiding other mood-altering substances", "Regular sleep (see the sleep resources)", "Some exercise"] }] }
   ],
-  related: ["b-observe", "e-replace", "c-wise-mind", "e-sleep-tips", "e-move"],
+  related: ["b-observe", "e-replace", "c-wise-mind"],
   sources: [
     { cite: "Middle Path Counseling (2025, July 30). Harm reduction for daily weed use: A DBT-informed stair-step approach (blog post), step 2. Original of this exercise.", find: "Search the title online." },
     LINEHAN
@@ -485,14 +485,14 @@ window.LIB.push(
     { h: "Match the function to a skill",
       body: `<ul><li><b>Distress tolerance (getting through a crisis):</b> DBT's <b>TIP</b> skills: <b>T</b>emperature (cold water or an ice pack on your face), <b>I</b>ntense exercise, <b>P</b>aced breathing (and, in the newer version, <b>P</b>aired muscle relaxation). <i>Caution: cold water on the face slows your heart rate. Check with a doctor first if you have a heart condition, a low heart rate, or an eating disorder.</i></li>
 <li><b>Emotion regulation:</b> <b>opposite action</b> (doing the opposite of what an emotion urges, when that urge doesn't fit the facts) and <b>check the facts</b>.</li>
-<li><b>Anxiety or restlessness:</b> mindful breathing (<a href="#r-e-breathing">pacer</a>), a sensory kit, <a href="#r-b-urge-surfing">urge surfing</a>.</li>
-<li><b>Boredom:</b> values-based activities (<a href="#r-a-values">values sort</a>) and DBT's <b>accumulating positives</b>: deliberately building pleasant events into each day.</li>
+<li><b>Anxiety or restlessness:</b> mindful breathing (<a href="#r-e-square">square breathing</a>), a sensory kit, <a href="#r-b-urge-surfing">urge surfing</a>.</li>
+<li><b>Boredom:</b> values-based activities (<a href="#r-c-needs">living by your core values</a>) and DBT's <b>accumulating positives</b>: deliberately building pleasant events into each day.</li>
 <li><b>Any time:</b> self-soothing with the five senses; noticing urges without acting (\"I notice I'm craving. I don't have to act on it.\").</li></ul>`,
       qs: [{ id: "e2", type: "mc", prompt: "The T in DBT's TIP skill stands for…", options: ["Talking", "Temperature", "Timing"], answer: 1, explain: "Changing body temperature, e.g. cold water on the face." },
         { id: "e3", type: "text", prompt: "For my top one or two functions, the skill I'll try instead:" },
         { id: "e4", type: "text", prompt: "What will go in my sensory or self-soothing kit?" }] }
   ],
-  related: ["d-stair-step", "e-breathing", "b-urge-surfing", "e-cravings", "a-values"],
+  related: ["d-stair-step", "b-urge-surfing", "e-cravings"],
   sources: [
     { cite: "Middle Path Counseling (2025, July 30). Harm reduction for daily weed use: A DBT-informed stair-step approach (blog post), step 3. Original of this exercise.", find: "Search the title online." },
     LINEHAN, MCKAY
@@ -519,10 +519,10 @@ window.LIB.push(
       body: `<p>Once you've cut down a lot, a short break, such as 30 days, lets you see how you feel without cannabis. It's an experiment, not a forever decision.</p>`,
       qs: [{ id: "q5", type: "choice", prompt: "Would you try a short break?", options: ["Yes", "Maybe later", "Not for me"] }] },
     { h: "You deserve compassion",
-      body: `<p>DBT rests on the belief that people are doing the best they can <i>and</i> can learn to do better. There's no single right way to relate to cannabis; what matters is whether your use fits your goals, relationships and values. If you slip, treat it as information, not proof of failure. The <a href="#r-c-break">self-compassion break</a> is made for these moments.</p>`,
+      body: `<p>DBT rests on the belief that people are doing the best they can <i>and</i> can learn to do better. There's no single right way to relate to cannabis; what matters is whether your use fits your goals, relationships and values. If you slip, treat it as information, not proof of failure. <a href="#r-c-soften">Soften, soothe, allow</a> is made for these moments.</p>`,
       qs: [{ id: "q6", type: "text", prompt: "What I'd say to a friend who slipped while cutting back (now say it to yourself):" }] }
   ],
-  related: ["c-break", "c-neff-lecture", "d-stair-step", "e-replace"],
+  related: ["d-stair-step", "e-replace"],
   sources: [
     { cite: "Middle Path Counseling (2025, July 30). Harm reduction for daily weed use: A DBT-informed stair-step approach (blog post), steps 4–6 and closing. Original of this exercise.", find: "Search the title online." },
     { cite: "Budney, A. J., Hughes, J. R., Moore, B. A., & Vandrey, R. (2004). Review of the validity and significance of cannabis withdrawal syndrome. American Journal of Psychiatry, 161(11), 1967–1977.", find: "psychiatryonline.org; PubMed." },

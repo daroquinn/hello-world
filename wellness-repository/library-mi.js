@@ -34,7 +34,7 @@ window.LIB.push(
       body: `<p>Look for times you've already changed, partly or for a while. They show what works for you. For example: \"I don't drink on weeknights. What made me decide that?\" or \"What made me want to quit smoking last time?\"</p>`,
       qs: [{ id: "y3", type: "text", prompt: "A time I already did part of this change, and what made it work:" }] },
     { h: "Connect it to what you care about",
-      body: `<p>Link the change to people and things that matter to you, rather than to rules. The handout's example: \"How could high blood pressure affect my time with my grandchildren?\" See also the <a href="#r-a-values">values sort</a>.</p>`,
+      body: `<p>Link the change to people and things that matter to you, rather than to rules. The handout's example: \"How could high blood pressure affect my time with my grandchildren?\" See also <a href="#r-c-needs">living by your core values</a>.</p>`,
       qs: [{ id: "y4", type: "text", prompt: "How does this habit affect something or someone I care about?" }] },
     { h: "Make your own plan, and keep the choice",
       body: `<p>When you feel ready, design the plan yourself instead of borrowing someone else's. Notice if you start \"solving\" too fast: a plan you didn't choose rarely sticks. And remember that the decision is yours. That isn't a loophole; it's what makes change last.</p>`,
@@ -42,7 +42,7 @@ window.LIB.push(
         { id: "y6", type: "text", prompt: "Not ready yet? What would have to happen for me to be ready?" },
         { id: "y7", type: "text", prompt: "What would someone who cares about me (a friend, a doctor) be concerned about? How important do I think they think it is, and how important is it to me?" }] }
   ],
-  related: ["a-mi-basics", "a-rulers", "a-values", "a-change-sustain"],
+  related: ["a-change-sustain"],
   sources: [
     { cite: "Boonshoft School of Medicine, Wright State University. Motivational Interviewing: Practical Strategies (handout). Original of this exercise.", find: "Search the title at medicine.wright.edu." },
     MR23
@@ -76,7 +76,7 @@ window.LIB.push(
       qs: [{ id: "s7", type: "mc", prompt: "A friend says they want to cut back on drinking. In the ask-offer-ask pattern, what comes first?", options: ["Tell them the safe-drinking limits", "Ask what they already know or have tried", "Share your own story"], answer: 1, explain: "Start by asking; offer information only if it's wanted." },
         { id: "s8", type: "text", prompt: "Which decisions in my own change are mine to make, whatever others advise?" }] }
   ],
-  related: ["a-mi-basics", "a-ask-yourself", "a-oars-reflect", "a-rulers"],
+  related: ["a-ask-yourself", "a-oars-reflect"],
   sources: [
     { cite: "Boonshoft School of Medicine, Wright State University. Motivational Interviewing: MI Skills (handout). Original of this exercise.", find: "Search the title at medicine.wright.edu." },
     { cite: "Amrhein, P. C., Miller, W. R., Yahne, C. E., Palmer, M., & Fulcher, L. (2003). Client commitment language during motivational interviewing predicts drug use outcomes. Journal of Consulting and Clinical Psychology, 71(5), 862–878.", find: "APA PsycNet; PubMed." },
@@ -106,7 +106,7 @@ window.LIB.push(
         { id: "o5", type: "text", prompt: "Three genuine affirmations for yourself about this week (name the behaviour and the strength):" },
         { id: "o6", type: "text", prompt: "One affirmation I could offer someone else this week:" }] }
   ],
-  related: ["a-oars-reflect", "a-oars-summary", "a-mi-basics", "c-break"],
+  related: ["a-oars-reflect", "a-oars-summary"],
   sources: [
     { cite: "Motivational Interviewing: The Basics, OARS: Open questions, affirmation, reflective listening and summary (handout, 2007, Rockville, MD). Adapted by its authors from David Rosengren's handouts and Miller & Rollnick (2002). Original of this exercise.", find: "homelesshub.ca (URL as printed on the handout)." },
     { cite: "Kraybill, K., & Morrison, S. (2007), quoted in the handout for its definition of MI.", find: "The full reference isn't given on the pages provided; we haven't verified it." },
@@ -160,7 +160,7 @@ window.LIB.push(
       body: `<p>Summaries give special attention to <b>change statements</b>. The 2002 edition named four overlapping types:</p>
 <ul><li><b>Problem recognition:</b> \"My use has gotten a little out of hand at times.\"</li><li><b>Concern:</b> \"If I don't stop, something bad is going to happen.\"</li>
 <li><b>Intent to change:</b> \"I'm going to do something, I'm just not sure what yet.\"</li><li><b>Optimism:</b> \"I know I can get a handle on this.\"</li></ul>
-<p>The 3rd (2013) and 4th (2023) editions use <b>DARN-CAT</b> instead (desire, ability, reasons, need, commitment, activation, taking steps); see <a href="#r-a-mi-basics">MI at a glance</a>.</p>`,
+<p>The 3rd (2013) and 4th (2023) editions use <b>DARN-CAT</b> instead (desire, ability, reasons, need, commitment, activation, taking steps).</p>`,
       qs: [{ id: "m2", type: "grid", prompt: "Match each statement to its 2002 type:",
           rows: ["\"I'm worried what this is doing to my sleep.\"", "\"I've been late to work three times this month because of it.\"", "\"I've done hard things before. I can do this.\"", "\"Something's got to change, I just don't know what yet.\""],
           cols: ["Problem recognition", "Concern", "Intent to change", "Optimism"], answers: [1, 0, 3, 2] }] },
@@ -173,7 +173,7 @@ window.LIB.push(
       qs: [{ id: "m3", type: "text", prompt: "Look back at your answers in another MI exercise (or a journal entry). Write yourself a summary using the seven steps:" },
         { id: "m4", type: "text", prompt: "Reading it back: did I miss anything? What's one next step, if any?" }] }
   ],
-  related: ["a-oars-reflect", "a-oars-open", "a-mi-basics", "a-uw-oars"],
+  related: ["a-oars-reflect", "a-oars-open", "a-uw-oars"],
   sources: [
     { cite: "Motivational Interviewing: The Basics, OARS (handout, 2007, Rockville, MD), sections on summaries. Original of this exercise.", find: "homelesshub.ca (URL as printed on the handout)." },
     MR02, MR23
@@ -197,7 +197,7 @@ window.LIB.push(
       qs: [{ id: "g0", type: "mc", prompt: "Which tier of the unit is built around real patient encounters?", options: ["Foundations", "Advanced", "Practicum"], answer: 2, explain: "Practicum objectives (LO-7 to LO-9) involve actual patients." }] },
     { h: "What MI is, and does it work?",
       body: `<p>The guide calls MI a brief, person-centered, evidence-based \"way of being\" with patients, usable across health care, forensic and community settings. It helps people consider current behaviours (such as substance use), notice any <b>discrepancy</b> between current and desired behaviour, and resolve it toward positive change.</p>
-<p>On evidence, it cites a review of reviews (Frost et al., 2018) for MI improving outcomes, particularly for substance use, and points to MINT's database of meta-analyses. The guide's own annotated bibliography adds detail: the review covered 104 reviews, including 39 meta-analyses, and found significantly positive outcomes for the behaviours MI was created for (such as smoking and alcohol use), especially in studies with greater fidelity to MI, while calling for more high-quality studies of other health behaviours. <i>Reading note:</i> as we recall it, the review also rated much of the underlying evidence as low to moderate quality. Use the rescan below to check this against the paper. For a second view, see the <a href="#r-a-lundahl">Lundahl meta-analysis guide</a>.</p>`,
+<p>On evidence, it cites a review of reviews (Frost et al., 2018) for MI improving outcomes, particularly for substance use, and points to MINT's database of meta-analyses. The guide's own annotated bibliography adds detail: the review covered 104 reviews, including 39 meta-analyses, and found significantly positive outcomes for the behaviours MI was created for (such as smoking and alcohol use), especially in studies with greater fidelity to MI, while calling for more high-quality studies of other health behaviours. <i>Reading note:</i> as we recall it, the review also rated much of the underlying evidence as low to moderate quality. Use the rescan below to check this against the paper.</p>`,
       qs: [{ id: "g1", type: "mc", prompt: "According to the guide, MI helps people resolve a discrepancy between…", options: ["What they say and what they do in sessions", "Their current and their desired behaviour", "Their goals and their clinician's goals"], answer: 1, explain: "Noticing that gap, and resolving it toward change, is central." }] },
     { h: "Directing, following, guiding",
       body: `<p>The <b>guiding</b> spirit is a middle way between <b>directing</b> (advising or telling someone how to feel or act) and <b>following</b> (listening while letting the conversation go wherever the person takes it). Guiding is open, calm and compassionate, and believes the person can change in a certain direction (Miller & Rollnick, 2023).</p>
@@ -230,7 +230,7 @@ window.LIB.push(
       qs: [{ id: "g10", type: "mc", prompt: "Which book does the guide recommend for applying MI in brief medical appointments?", options: ["Hohman (2023)", "Rollnick, Miller & Butler (2022)", "Tahan & Sminkey (2012)"], answer: 1, explain: "It's organised around the four processes in busy medical settings." },
         { id: "g11", type: "text", prompt: "Which reading would you pick next, and why?" }] }
   ],
-  related: ["a-uw-oars", "a-mi-quiz", "a-mi-basics", "b-backstory", "a-lundahl"],
+  related: ["a-uw-oars", "a-mi-quiz", "b-backstory"],
   sources: [
     { cite: "Collins, S. (2025). Meta-Competency 7-a: Motivational Interviewing. BHSS Educator's Guide, Version 1. University of Washington Psychiatry & Behavioral Sciences. CC BY-NC. Original of this guide.", find: "University of Washington Psychiatry & Behavioral Sciences (search the title)." },
     { cite: "Frost, H., Campbell, P., Maxwell, M., et al. (2018). Effectiveness of motivational interviewing on adult behaviour change in health and social care settings: A systematic review of reviews. PLoS ONE, 13(10), e0204890.", find: "Open access at journals.plos.org." },
@@ -326,7 +326,7 @@ window.LIB.push(
           rows: ["\"Thanks for coming in. How has your week been?\"", "\"Of everything we've talked about, what feels most important to work on?\"", "\"You said you want to be there for your kids. How does drinking fit with that?\"", "\"What's your first step, and what might get in the way?\"", "\"It sounds like you're not sure you want to be here, and that's okay.\""],
           cols: ["Engaging", "Focusing", "Evoking", "Planning"], answers: [0, 1, 2, 3, 0] }] }
   ],
-  related: ["a-uw-guide", "a-mi-basics", "a-uw-oars"],
+  related: ["a-uw-guide", "a-uw-oars"],
   sources: [
     { cite: "Collins, S. (2025). Meta-Competency 7-a: Motivational Interviewing, sample activities for LO-1 and LO-2. University of Washington. CC BY-NC.", find: "University of Washington Psychiatry & Behavioral Sciences." },
     MR23
@@ -343,7 +343,7 @@ window.LIB.push(
   sections: [
     { h: "The first story",
       body: `<p>Think of a recent frustrating moment with someone you don't know well: being cut off in traffic, a curt reply, someone pushing in. What did you assume about them? (\"They must be a real jerk to drive like that!\")</p>
-<p>That snap judgment is a well-known bias: we tend to explain other people's behaviour by their character and our own by our circumstances. Psychologists call it the <b>fundamental attribution error</b> (Ross, 1977); see the <a href="#r-b-biases">cognitive biases sheet</a>.</p>`,
+<p>That snap judgment is a well-known bias: we tend to explain other people's behaviour by their character and our own by our circumstances. Psychologists call it the <b>fundamental attribution error</b> (Ross, 1977).</p>`,
       qs: [{ id: "k1", type: "text", prompt: "What happened, and what did I assume about the person?" },
         { id: "k2", type: "mc", prompt: "The fundamental attribution error is the tendency to explain others' behaviour by…", options: ["Their situation", "Their character", "Luck"], answer: 1, explain: "We over-weight character for others and situation for ourselves." }] },
     { h: "A different story",
@@ -353,7 +353,7 @@ window.LIB.push(
         { id: "k4", type: "scale", prompt: "How annoyed do I feel now?", min: 0, max: 10, lo: "Not at all", hi: "Very" },
         { id: "k5", type: "text", prompt: "Turn it around: what backstory would I want someone to imagine for me on a bad day?" }] }
   ],
-  related: ["b-biases", "b-thought-record", "c-break", "a-uw-guide"],
+  related: ["a-uw-guide"],
   sources: [
     { cite: "Collins, S. (2025). Meta-Competency 7-a: Motivational Interviewing, LO-1 activity \"Alternative Backstory Exercise\". University of Washington. CC BY-NC. Original of this exercise.", find: "University of Washington Psychiatry & Behavioral Sciences." },
     { cite: "Ross, L. (1977). The intuitive psychologist and his shortcomings: Distortions in the attribution process. Advances in Experimental Social Psychology, 10, 173–220.", find: "ScienceDirect; libraries." }
@@ -372,11 +372,11 @@ window.LIB.push(
       body: `<p>Motivation keeps you going through rough patches, and perseverance comes from effort and motivation together. Sharing goals with peers can keep you on track (and lead to friendships), and motivated people tend to take on challenges to reach their goals.</p>`,
       qs: [{ id: "v1", type: "text", prompt: "Up to five things that affect my motivation, for better or worse:" }] },
     { h: "Inspiration",
-      body: `<p>Your own goals, drive and passion can carry you when things get hard. Connecting tasks to <i>why</i> they matter to you tends to sustain effort better than pressure from outside. The <a href="#r-a-values">values sort</a> can help.</p>`,
+      body: `<p>Your own goals, drive and passion can carry you when things get hard. Connecting tasks to <i>why</i> they matter to you tends to sustain effort better than pressure from outside. <a href="#r-c-needs">Living by your core values</a> can help.</p>`,
       qs: [{ id: "v2", type: "text", prompt: "What keeps me going when things get difficult? What are my goals, and why do they matter to me?" }] },
     { h: "Tips to try",
       body: `<p>One tip, \"a little every day instead of cramming\", has strong research behind it: spreading practice over time (spacing) beats massed study for long-term memory (Cepeda et al., 2006; Dunlosky et al., 2013). The handout's specific comparison (a 15–30 minute review after class can beat a 3-hour session before a test) is an illustration rather than a tested figure.</p>
-<p>Another: treating mistakes as a chance to regroup. Self-compassion after a failure has been found to increase motivation to improve (Breines & Chen, 2012); see the <a href="#r-c-break">self-compassion break</a>.</p>`,
+<p>Another: treating mistakes as a chance to regroup. Self-compassion after a failure has been found to increase motivation to improve (Breines & Chen, 2012); see <a href="#r-c-motivate">motivating change with compassion</a>.</p>`,
       qs: [{ id: "v3", type: "checks", prompt: "Pick one or two to try this week", options: [
         "Remind myself this challenge is one small step toward a bigger goal, and it won't last forever.",
         "Notice the small steps adding up, and give myself credit for how far I've come.",
@@ -392,7 +392,7 @@ window.LIB.push(
         { id: "v5", type: "text", prompt: "How have the tips affected my motivation?" },
         { id: "v6", type: "text", prompt: "Explore and reflect: I checked out these resources (from the handout's list or elsewhere). Which helped most, and why or why not?" }] }
   ],
-  related: ["a-values", "c-break", "b-journal", "a-ask-yourself"],
+  related: ["a-ask-yourself"],
   sources: [
     { cite: "Commit to Study. LASSI Worksheet: Motivation (MOT). Original of this exercise.", find: "Printed worksheet." },
     { cite: "Helpful resources printed on the worksheet: a blog post on getting motivated to study, with motivational songs (tinyurl.com/jm2s56p); motivational GIFs for finals (tinyurl.com/h7ees9z); how failures are a chance to learn (tinyurl.com/hl886pm).", find: "As printed; we haven't checked these short links." },
@@ -436,7 +436,7 @@ window.LIB.push(
       body: `<p>In practicum, supervisors rate recordings on five global scores from 1 (weaker) to 5 (stronger): <b>establishing focus, holding focus, developing depth and momentum, partnership</b> and <b>empathy</b>. These come from the Motivational Interviewing Focusing Instrument (MIFI), a coding tool for training and assessing focusing in health care and public health (Gobat et al., 2018).</p>`,
       qs: [{ id: "f5", type: "checks", prompt: "After a conversation where you helped someone (or yourself) pick a direction, which did you manage?", options: ["Established a focus", "Held the focus without drifting", "Built depth and momentum", "Worked as partners", "Showed empathy"] }] }
   ],
-  related: ["a-bubble", "a-uw-guide", "a-uw-evoke", "a-values"],
+  related: ["a-bubble", "a-uw-guide", "a-uw-evoke"],
   sources: [
     { ...UWS, cite: UWS.cite + " LO-4 and LO-8. Original of this guide." },
     { cite: "Gobat, N., Copeland, L., Cannings-John, R., Robling, M., Carpenter, J., Cowley, L., Williams, D., Sanders, J., Paranjothy, S., & Moyers, T. (2018). \"Focusing\" in motivational interviewing: Development of a training tool for practitioners. European Journal for Person Centered Healthcare, 6(1), 37–49. https://doi.org/10.5750/ejpch.v6i1.1389", find: "Journal site; Cardiff University repository." },
@@ -456,12 +456,12 @@ window.LIB.push(
       qs: [{ id: "b1", type: "checks", prompt: "Which of these are on your mind lately?", options: ["Sleep", "Alcohol, cannabis or other substances", "Stress or worry", "Mood", "Money", "Work or study", "Relationships or family", "Loneliness or connection", "Physical health or movement", "Food and eating routines", "Screens and phone use", "Housing or where I live", "Being kinder to myself"] },
         { id: "b2", type: "line", prompt: "Any bubbles I'd add?" }] },
     { h: "Pick one",
-      body: `<p>Choose the one you're most <b>ready, willing and able</b> to look at, not necessarily the biggest. Then find a matching exercise: <a href="#r-e-sleep-tips">sleep</a>, <a href="#r-d-cannabis-checkin">cannabis</a>, <a href="#r-b-worry-time">worry</a>, <a href="#r-c-break">self-kindness</a>, or <a href="#r-a-ask-yourself">MI questions to ask yourself</a> for anything else.</p>`,
+      body: `<p>Choose the one you're most <b>ready, willing and able</b> to look at, not necessarily the biggest. Then find a matching exercise: <a href="#r-e-sleep-audit">sleep</a>, <a href="#r-d-cannabis-checkin">cannabis</a>, <a href="#r-b-ants">worry</a>, <a href="#r-c-friend">self-kindness</a>, or <a href="#r-a-ask-yourself">MI questions to ask yourself</a> for anything else.</p>`,
       qs: [{ id: "b3", type: "line", prompt: "The bubble I'll focus on for now:" },
         { id: "b4", type: "scale", prompt: "How ready do I feel to look at it?", min: 0, max: 10, lo: "Not at all", hi: "Completely" },
         { id: "b5", type: "text", prompt: "Why this one, and not one of the others?" }] }
   ],
-  related: ["a-uw-focus", "a-ask-yourself", "a-values", "a-rulers"],
+  related: ["a-uw-focus", "a-ask-yourself"],
   sources: [{ ...UWS, cite: UWS.cite + " LO-4, bubble sheets." }],
   similar: [{ name: "CAMH TEACH Project, \"Agenda mapping\" video", where: "youtube.com/watch?v=bqK1WMocoVo (as printed)" }]
 },
@@ -496,7 +496,7 @@ window.LIB.push(
         { id: "e4", type: "text", prompt: "Looking back: what was it like before this was a concern? Looking forward: if nothing changes, what's it like in five years? If it changes?" },
         { id: "e5", type: "text", prompt: "Underline your own change talk in the answers above, then reflect it back to yourself in one sentence:" }] }
   ],
-  related: ["a-change-sustain", "a-mi-basics", "a-rulers", "a-uw-focus", "a-action-plan"],
+  related: ["a-change-sustain", "a-uw-focus", "a-action-plan"],
   sources: [
     { ...UWS, cite: UWS.cite + " LO-5 and LO-9. Original of this guide." },
     MR23,
@@ -522,7 +522,7 @@ window.LIB.push(
       qs: [{ id: "p2", type: "line", prompt: "What exactly will I do?" }, { id: "p3", type: "line", prompt: "How much, or how will I know I did it?" },
         { id: "p4", type: "line", prompt: "When and where, and for how long?" }, { id: "p5", type: "line", prompt: "Why it matters to me:" }] },
     { h: "Confidence ruler",
-      body: `<p>Rate your confidence that you'll carry out this plan. Then two follow-ups: if you're at 7, why 7 and not a lower number like 5? (This surfaces strengths you may not credit.) And what would get you to a 9? If you're below 7, consider shrinking the plan until it's higher. Variations of the ruler can rate importance, willingness or readiness; see the <a href="#r-a-rulers">rulers worksheet</a>.</p>`,
+      body: `<p>Rate your confidence that you'll carry out this plan. Then two follow-ups: if you're at 7, why 7 and not a lower number like 5? (This surfaces strengths you may not credit.) And what would get you to a 9? If you're below 7, consider shrinking the plan until it's higher. Variations of the ruler can rate importance, willingness or readiness.</p>`,
       qs: [{ id: "p6", type: "scale", prompt: "Confidence", min: 1, max: 10, lo: "Not at all confident", hi: "Completely confident" },
         { id: "p7", type: "text", prompt: "Why this number and not a lower one?" },
         { id: "p8", type: "text", prompt: "What would raise it by two points? What barrier could I remove?" },
@@ -533,7 +533,7 @@ window.LIB.push(
         { id: "p11", type: "text", prompt: "Reframed (what it shows about my effort, and what it taught me):" },
         { id: "p12", type: "log", prompt: "Check-ins", fields: [{ k: "d", label: "Date", type: "date" }, { k: "r", label: "How it went", type: "choice", options: ["Did it", "Partly", "Didn't", "Changed the plan"] }, { k: "n", label: "What I learned", type: "textarea" }] }] }
   ],
-  related: ["a-rulers", "a-uw-evoke", "d-stair-step", "c-break"],
+  related: ["a-uw-evoke", "d-stair-step"],
   sources: [
     { ...UWS, cite: UWS.cite + " LO-6. Original of this exercise." },
     { cite: "Logan, H. (2024, June 5). The planning task of motivational interviewing and brief action planning! MI Center for Change.", find: "blog.micenterforchange.com (URL as printed in the guide)." },
@@ -574,7 +574,4 @@ window.LIB.push(
 }
 );
 
-/* Link the existing MI backgrounder to the new material. */
-const basics = window.LIB.find(r => r.id === "a-mi-basics");
-if (basics) basics.related = [...new Set([...(basics.related || []), "a-oars-open", "a-uw-guide", "a-change-sustain"])];
 }

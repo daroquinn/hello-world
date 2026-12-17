@@ -34,12 +34,12 @@ window.LIB.push(
       qs: [{ id: "tb3", type: "line", prompt: "Here lies…" },
         { id: "tb4", type: "text", prompt: "They (what they loved, gave, stood for, made time for):" }] },
     { h: "Reflect on both",
-      body: `<p>In ACT, values are directions you can keep moving in, not boxes to tick. Notice that the left stone is mostly about feelings you don't want to have, and the right one is about what you'd actually do. To turn this into practice, try the <a href="#r-f-values-ethics">values compass</a>.</p>`,
+      body: `<p>In ACT, values are directions you can keep moving in, not boxes to tick. Notice that the left stone is mostly about feelings you don't want to have, and the right one is about what you'd actually do. To turn this into practice, try <a href="#r-c-needs">living by your core values</a>.</p>`,
       qs: [{ id: "tb5", type: "choice", prompt: "Which would I prefer my tombstone to say?", options: ["The left one", "The right one", "Some of each", "I'm not sure yet"] },
         { id: "tb6", type: "text", prompt: "How much of my week goes to the left stone, and how much to the right?" },
         { id: "tb7", type: "line", prompt: "One thing I'll do this week that belongs on the right stone:" }] }
   ],
-  related: ["f-values-ethics", "a-values", "f-tragic-optimism", "c-needs"],
+  related: ["c-needs", "f-lebenswelt", "f-exist-ethics"],
   sources: [
     { cite: "Coleman, S. (2015). Acceptance and Commitment Therapy: Tombstone Exercise [Handout]. Third Wave Psychotherapy.", find: "ThirdWavePsychotherapy.net (as printed on the handout)." },
     { cite: "Hayes, S. C., Strosahl, K. D., & Wilson, K. G. (2012). Acceptance and Commitment Therapy: The Process and Practice of Mindful Change (2nd ed.). Guilford Press.", find: "Libraries." },
@@ -95,7 +95,7 @@ window.LIB.push(
       qs: [{ id: "lw14", type: "mc", prompt: "In Kolb's cycle, what comes after reflective observation?", options: ["Concrete experience", "Abstract conceptualisation", "Active experimentation"], answer: 1, explain: "Experience, reflect, conceptualise, experiment, then round again." },
         { id: "lw15", type: "line", prompt: "Active experimentation: one thing I'll try in the world because of this map:" }] }
   ],
-  related: ["f-existential", "f-values-ethics", "b-backstory", "f-exist-freedom"],
+  related: ["f-existential", "b-backstory", "f-exist-freedom"],
   sources: [
     { cite: "Nelson, J. A. (n.d.). The Lebenswelt Experiential Exercise. ACA–ACC Creative Interventions and Activities Clearinghouse. American Counseling Association and Association for Creativity in Counseling.", find: "counseling.org/knowledge-center/clearinghouses (as printed on the handout)." },
     { cite: "Kolb, D. A. (1984). Experiential Learning: Experience as the Source of Learning and Development. Prentice Hall.", find: "Libraries. (The handout cites Kolb, 1974.)" },
@@ -156,7 +156,7 @@ window.LIB.push(
       body: `<p>Not in the chapter. A meta-analysis of existential therapies (Vos, Craig &amp; Cooper, 2015, on the Rutgers syllabus) found the clearest benefits for meaning-centred approaches, especially on meaning in life, with smaller and less certain effects for other existential therapies (summary from memory). Much existential work has been studied through case reports rather than trials. See the <a href="#r-f-reading-map">reading map</a> for more.</p>`,
       qs: [{ id: "ex13", type: "text", prompt: "In my own words, the one idea from this chapter I most want to remember:" }] }
   ],
-  related: ["f-lebenswelt", "f-logotherapy", "f-exist-freedom", "f-reading-map"],
+  related: ["f-lebenswelt", "f-exist-freedom", "f-reading-map"],
   sources: [
     { cite: "Elements of Change, chapter 5: Existential Psychotherapy (training text; author and publisher not shown on the pages photographed).", find: "Your printed copy; search the chapter title." },
     YALOM, VDZ, COOPER, VOS],
@@ -189,7 +189,7 @@ window.LIB.push(
       qs: [{ id: "ee8", type: "log", prompt: "Eternal-return review", fields: [{ k: "d", label: "Date", type: "date" }, { k: "most", label: "Most like a beautiful life", type: "textarea" }, { k: "least", label: "Least like a beautiful life", type: "textarea" }, { k: "why", label: "What makes them beautiful, or not?", type: "text" }] },
         { id: "ee9", type: "text", prompt: "What would happen if I did more of the beautiful things, or only things like them? Advantages and problems:" }] }
   ],
-  related: ["f-exist-freedom", "f-values-ethics", "f-tragic-optimism", "f-existential"],
+  related: ["f-exist-freedom", "f-existential"],
   sources: [
     { cite: "Hands-on Exercises, sessions 1–8. Course web page. © Stanford University, 2012.", find: "Your printed copy." },
     { cite: "Nietzsche, F. (1882/1887). The Gay Science (aph. 299 and 341). Trans. W. Kaufmann (1974). Vintage.", find: "Libraries; older translations are public domain." },
@@ -230,7 +230,7 @@ window.LIB.push(
         { id: "ef9", type: "text", prompt: "Two things I really like about myself. Force yourself to see each virtue as coming entirely from someone else. Who is this Other?" },
         { id: "ef10", type: "choice", prompt: "Does the virtue come from them like an inheritance, or do I need them to practise it, like a dance partner?", options: ["An inheritance", "A dance partner", "Both", "Neither"] }] }
   ],
-  related: ["f-exist-ethics", "f-existential", "f-lebenswelt", "f-paradox"],
+  related: ["f-exist-ethics", "f-existential", "f-lebenswelt"],
   sources: [
     { cite: "Hands-on Exercises, sessions 1–8. Course web page. © Stanford University, 2012.", find: "Your printed copy." },
     { cite: "Sartre, J.-P. (1946/2007). Existentialism Is a Humanism. Trans. C. Macomber. Yale University Press.", find: "Libraries." },
@@ -368,11 +368,11 @@ window.LIB.push(
 <dt>Integration</dt><dd>The 2016 special issue of the <i>Journal of Psychotherapy Integration, 26</i>(1), on humanism, existentialism and psychotherapy integration (the appendix prints the first editor as \"Ghahar\"; it's Shahar, as in part one).</dd></dl>`,
       qs: [] },
     { h: "Plan your reading",
-      body: `<p>Cooper's <i>Existential Therapies</i> is the spine: about 150 pages that cover every school here. A realistic route is Cooper ch. 1–2, then the chapter for whichever school draws you, then one primary text. The <a href="#r-f-existential">existential psychotherapy reading guide</a> and <a href="#r-f-logotherapy">logotherapy sheet</a> are gentler starting points.</p>`,
+      body: `<p>Cooper's <i>Existential Therapies</i> is the spine: about 150 pages that cover every school here. A realistic route is Cooper ch. 1–2, then the chapter for whichever school draws you, then one primary text. The <a href="#r-f-existential">existential psychotherapy reading guide</a> is a gentler starting point.</p>`,
       qs: [{ id: "rm5", type: "checks", prompt: "Readings I want to get hold of:", options: ["Cooper, Existential Therapies", "Spinelli, Practising Existential Psychotherapy", "Laing, The Divided Self", "Yalom, Existential Psychotherapy", "Sartre, Being and Nothingness (excerpts)", "Heidegger, Being and Time (excerpts)", "Vos et al. (2015) meta-analysis", "Angus et al. (2015) research review", "Ratcliffe (2005), The feeling of being", "Moran, Introduction to Phenomenology", "Oxford Handbook of Phenomenological Psychopathology", "Fanon, Black Skin, White Masks", "Cohn, Existential Thought and Therapeutic Practice"] },
         { id: "rm6", type: "text", prompt: "My reading plan, and where I'll find each item (library, interlibrary loan, PsycNet):" }] }
   ],
-  related: ["f-existential", "f-logotherapy", "f-exist-freedom", "f-lebenswelt"],
+  related: ["f-existential", "f-exist-freedom", "f-lebenswelt"],
   sources: [
     { cite: "Sass, L. (2022). Existential, Phenomenological, & Humanistic Psychotherapy [EPHum]: Syllabus, Spring 2022. Graduate School of Applied and Professional Psychology, Rutgers University.", find: "Your printed copy; course materials are on Rutgers' Canvas, not public." },
     COOPER,
@@ -413,7 +413,7 @@ window.LIB.push(
         { id: "se5", type: "text", prompt: "Something about me this label leaves out:" }] },
     { h: "A starter shelf",
       body: `<p>The programme's five suggested places to begin:</p><ul>
-<li>Frankl, V. <i>Man's Search for Meaning</i>. Various editions. (See the <a href="#r-f-logotherapy">logotherapy sheet</a>.)</li>
+<li>Frankl, V. <i>Man's Search for Meaning</i>. Various editions.</li>
 <li>May, R. (1983). <i>The Discovery of Being: Writings in Existential Psychology</i>. Norton.</li>
 <li>Rogers, C. (1961). <i>On Becoming a Person: A Therapist's View of Psychotherapy</i>. Various editions.</li>
 <li>Yalom, I. (1980). <i>Existential Psychotherapy</i>. Basic Books.</li>
@@ -432,7 +432,7 @@ window.LIB.push(
 <p>For course-by-course readings, see the <a href="#r-f-reading-map">Rutgers reading map</a>.</p>`,
       qs: [{ id: "se6", type: "checks", prompt: "Books I'd like to read:", options: ["Frankl, Man's Search for Meaning", "May, The Discovery of Being", "Rogers, On Becoming a Person", "Yalom, Existential Psychotherapy", "Yalom, The Gift of Therapy", "Barrett, Irrational Man", "Kopp, If You Meet the Buddha on the Road", "Buber, I and Thou", "Moran, Introduction to Phenomenology", "Davidson, Living Outside Mental Illness", "Lewis, A Grief Observed", "Mayeroff, On Caring", "Camus, The Plague", "Tolstoy, The Death of Ivan Ilyich"] }] }
   ],
-  related: ["f-reading-map", "f-existential", "f-logotherapy", "f-lebenswelt"],
+  related: ["f-reading-map", "f-existential", "f-lebenswelt"],
   sources: [
     { cite: "Seattle University, Department of Psychology. Existential-Phenomenological Psychology; Suggested Reading List [Web pages].", find: "seattleu.edu (search the programme name)." },
     { cite: "Yalom, I. D. (1980). Existential Psychotherapy. Basic Books.", find: "Libraries and bookshops." },
@@ -443,12 +443,8 @@ window.LIB.push(
 );
 
 /* Cross-links from earlier entries. */
-for (const [id, add] of [["f-logotherapy", ["f-existential", "f-reading-map"]], ["f-values-ethics", ["f-tombstone", "f-exist-ethics"]], ["a-values", ["f-tombstone"]], ["f-paradox", ["f-exist-freedom"]], ["f-tragic-optimism", ["f-tombstone", "f-existential"]], ["f-reading-map", ["f-seattle"]], ["f-existential", ["f-seattle"]]]) {
+for (const [id, add] of [["f-reading-map", ["f-seattle"]], ["f-existential", ["f-seattle"]]]) {
   const r = window.LIB.find(x => x.id === id);
   if (r) r.related = [...new Set([...(r.related || []), ...add])];
 }
-/* The Vos et al. citation is now confirmed by the Rutgers syllabus. */
-const lt = window.LIB.find(x => x.id === "f-logotherapy");
-const vs = lt && lt.sources.find(s => /^Vos/.test(s.cite));
-if (vs) vs.find = "APA PsycNet. (Citation confirmed by the Rutgers EPHum syllabus, which dates it 2014, the year it appeared online; the summary of findings is from memory.)";
 }

@@ -29,8 +29,7 @@ window.LIB.push(
       body: `<p>The handout's informal definition: treating yourself the way you'd treat a close friend who was struggling. Formally (Neff, 2003b) there are three components, each set against its opposite:</p><ul>
 <li><b>Self-kindness vs. self-judgment</b>: care and understanding instead of harsh judgment, with a wish to ease suffering.</li>
 <li><b>Common humanity vs. isolation</b>: seeing your experience as part of the larger human one, not as abnormal; life is imperfect, and so are we.</li>
-<li><b>Mindfulness vs. over-identification</b>: being with painful feelings as they are, without suppressing them or running away with them.</li></ul>
-<p>For a slower introduction, see <a href="#r-c-neff-lecture">Neff's three components</a>.</p>`,
+<li><b>Mindfulness vs. over-identification</b>: being with painful feelings as they are, without suppressing them or running away with them.</li></ul>`,
       qs: [{ id: "s1", type: "grid", prompt: "Match each opposite to the component it's set against:", explain: "Each component has a \"near opposite\" that it replaces.",
           rows: ["Self-judgment", "Isolation", "Over-identification"], cols: ["Self-kindness", "Common humanity", "Mindfulness"], answers: [0, 1, 2] }] },
     { h: "Yin and yang",
@@ -40,7 +39,7 @@ window.LIB.push(
 <tr><td>Yang (protect)</td><td>Fierce: boundaries</td><td>Empowered: strength in numbers</td><td>Clarity: seeing and speaking the truth</td></tr>
 <tr><td>Yang (provide)</td><td>Fulfilling: meeting our needs</td><td>Balanced: giving to self and others</td><td>Authenticity: knowing our real needs</td></tr>
 <tr><td>Yang (motivate)</td><td>Encouraging: growth</td><td>Wise: learning from mistakes</td><td>Vision: seeing what needs to change</td></tr></tbody></table>
-<p>The handout describes yin as \"yielding, passive, soft, feminine\" and yang as \"forceful, active, hard, masculine\", the traditional associations. Neff's point is that everyone needs both. For her argument about gender, and what the data show, see <a href="#r-c-fierce">fierce and tender</a>.</p>`,
+<p>The handout describes yin as \"yielding, passive, soft, feminine\" and yang as \"forceful, active, hard, masculine\", the traditional associations. Neff's point is that everyone needs both.</p>`,
       qs: [{ id: "s2", type: "grid", prompt: "Which purpose does each action serve?", explain: "Protect is about safety and boundaries, provide about needs, motivate about change and growth.",
           rows: ["Saying no to an unfair extra shift", "Booking a weekend to rest after months of caregiving", "Encouraging yourself to try the job application again", "Sitting with your grief without trying to fix it"],
           cols: ["Be with (yin)", "Protect", "Provide", "Motivate"], answers: [1, 2, 3, 0] }] },
@@ -81,7 +80,7 @@ window.LIB.push(
 <li>The resource page lists two titles as \"forthcoming\" in 2019. <i>Teaching the Mindful Self-Compassion Program</i> came out in 2019; the \"Yin and Yang\" audio training's material grew into Neff's 2021 book <i>Fierce Self-Compassion</i>.</li></ul>`,
       qs: [{ id: "s9", type: "text", prompt: "One study from the reference list I'd like to read, and why:" }] }
   ],
-  related: ["c-fierce", "c-neff-lecture", "c-yang-breaks", "c-macbeth"],
+  related: ["c-yang-breaks", "c-soften", "c-yin-yang-breath", "c-friend"],
   sources: [NEFFsrc,
     { cite: "Neff, K. D. (2003a). Development and validation of a scale to measure self-compassion. Self and Identity, 2, 223–250.", find: "self-compassion.org (Research)." },
     { cite: "Neff, K. D. (2003b). Self-compassion: An alternative conceptualization of a healthy attitude toward oneself. Self and Identity, 2, 85–102.", find: "self-compassion.org (Research)." },
@@ -110,7 +109,7 @@ window.LIB.push(
   adapted: { ...NEFF, note: "The Fierce, Providing and Motivating Self-Compassion Breaks (handout pp. 7, 13, 14). The soothing version is the existing self-compassion break." },
   sections: [
     { h: "How these breaks work",
-      body: `${SAFE}<p>The <a href="#r-c-break">self-compassion break</a> soothes. These three use the same structure (a mindfulness phrase, a common-humanity phrase, a kindness phrase and a gesture) for the fierce, yang side. Do one at a time. If you can't find words, imagine someone you care about in the same spot: what would you say to them? Then say it to yourself.</p>`,
+      body: `${SAFE}<p>The handout's Soothing Self-Compassion Break (p. 6) is the tender, yin version: a hand over the heart and phrases such as "This hurts", "We all struggle in our lives" and "May I accept myself as I am". These three use the same structure (a mindfulness phrase, a common-humanity phrase, a kindness phrase and a gesture) for the fierce, yang side. Do one at a time. If you can't find words, imagine someone you care about in the same spot: what would you say to them? Then say it to yourself.</p>`,
       qs: [{ id: "y0", type: "choice", prompt: "Which break fits what I'm facing today?", options: ["Protect: I need to stand up for myself", "Provide: my needs aren't being met", "Motivate: I want to change a habit"] }] },
     { h: "Protect (the fierce break)",
       body: `<p>Think of a situation where you need to protect yourself, draw a boundary or stand up for yourself: being taken advantage of, treated unfairly, or something unjust you want to stop. Notice the emotions (fear, anger, frustration?) and where you feel them in your body. Then, slowly and with conviction:</p><ol>
@@ -144,7 +143,7 @@ window.LIB.push(
       body: `<p>Notice which phrases felt true and which felt forced. Keep the ones that work and drop the rest.</p>`,
       qs: [{ id: "y13", type: "log", prompt: "Practice log", fields: [{ k: "d", label: "Date", type: "date" }, { k: "b", label: "Which break", type: "choice", options: ["Soothe", "Protect", "Provide", "Motivate"] }, { k: "p", label: "Phrase that worked", type: "text" }, { k: "n", label: "Notes", type: "textarea" }] }] }
   ],
-  related: ["c-break", "c-fierce", "c-anger", "c-needs", "c-motivate"],
+  related: ["c-anger", "c-needs", "c-motivate"],
   sources: [{ ...NEFFsrc, cite: NEFFsrc.cite + " Fierce, Providing and Motivating Self-Compassion Breaks (pp. 7, 13, 14). Original of this exercise." }, FIERCE21, MSCW],
   similar: [SITE, { name: "Fierce Self-Compassion Break audio (Neff)", where: "self-compassion.org, guided practices" }]
 },
@@ -174,9 +173,9 @@ window.LIB.push(
         { id: "yb2", type: "choice", prompt: "Which part felt most useful?", options: ["Breathing in yin", "Breath of fire", "Breathing out yang", "Both together"] },
         { id: "yb3", type: "text", prompt: "What I noticed:" }] }
   ],
-  related: ["e-breathing", "c-fierce", "c-yang-breaks", "c-soften"],
+  related: ["c-yang-breaks", "c-soften"],
   sources: [{ ...NEFFsrc, cite: NEFFsrc.cite + " Breathing Yin and Yang (p. 8). Original of this exercise." }, FIERCE21],
-  similar: [SITE, { name: "Slow breathing and cyclic sighing, with a pacer", where: "This library: e-breathing" }]
+  similar: [SITE, { name: "Square (box) breathing, with a pacer", where: "This library: e-square" }]
 },
 
 /* ---------- Self-care: soften, soothe, allow ---------- */
@@ -205,7 +204,7 @@ window.LIB.push(
         { id: "sa7", type: "scale", prompt: "Intensity now:", min: 0, max: 10, lo: "Barely", hi: "Very strong" },
         { id: "sa8", type: "text", prompt: "What I noticed (it's fine if nothing changed; the aim is to hold it, not remove it):" }] }
   ],
-  related: ["c-break", "c-yin-yang-breath", "b-observe", "b-urge-surfing"],
+  related: ["c-yin-yang-breath", "b-observe", "b-urge-surfing"],
   sources: [{ ...NEFFsrc, cite: NEFFsrc.cite + " Soften-Soothe-Allow (pp. 9–10). Original of this exercise." }, MSCW,
     { cite: "Lieberman, M. D., et al. (2007). Putting feelings into words: Affect labeling disrupts amygdala activity in response to affective stimuli. Psychological Science, 18(5), 421–428.", find: "SAGE Journals. (Background on naming emotions; cited from memory.)" }],
   similar: [SITE, CMSC]
@@ -238,7 +237,7 @@ window.LIB.push(
         { id: "an8", type: "number", prompt: "Anger now (0–10):", min: 0, max: 10 },
         { id: "an9", type: "text", prompt: "Is there an action (a boundary, a conversation) this points to? See the protect break." }] }
   ],
-  related: ["c-yang-breaks", "c-soften", "b-stop", "c-fierce"],
+  related: ["c-yang-breaks", "c-soften", "b-stop"],
   sources: [{ ...NEFFsrc, cite: NEFFsrc.cite + " Working with Anger (pp. 11–12). Original of this exercise." }, FIERCE21],
   similar: [SITE, { name: "DBT emotion regulation: checking the facts and opposite action for anger", where: "Linehan (2015), DBT Skills Training Handouts and Worksheets" }]
 },
@@ -272,7 +271,7 @@ window.LIB.push(
       qs: [{ id: "nd7", type: "text", prompt: "What I need to accept for now:" },
         { id: "nd8", type: "text", prompt: "Small, creative ways I'll keep this value alive:" }] }
   ],
-  related: ["a-values", "c-yang-breaks", "a-action-plan", "c-motivate"],
+  related: ["c-yang-breaks", "a-action-plan", "c-motivate"],
   sources: [{ ...NEFFsrc, cite: NEFFsrc.cite + " Giving Ourselves What We Need (pp. 15–16). Original of this exercise." }, MSCW, FIERCE21],
   similar: [SITE, { name: "ACT values exercises (e.g. the Valued Living Questionnaire)", where: "Harris, R. (2019). ACT Made Simple (2nd ed.); actmindfully.com.au" }]
 },
@@ -374,7 +373,7 @@ window.LIB.push(
       qs: [{ id: "tp2", type: "checks", prompt: "Skills I can use:", options: ["Cold water or ice pack", "Intense exercise", "Paced breathing", "Muscle relaxation"] },
         { id: "tp3", type: "log", prompt: "TIPP log", fields: [{ k: "d", label: "Date", type: "date" }, { k: "s", label: "Skill used", type: "choice", options: ["Temperature", "Intense exercise", "Paced breathing", "Muscle relaxation"] }, { k: "b", label: "Distress before (0–10)", type: "number" }, { k: "a", label: "Distress after (0–10)", type: "number" }, { k: "n", label: "Notes", type: "textarea" }] }] }
   ],
-  related: ["b-stop", "e-breathing", "e-move", "c-wise-mind"],
+  related: ["b-stop", "c-wise-mind"],
   sources: [{ cite: "Counseling and Psychological Services (n.d.). Crisis Survival Skills: TIPP Skills for Managing Extreme Emotions (handout), adapted from Linehan (2015). Original of this exercise.", find: "Printed handout." }, LINEHAN,
     { cite: "Godek, D., & Freeman, A. M. (2023). Physiology, diving reflex. In StatPearls. StatPearls Publishing.", find: "NCBI Bookshelf (ncbi.nlm.nih.gov/books). (Cited from memory.)" },
     { cite: "Zaccaro, A., et al. (2018). How breath-control can change your life: A systematic review on psycho-physiological correlates of slow breathing. Frontiers in Human Neuroscience, 12, 353.", find: "Open access at frontiersin.org." }],
@@ -384,10 +383,6 @@ window.LIB.push(
 
 /* Point existing entries at the new material. */
 for (const [id, add, src] of [
-  ["c-break", ["c-yang-breaks", "c-soften"], { ...NEFFsrc, cite: NEFFsrc.cite + " Soothing Self-Compassion Break (p. 6): the same practice, with a hand over the heart and alternative phrases such as \"This hurts\", \"We all struggle in our lives\" and \"May I accept myself as I am\"." }],
-  ["c-fierce", ["c-sc-science", "c-yang-breaks", "c-yin-yang-breath"], NEFFsrc],
-  ["c-neff-lecture", ["c-sc-science"]],
-  ["e-breathing", ["e-tipp"]],
   ["c-wise-mind", ["b-stop", "e-tipp"]]]) {
   const r = window.LIB.find(x => x.id === id);
   if (!r) continue;

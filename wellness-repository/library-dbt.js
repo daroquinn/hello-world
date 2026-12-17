@@ -36,10 +36,10 @@ window.LIB.push(
       qs: [{ id: "pace", type: "pacer", prompt: "Breathing pacer" },
         { id: "sq2", type: "scale", prompt: "How calm do I feel now?", min: 0, max: 10, lo: "Not at all", hi: "Very" }] }
   ],
-  related: ["e-breathing", "e-tipp", "c-yin-yang-breath", "e-crisis-kit"],
+  related: ["e-tipp", "c-yin-yang-breath", "e-crisis-kit"],
   sources: [capsSrc("Square Breathing"),
     { cite: "Balban, M. Y., Neri, E., Kogon, M. M., et al. (2023). Brief structured respiration practices enhance mood and reduce physiological arousal. Cell Reports Medicine, 4(1), 100895.", find: "Open access at cell.com/cell-reports-medicine." }],
-  similar: [{ name: "Slow breathing and cyclic sighing", where: "This library: e-breathing" }, { name: "Breathing exercises for stress", where: "NHS: nhs.uk, \"breathing exercises for stress\"" }]
+  similar: [{ name: "Breathing exercises for stress", where: "NHS: nhs.uk, \"breathing exercises for stress\"" }]
 },
 
 /* ---------- Self-soothe with six senses ---------- */
@@ -105,7 +105,7 @@ window.LIB.push(
       qs: [{ id: "ac7", type: "checks", prompt: "Sensation ideas:", options: ["Squeeze a rubber ball hard", "Very loud music (safely)", "Hold ice in my hand or mouth", "Go out in rain or snow", "A hot or cold shower"] },
         { id: "ac8", type: "text", prompt: "My top three ACCEPTS skills, and when I'll use them:" }] }
   ],
-  related: ["e-crisis-kit", "e-self-soothe", "b-stop", "b-worry-time"],
+  related: ["e-crisis-kit", "e-self-soothe", "b-stop"],
   sources: [capsSrc("Distraction (Wise Mind ACCEPTS)"), LINEHAN],
   similar: [DBTSH, MWB]
 },
@@ -141,7 +141,7 @@ window.LIB.push(
       body: `<dl><dt>PL: Treat physical illness</dt><dd>Look after your body, see a doctor when needed, take prescribed medication.</dd>
 <dt>E: Balance eating</dt><dd>Eat enough, regularly and mindfully through the day, with a wide variety and plenty of nutrient-dense food. See <a href="#r-e-food-mood">food and mood</a>.</dd>
 <dt>A: Avoid mood-altering substances</dt><dd>The handout says avoid <i>or moderate</i>. For a harm-reduction approach, see <a href="#r-d-hr-plan">the harm-reduction plan</a>. The handout points students to their campus wellness service.</dd>
-<dt>S: Balance sleep</dt><dd>Aim for 7–9 hours, or whatever amount leaves you feeling good, on a consistent schedule, especially if sleep is difficult. See <a href="#r-e-sleep-tips">sleep tips</a>.</dd>
+<dt>S: Balance sleep</dt><dd>Aim for 7–9 hours, or whatever amount leaves you feeling good, on a consistent schedule, especially if sleep is difficult. See the <a href="#r-e-sleep-audit">sleep self-audit</a>.</dd>
 <dt>E: Get exercise</dt><dd>Some exercise every day, building up to 20 minutes. (For comparison, US guidelines suggest at least 150 minutes a week of moderate activity for adults, roughly 20 minutes a day.)</dd></dl>
 <p>DBT's idea is that when your body is run down, emotions hit harder. The individual links (sleep loss and mood, exercise and depression) have good evidence; PLEASE packages them as a checklist.</p>`,
       qs: [{ id: "pl1", type: "grid", prompt: "Which letter does each fit?", explain: "PL physical illness, E eating, A substances, S sleep, E exercise.",
@@ -152,7 +152,7 @@ window.LIB.push(
       qs: [{ id: "pl2", type: "log", prompt: "PLEASE check-in", fields: [{ k: "d", label: "Date", type: "date" }, { k: "p", label: "Physical health looked after?", type: "choice", options: ["Yes", "Partly", "No", "N/A"] }, { k: "e", label: "Ate enough, regularly?", type: "choice", options: ["Yes", "Partly", "No"] }, { k: "a", label: "Substances", type: "text" }, { k: "s", label: "Hours slept", type: "number" }, { k: "x", label: "Minutes of exercise", type: "number" }, { k: "m", label: "Mood (0–10)", type: "number" }] },
         { id: "pl3", type: "text", prompt: "The basic that slips most for me, and one small fix:" }] }
   ],
-  related: ["e-sleep-tips", "e-food-mood", "e-move", "d-hr-plan"],
+  related: ["e-food-mood", "d-hr-plan"],
   sources: [capsSrc("Emotional Regulation: Taking Care of Your Mind By Taking Care of Your Body"), LINEHAN,
     { cite: "U.S. Department of Health and Human Services (2018). Physical Activity Guidelines for Americans (2nd ed.).", find: "health.gov/our-work/nutrition-physical-activity/physical-activity-guidelines" }],
   similar: [DBTSH, MWB]
@@ -179,7 +179,7 @@ window.LIB.push(
       qs: [{ id: "fm2", type: "log", prompt: "Food–mood log", fields: [{ k: "d", label: "Date", type: "date" }, { k: "t", label: "Time", type: "text" }, { k: "h", label: "Hunger before (0–10)", type: "number" }, { k: "f", label: "What I ate or drank", type: "textarea" }, { k: "m", label: "Mood and energy 1–2 hours later", type: "text" }] },
         { id: "fm3", type: "text", prompt: "Patterns I noticed, and one small change to try:" }] }
   ],
-  related: ["e-please", "e-sleep-tips", "e-move"],
+  related: ["e-please", "e-pleasant"],
   sources: [capsSrc("FOOD and Your MOOD"),
     { cite: "Jacka, F. N., et al. (2017). A randomised controlled trial of dietary improvement for adults with major depression (the 'SMILES' trial). BMC Medicine, 15, 23.", find: "Open access at bmcmedicine.biomedcentral.com. (Cited from memory.)" }],
   similar: [{ name: "Intuitive eating and gentle nutrition resources", where: "intuitiveeating.org" }, { name: "Eating disorder support", where: "ANAD helpline: anad.org; NEDA resources: nationaleatingdisorders.org" }]
@@ -200,17 +200,16 @@ window.LIB.push(
     { h: "What the evidence says",
       body: `<ul>
 <li><b>Strongest: tips 1 and 10.</b> A fixed wake time and stimulus control are core parts of CBT-I, the first-line treatment for insomnia. Current CBT-I guidance says to get up after about <b>20 minutes</b> (judged without clock-watching), a bit sooner than the handout's 30.</li>
-<li><b>Tip 12</b> echoes the cognitive part of CBT-I: worrying about sleep keeps you awake. See <a href="#r-b-worry-time">worry postponement</a>.</li>
+<li><b>Tip 12</b> echoes the cognitive part of CBT-I: worrying about sleep keeps you awake.</li>
 <li><b>Tip 4:</b> 400 mg of caffeine even 6 hours before bed cut sleep by over an hour (Drake et al., 2013), so the 8-hour cutoff is reasonable.</li>
 <li><b>Tip 11:</b> a meta-analysis found a warm bath or shower about <b>1–2 hours before bed</b> helped people fall asleep faster (Haghayegh et al., 2019); right before bed may be less helpful. (From memory.)</li>
 <li><b>Tip 8:</b> many sleep services suggest naps of 20–30 minutes, and none at all if you have insomnia; an hour is generous.</li>
 <li><b>Tips 2, 3, 5, 6, 7:</b> sensible general sleep hygiene, which on its own has small effects for people with real insomnia (Irish et al., 2015).</li>
-<li><b>Tip 9:</b> sound advice; also don't stop a prescribed sleep medication suddenly without medical advice.</li></ul>
-<p>More detail is in <a href="#r-e-sleep-tips">sleep tips, graded by evidence</a>.</p>`,
+<li><b>Tip 9:</b> sound advice; also don't stop a prescribed sleep medication suddenly without medical advice.</li></ul>`,
       qs: [{ id: "sl2", type: "mc", prompt: "Which two tips are core parts of CBT-I?", options: ["Cool room and herbal tea", "Fixed schedule and using the bed only for sleep", "Hot bath and no spicy food"], answer: 1, explain: "Regular wake time and stimulus control are the behavioural core of CBT-I." },
         { id: "sl3", type: "text", prompt: "The one or two tips I'll focus on for the next two weeks:" }] }
   ],
-  related: ["e-sleep-tips", "e-diary", "e-irish", "b-worry-time"],
+  related: ["e-please", "e-self-soothe"],
   sources: [capsSrc("Best Ways to Get Rest: 12 Tips for Better Sleep"),
     { cite: "Drake, C., Roehrs, T., Shambroom, J., & Roth, T. (2013). Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed. Journal of Clinical Sleep Medicine, 9(11), 1195–1200.", find: "Open access at jcsm.aasm.org." },
     { cite: "Haghayegh, S., Khoshnevis, S., Smolensky, M. H., Diller, K. R., & Castriotta, R. J. (2019). Before-bedtime passive body heating by warm shower or bath to improve sleep: A systematic review and meta-analysis. Sleep Medicine Reviews, 46, 124–135.", find: "ScienceDirect; PubMed. (Cited from memory.)" },
@@ -243,7 +242,7 @@ window.LIB.push(
       body: `<p>Pick one small thing a day. Plan it like an appointment. Afterwards, notice any enjoyment, even slight; low mood tends to discount it.</p>`,
       qs: [{ id: "pe9", type: "log", prompt: "Pleasant events log", fields: [{ k: "d", label: "Date", type: "date" }, { k: "a", label: "Activity", type: "text" }, { k: "b", label: "Mood before (0–10)", type: "number" }, { k: "e", label: "Enjoyment (0–10)", type: "number" }, { k: "n", label: "Notes", type: "textarea" }] }] }
   ],
-  related: ["e-please", "b-accepts", "a-values", "c-needs"],
+  related: ["e-please", "b-accepts", "c-needs"],
   sources: [capsSrc("Emotional Regulation: Pleasant Events List", "reproduced from Rathus & Miller (2015)"), RATHUS, LINEHAN,
     { cite: "Ekers, D., et al. (2014). Behavioural activation for depression: An update of meta-analysis of effectiveness and sub group analysis. PLoS ONE, 9(6), e100100.", find: "Open access at journals.plos.org. (Cited from memory.)" }],
   similar: [{ name: "Behavioural activation self-help (\"Back from the Bluez\")", where: "Centre for Clinical Interventions: cci.health.wa.gov.au" }, DBTSH]
@@ -284,7 +283,7 @@ window.LIB.push(
 <p>For fear, this is close to <b>exposure</b>, one of the best-supported treatments for anxiety. DBT adds that you should act opposite <i>all the way</i>: posture, face and thoughts too, not just behaviour. For strong phobias or trauma, gradual exposure with a therapist is safer.</p>`,
       qs: [{ id: "oa5", type: "log", prompt: "Opposite action practice", fields: [{ k: "s", label: "Situation / trigger", type: "text" }, { k: "t", label: "Thoughts / appraisals", type: "textarea" }, { k: "e", label: "Emotions", type: "text" }, { k: "u", label: "Action urges", type: "text" }, { k: "c", label: "Consequences (short and long-term)", type: "textarea" }, { k: "o", label: "Opposite actions", type: "textarea" }] }] }
   ],
-  related: ["b-distortions", "b-thought-record", "b-stop", "c-anger"],
+  related: ["b-distortions", "b-stop", "c-anger"],
   sources: [capsSrc("Opposite Action; Opposite Action Practice Sheet; Identifying and Evaluating Automatic Appraisals"), LINEHAN,
     { cite: "Rizvi, S. L., & Linehan, M. M. (2005). The treatment of maladaptive shame in borderline personality disorder: A pilot study of \"opposite action\". Cognitive and Behavioral Practice, 12(4), 437–447.", find: "ScienceDirect. (Cited from memory.)" }],
   similar: [DBTSH, MWB, { name: "Exposure for anxiety, self-help modules", where: "Centre for Clinical Interventions: cci.health.wa.gov.au" }]
@@ -302,12 +301,12 @@ window.LIB.push(
 <li>Recognise and name that you're hurting.</li>
 <li>Remind yourself the feeling is a shared human experience.</li>
 <li>Choose to do something caring or soothing for yourself.</li></ol>
-<p>These map onto Neff's mindfulness, common humanity and self-kindness (see <a href="#r-c-neff-lecture">the three components</a>).</p>`,
+<p>These map onto Neff's mindfulness, common humanity and self-kindness (see <a href="#r-c-sc-science">the science of self-compassion</a>).</p>`,
       qs: [{ id: "ap1", type: "text", prompt: "At least one thing that would help to say to myself next time I'm in emotional pain:" },
         { id: "ap2", type: "text", prompt: "At least one caring action I can take:" },
         { id: "ap3", type: "text", prompt: "Where I'll keep this so I see it (the handout says to practise at least once in the next day):" }] }
   ],
-  related: ["c-break", "c-friend", "e-self-soothe", "c-neff-lecture"],
+  related: ["c-friend", "e-self-soothe"],
   sources: [{ cite: "Counseling & Psych Services, Campus Health, University of Arizona (n.d.). Self-Compassion Action Plan (handout). Original of this exercise.", find: "caps.arizona.edu (as printed; not checked)." }],
   similar: [{ name: "University of Arizona CAPS on-demand tools", where: "caps.arizona.edu/on-demand (as printed)" }, { name: "Self-compassion exercises", where: "self-compassion.org" }]
 },
@@ -331,20 +330,22 @@ window.LIB.push(
         { id: "fr4", type: "text", prompt: "How things might change if I responded to myself the way I respond to a close friend:" },
         { id: "fr5", type: "text", prompt: "Optional: what came up when I talked this over with someone I trust:" }] }
   ],
-  related: ["c-neff-lecture", "c-break", "c-action-plan", "c-letter"],
+  related: ["c-action-plan", "c-letter"],
   sources: [{ cite: "Longhorn Wellness Center, The University of Texas at Austin (n.d.). Self-Compassion: How You Treat a Friend (handout). Original of this exercise.", find: "Printed handout." },
     { cite: "Neff, K. (n.d.). Exercise 1: How would you treat a friend?", find: "self-compassion.org/exercise-1-treat-friend/ (as printed on the handout)." }],
   similar: [{ name: "Self-compassion exercises 1–8 (Neff)", where: "self-compassion.org" }]
 }
 );
 
-/* Add the letter handout's prompts to the existing compassionate-letter exercise. */
-const letter = window.LIB.find(r => r.id === "c-letter");
-if (letter) {
-  const at = letter.sections.findIndex(s => s.h === "Read it later");
-  letter.sections.splice(at < 0 ? letter.sections.length : at, 0, {
-    h: "Prompts for the letter",
-    body: `<p>A printed version of this exercise (\"Exercise 4: Self-Compassionate Letter\", source unknown) adds that the letter should offer <b>support, not advice</b>: no shoulds or shouldn'ts. Things the kind person might write:</p><ul>
+/* Self-compassionate letter: from the printed "Exercise 4" handout (kept the id c-letter so saved answers still match). */
+window.LIB.push({
+  id: "c-letter", theme: "C", cat: "worksheet", level: 1, ev: "practice", mins: 20, format: "Diary prompts",
+  title: "A self-compassionate letter",
+  summary: "Write yourself a letter about something you judge yourself for, in the voice of a kind friend: support, not advice.",
+  adapted: { title: "Exercise 4: Self-Compassionate Letter", by: "Unidentified workbook (printed handout, p. 18)", year: "", where: "the printed handout; a similar exercise is Neff's Exercise 3 at self-compassion.org", note: "Condensed and paraphrased." },
+  sections: [
+    { h: "What to put in the letter",
+      body: `<p>The handout's letter should offer <b>support, not advice</b>: no shoulds or shouldn'ts. Things the kind person might write:</p><ul>
 <li>Understanding of your suffering, your struggle, your efforts to change, and the pain of judging yourself harshly.</li>
 <li>Understanding of the factors beyond your control that led you here.</li>
 <li>A reminder that you're only human, and that everyone has strengths and weaknesses.</li>
@@ -352,12 +353,13 @@ if (letter) {
 <li>A nudge back toward what is actually helpful to you.</li>
 <li>Words of kindness to keep in mind as you face your difficulties.</li></ul>
 <p>If the words won't come, that's okay; it takes time. Try what you'd say to a dear friend with the same issue. The intention to be kinder is what matters; habits follow.</p>`,
-    qs: [{ id: "c5", type: "checks", prompt: "Which of these did my letter include?", options: ["Understanding of my struggle", "Factors beyond my control", "Common humanity", "Unconditional acceptance", "Refocusing on what helps", "Words to keep in mind"] }]
-  });
-  letter.related = [...new Set([...(letter.related || []), "c-friend", "c-motivate"])];
-  letter.sources = [...(letter.sources || []), { cite: "Exercise 4: Self-Compassionate Letter (printed handout, p. 18 of an unidentified workbook).", find: "Printed handout; similar to Neff's Exercise 3 at self-compassion.org." }];
-}
-for (const [id, add] of [["e-sleep-tips", ["e-sleep-audit"]], ["e-tipp", ["e-crisis-kit", "e-square"]], ["b-stop", ["b-accepts", "b-opposite"]], ["e-breathing", ["e-square"]], ["c-break", ["c-action-plan", "c-friend"]]]) {
+      qs: [{ id: "c6", type: "text", prompt: "My letter:" }, ...[{ id: "c5", type: "checks", prompt: "Which of these did my letter include?", options: ["Understanding of my struggle", "Factors beyond my control", "Common humanity", "Unconditional acceptance", "Refocusing on what helps", "Words to keep in mind"] }]] }
+  ],
+  related: ["c-friend", "c-motivate", "c-action-plan", "c-soften"],
+  sources: [{ cite: "Exercise 4: Self-Compassionate Letter (printed handout, p. 18 of an unidentified workbook).", find: "Printed handout; similar to Neff's Exercise 3 at self-compassion.org." }],
+  similar: [{ name: "Exercise 3: Exploring self-compassion through writing (Neff)", where: "self-compassion.org" }]
+});
+for (const [id, add] of [["e-tipp", ["e-crisis-kit", "e-square"]], ["b-stop", ["b-accepts", "b-opposite"]]]) {
   const r = window.LIB.find(x => x.id === id);
   if (r) r.related = [...new Set([...(r.related || []), ...add])];
 }
