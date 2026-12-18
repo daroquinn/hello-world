@@ -51,18 +51,19 @@ window.LIB.push(
 <p>Why it was needed: the authors surveyed six educational psychology textbooks and found that, apart from imagery mnemonics, none of the techniques was covered by all six, and coverage was usually thin (p. 46).</p>`,
       qs: [{ id: "dm1", type: "mc", prompt: "What made a technique eligible for the review?", options: ["It needed special software", "Students could use it alone, and enough evidence existed to judge it", "Teachers had to prepare the materials"], answer: 1 }] },
     { h: "The map",
-      body: `<dl class="defs">
-<dt>1. Elaborative interrogation, pp. 8–11</dt><dd>Moderate. See <a href="#r-b-dun-moderate">the moderate techniques</a> and <a href="#r-b-dun-why">why and how prompts</a>.</dd>
-<dt>2. Self-explanation, pp. 11–14</dt><dd>Moderate. Same two resources.</dd>
-<dt>3. Summarisation, pp. 14–18</dt><dd>Low. See <a href="#r-b-dun-low">the low-utility five</a>.</dd>
-<dt>4. Highlighting and underlining, pp. 18–21</dt><dd>Low.</dd>
-<dt>5. Keyword mnemonic, pp. 21–24</dt><dd>Low.</dd>
-<dt>6. Imagery for text learning, pp. 24–26</dt><dd>Low.</dd>
-<dt>7. Rereading, pp. 26–29</dt><dd>Low.</dd>
-<dt>8. Practice testing, pp. 29–35</dt><dd>High. See <a href="#r-b-dun-high">the two high-utility techniques</a> and the <a href="#r-b-dun-retrieval">self-testing session</a>.</dd>
-<dt>9. Distributed practice, pp. 35–40</dt><dd>High. See the <a href="#r-b-dun-spacing">spacing planner</a>.</dd>
-<dt>10. Interleaved practice, pp. 40–44</dt><dd>Moderate. See the <a href="#r-b-dun-interleave">interleaving planner</a>.</dd>
-<dt>Closing remarks, pp. 44–47</dt><dd>Table 4, research gaps and advice for students and teachers (below).</dd></dl>`,
+      body: `<p class="small">Each link goes straight to the part of this app that covers it. Page numbers are the journal's; the original is at <a href="https://doi.org/10.1177/1529100612453266" target="_blank" rel="noopener">doi.org/10.1177/1529100612453266</a>.</p>
+<dl class="defs">
+<dt>1. Elaborative interrogation, pp. 8–11</dt><dd>Moderate. See <a href="#r-b-dun-moderate~p0">the moderate techniques: elaborative interrogation</a> and <a href="#r-b-dun-why~p0">the "ask why" prompts</a>.</dd>
+<dt>2. Self-explanation, pp. 11–14</dt><dd>Moderate. See <a href="#r-b-dun-moderate~p1">the moderate techniques: self-explanation</a> and <a href="#r-b-dun-why~p1">the "explain it to yourself" prompts</a>.</dd>
+<dt>3. Summarisation, pp. 14–18</dt><dd>Low. See <a href="#r-b-dun-low~p0">the low-utility five: summarisation</a>.</dd>
+<dt>4. Highlighting and underlining, pp. 18–21</dt><dd>Low. See <a href="#r-b-dun-low~p1">highlighting and underlining</a>.</dd>
+<dt>5. Keyword mnemonic, pp. 21–24</dt><dd>Low. See <a href="#r-b-dun-low~p2">keyword mnemonic and imagery</a>.</dd>
+<dt>6. Imagery for text learning, pp. 24–26</dt><dd>Low. In <a href="#r-b-dun-low~p2">the same part</a>.</dd>
+<dt>7. Rereading, pp. 26–29</dt><dd>Low. See <a href="#r-b-dun-low~p3">rereading</a>.</dd>
+<dt>8. Practice testing, pp. 29–35</dt><dd>High. See <a href="#r-b-dun-high~p0">the evidence</a>, <a href="#r-b-dun-high~p1">why it works and how to do it well</a>, and the <a href="#r-b-dun-retrieval">self-testing session</a>.</dd>
+<dt>9. Distributed practice, pp. 35–40</dt><dd>High. See <a href="#r-b-dun-high~p2">the evidence</a>, <a href="#r-b-dun-high~p3">why we cram anyway</a>, and the <a href="#r-b-dun-spacing">spacing planner</a>.</dd>
+<dt>10. Interleaved practice, pp. 40–44</dt><dd>Moderate. See <a href="#r-b-dun-moderate~p2">the moderate techniques: interleaved practice</a> and the <a href="#r-b-dun-interleave">interleaving planner</a>.</dd>
+<dt>Closing remarks, pp. 44–47</dt><dd>In this guide: <a href="#r-b-dun-map~p2">Table 4, decoded</a> and <a href="#r-b-dun-map~p3">why students use weak strategies</a>.</dd></dl>`,
       qs: [{ id: "dm2", type: "checks", prompt: "Reviews I want to read in full:", options: ["Elaborative interrogation", "Self-explanation", "Summarisation", "Highlighting", "Keyword mnemonic", "Imagery", "Rereading", "Practice testing", "Distributed practice", "Interleaved practice", "Closing remarks"] }] },
     { h: "Table 4, decoded",
       body: `${RATED}<p>Each cell is scored <b>P</b> (positive: evidence shows it works), <b>N</b> (negative: largely ineffective), <b>Q</b> (qualified: works under some conditions or for some people) or <b>I</b> (insufficient evidence). "P-I" means positive on one dimension, not enough evidence on another, often durability over long delays (p. 44–45).</p>

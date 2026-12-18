@@ -184,7 +184,7 @@ function weekMix() {
 function renderProgress() {
   $("prg").innerHTML = Object.entries(THEMES).map(([k, t]) => {
     const rs = all().filter(r => r.theme === k), d = rs.filter(r => isDone(r.id)).length;
-    return `<div class="t${k}"><span class="tag">${k}</span><span><span class="small">${esc(t.name)}</span><span class="bar"><i style="width:${rs.length ? d / rs.length * 100 : 0}%"></i></span></span><span>${d}/${rs.length}</span></div>`;
+    return `<a class="t${k}" href="#theme-${k}"><span class="tag">${k}</span><span><span class="small">${esc(t.name)}</span><span class="bar"><i style="width:${rs.length ? d / rs.length * 100 : 0}%"></i></span></span><span>${d}/${rs.length}</span></a>`;
   }).join("");
 }
 function renderWeek() {
@@ -415,10 +415,17 @@ function card(r) {
     ${isDone(r.id) ? `<span class="ok">· Done</span>` : k ? `<span>· ${k}/${n} answered</span>` : ""}</span></a>`;
 }
 function renderLibrary() {
+  if ($("libtoc")) $("libtoc").innerHTML = `<h3>Contents</h3><ol>${Object.entries(THEMES).map(([k, t]) => {
+    const rs = all().filter(r => r.theme === k);
+    return `<li class="t${k}"><a class="tocth" href="#theme-${k}"><span class="tag">${k}</span>${esc(t.name)}</a><span class="toclv">${[1, 2, 3].map(l => {
+      const n = rs.filter(r => r.level === l).length, open = l === 1 || levelOpen(k, l);
+      return `<a href="#theme-${k}-l${l}">${open ? "" : `<span aria-hidden="true">🔒</span><span class="sr">locked: </span>`}${LEVELS[l]} <span class="muted">${n}</span></a>`;
+    }).join("")}</span></li>`;
+  }).join("")}</ol>`;
   $("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => {
     const rs = all().filter(r => r.theme === k);
     return `<div class="theme t${k}" id="theme-${k}"><header><span class="tag">${k}</span><h2 style="margin:0">${esc(t.name)}</h2><p class="muted">${esc(t.blurb)}</p></header>
-    <div class="lanes">${[1,2,3].map(l => `<div class="lane"><h3>${lvBars(l)} ${LEVELS[l]}</h3>${l > 1 && !levelOpen(k, l) ? `<p class="lanelock small"><span aria-hidden="true">🔒</span> Unlocks at ${UNLOCK[l]} points in this theme: ${themeScore(k).toLocaleString()} so far<span class="abar" aria-hidden="true"><i style="width:${Math.min(100, themeScore(k) / UNLOCK[l] * 100)}%"></i></span></p>` : ""}<div class="cards">${
+    <div class="lanes">${[1,2,3].map(l => `<div class="lane" id="theme-${k}-l${l}"><h3>${lvBars(l)} ${LEVELS[l]}</h3>${l > 1 && !levelOpen(k, l) ? `<p class="lanelock small"><span aria-hidden="true">🔒</span> Unlocks at ${UNLOCK[l]} points in this theme: ${themeScore(k).toLocaleString()} so far<span class="abar" aria-hidden="true"><i style="width:${Math.min(100, themeScore(k) / UNLOCK[l] * 100)}%"></i></span></p>` : ""}<div class="cards">${
       rs.filter(r => r.level === l).map(card).join("") || `<p class="small muted">Nothing here yet.</p>`}</div></div>`).join("")}</div></div>`;
   }).join("");
 }
@@ -702,7 +709,12 @@ function route(soft) {
   if (view !== "reader") { stopPace(false); openId = null; if ($("score")) $("score").hidden = true; }
   document.querySelectorAll("#home nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h));
   if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
-  else if (view === "reader") { const id = h.slice(2); if (soft && openId === id) patchReaderFields(); else renderReader(id); checkAch(false); }
+  else if (view === "reader") {
+    const [id, part] = h.slice(2).split("~");
+    if (soft && openId === id) patchReaderFields(); else renderReader(id);
+    checkAch(false);
+    if (!soft) { const el = part && /^p\d+$/.test(part) && $(part); if (el) requestAnimationFrame(() => el.scrollIntoView()); else scrollTo(0, 0); }
+  }
   else if (view === "journal") { renderJournal(); if (!soft) scrollTo(0, 0); }
   else if (!soft) scrollTo(0, 0);
 }
@@ -785,6 +797,8 @@ document.addEventListener("change", async e => {
   t.value = "";
 });
 addEventListener("hashchange", () => route(false));
+{ const nav = document.querySelector('#home nav');
+  if (nav) nav.insertAdjacentHTML("beforeend", Object.entries(THEMES).map(([k, t]) => `<a class="navth t${k}" href="#theme-${k}" title="${esc(t.name)}"><span class="tag" aria-hidden="true">${k}</span><span class="sr">Theme ${k}: ${esc(t.name)}</span></a>`).join("")); }
 addEventListener("claude:export", e => e.detail.setRows("#themes", all().map(r => ({
   Theme: THEMES[r.theme].name, Title: r.title, Category: CATS[r.cat], Level: LEVELS[r.level], Evidence: EVS[r.ev], Minutes: String(r.mins),
   Summary: r.summary, Done: isDone(r.id) ? "Yes" : "No", Sources: r.sources.map(s => s.cite + " (" + s.find + ")").join("; ")

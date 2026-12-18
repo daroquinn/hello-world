@@ -134,7 +134,8 @@ th{font-size:14px;color:var(--mute)}
 .ref td:first-child{font-weight:700}
 .part table{display:block;overflow-x:auto}
 .prg{display:grid;gap:8px;margin-top:22px;max-width:460px}
-.prg div{display:grid;grid-template-columns:28px minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:14px}
+.prg>a{color:inherit;text-decoration:none;border-radius:10px;padding:2px 4px;margin-inline:-4px}.prg>a:hover{background:color-mix(in srgb,var(--bandink) 10%,transparent)}
+.prg>a{display:grid;grid-template-columns:28px minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:14px}
 .prg .tag{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800}
 .prg .small{display:block}.prg .bar{display:block;margin-top:3px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--bandink) 18%,transparent);overflow:hidden}
 .prg .bar i{display:block;height:100%;background:var(--acc)}
@@ -276,6 +277,19 @@ mark.og-m{background:color-mix(in srgb,var(--hc) 22%,transparent);color:inherit;
 .achfold[open]>summary h2::before{transform:rotate(45deg)}
 .achfold>summary .achpeek{font-weight:600;color:var(--mute)}
 .achfold[open]>summary .achpeek{display:none}
+/* theme links in the section bar, and the library's contents */
+nav a.navth{padding:6px;min-width:44px;justify-content:center}
+nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800}
+.libtoc{background:var(--soft);border-radius:18px;padding:16px clamp(14px,2.5vw,22px);margin:16px 0 8px}
+.libtoc h3{margin:0 0 8px;font-size:18px}
+.libtoc ol{list-style:none;margin:0;padding:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.libtoc li{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-bottom:1px solid var(--line)}
+.libtoc .tocth{display:inline-flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;min-height:40px}
+.libtoc .tocth:hover{text-decoration:underline;text-decoration-color:var(--t)}
+.libtoc .tag{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800;flex:none}
+.libtoc .toclv{display:flex;flex-wrap:wrap;gap:0 16px;padding-left:40px;font-size:14.5px}
+.libtoc .toclv a{min-height:32px;display:inline-flex;align-items:center;gap:4px;text-decoration-color:var(--t);text-underline-offset:3px}
+
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -338,6 +352,7 @@ mark.og-m{background:color-mix(in srgb,var(--hc) 22%,transparent);color:inherit;
 <section class="band" id="library"><div class="wrap">
   <h2>Library</h2>
   <p class="muted" style="max-width:46em">Each theme runs left to right from preparatory to advanced. Reference sheets link to the exercises that use them, and long academic readings are split into short parts with questions between them.</p>
+  <nav class="libtoc" id="libtoc" aria-label="Library contents"></nav>
   <div id="themes"></div>
   <div class="theme" id="key">
     <h2>How resources are rated</h2>
