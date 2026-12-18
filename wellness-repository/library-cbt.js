@@ -195,7 +195,7 @@ window.LIB.push(
 
 /* ---------- Worksheet: growth-mindset rewrites ---------- */
 {
-  id: "b-growth", theme: "B", cat: "worksheet", level: 2, ev: "moderate", mins: 20, format: "Short exercises",
+  id: "b-growth", theme: "G", cat: "worksheet", level: 2, ev: "moderate", mins: 20, format: "Short exercises",
   title: "Growth-mindset rewrites and reframing",
   summary: "Rewrite ten fixed-mindset thoughts, then use four reframing tips on what's stressing you. Includes what the research does and doesn't show.",
   adapted: { ...NIH, note: "Growth-mindset exercise (pp. 11–12), plus the Reframing Tips (The Resilience Alliance, 2011) from the PA Child Welfare handout." },

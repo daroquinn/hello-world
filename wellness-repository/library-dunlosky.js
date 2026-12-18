@@ -13,7 +13,7 @@ window.LIB.push(
 
 /* ---------- Reference sheet ---------- */
 {
-  id: "b-dun-glance", theme: "B", cat: "reference", level: 1, ev: "strong", mins: 6, format: "Reference sheet",
+  id: "b-dun-glance", theme: "G", cat: "reference", level: 1, ev: "strong", mins: 6, format: "Reference sheet",
   title: "Ten study techniques, rated: the Dunlosky review at a glance",
   summary: "The ten learning techniques Dunlosky and colleagues reviewed, what each involves, and how useful the evidence says it is. Two came out high, three moderate, five low, including the two students use most.",
   adapted: { ...DUN, note: "Tables 1 and 4 (pp. 6 and 45), combined and paraphrased." },
@@ -41,7 +41,7 @@ window.LIB.push(
 
 /* ---------- Reading map ---------- */
 {
-  id: "b-dun-map", theme: "B", cat: "academic", level: 2, ev: "strong", mins: 15, format: "Reading map",
+  id: "b-dun-map", theme: "G", cat: "academic", level: 2, ev: "strong", mins: 15, format: "Reading map",
   title: "Reading map: Dunlosky et al., \"Improving Students' Learning With Effective Learning Techniques\"",
   summary: "How the 55-page monograph is built, how its ratings work, Table 4's detailed scores, and the authors' closing argument about why students stick with weak strategies.",
   adapted: { ...DUN, note: "Summary, introduction and closing remarks (pp. 4–7, 44–47), with Tables 2 and 4." },
@@ -91,7 +91,7 @@ window.LIB.push(
 
 /* ---------- Reading guide: high utility ---------- */
 {
-  id: "b-dun-high", theme: "B", cat: "academic", level: 2, ev: "strong", mins: 20, format: "Reading guide",
+  id: "b-dun-high", theme: "G", cat: "academic", level: 2, ev: "strong", mins: 20, format: "Reading guide",
   title: "Reading guide: practice testing and distributed practice, the two high-utility techniques",
   summary: "Why testing yourself beats restudying, which kinds of practice test work best, why spacing beats cramming, how far apart to space, and why students don't do it naturally.",
   adapted: { ...DUN, note: "Sections 8 and 9 (pp. 29–40), with Figures 7–12." },
@@ -130,7 +130,7 @@ window.LIB.push(
 
 /* ---------- Reading guide: moderate ---------- */
 {
-  id: "b-dun-moderate", theme: "B", cat: "academic", level: 3, ev: "moderate", mins: 20, format: "Reading guide",
+  id: "b-dun-moderate", theme: "G", cat: "academic", level: 3, ev: "moderate", mins: 20, format: "Reading guide",
   title: "Reading guide: elaborative interrogation, self-explanation and interleaved practice",
   summary: "Three promising techniques rated moderate: asking why facts are true, explaining your own thinking, and mixing problem types. What works, for whom, and what evidence is still missing.",
   adapted: { ...DUN, note: "Sections 1, 2 and 10 (pp. 8–14, 40–44), with Figures 1, 2, 13 and 14." },
@@ -158,7 +158,7 @@ window.LIB.push(
 
 /* ---------- Reading guide: low utility ---------- */
 {
-  id: "b-dun-low", theme: "B", cat: "academic", level: 2, ev: "strong", mins: 20, format: "Reading guide",
+  id: "b-dun-low", theme: "G", cat: "academic", level: 2, ev: "strong", mins: 20, format: "Reading guide",
   title: "Reading guide: why summarising, highlighting, keywords, imagery and rereading rated low",
   summary: "The five techniques that fell short, including the two students rely on most. Why each disappointed, and the narrow situations where each can still help.",
   adapted: { ...DUN, note: "Sections 3–7 (pp. 14–29), with Figures 3–6 and Table 3." },
@@ -188,7 +188,7 @@ window.LIB.push(
 
 /* ---------- Worksheet: self-testing ---------- */
 {
-  id: "b-dun-retrieval", theme: "B", cat: "worksheet", level: 1, ev: "strong", mins: 20, format: "Exercise",
+  id: "b-dun-retrieval", theme: "G", cat: "worksheet", level: 1, ev: "strong", mins: 20, format: "Exercise",
   title: "A self-testing session: retrieve, check, repeat",
   summary: "Turn something you're learning into a short practice test, recall before you look, check against the source, and repeat until each item comes back more than once, then schedule the next round.",
   adapted: { ...DUN, note: "Built from section 8's implementation advice (pp. 31, 34–35). The steps are a practical arrangement of the findings, not a protocol from the monograph." },
@@ -213,7 +213,7 @@ window.LIB.push(
 
 /* ---------- Worksheet: spacing ---------- */
 {
-  id: "b-dun-spacing", theme: "B", cat: "worksheet", level: 1, ev: "strong", mins: 10, format: "Planner",
+  id: "b-dun-spacing", theme: "G", cat: "worksheet", level: 1, ev: "strong", mins: 10, format: "Planner",
   title: "Spacing planner: spread study to match how long you need to remember",
   summary: "Use the 10–20% rule of thumb to choose gaps between study sessions, plan your next few sessions, and log them so you don't slide into cramming.",
   adapted: { ...DUN, note: "Section 9 (pp. 35–40), especially the Cepeda et al. (2008) rule of thumb on p. 37." },
@@ -240,7 +240,7 @@ window.LIB.push(
 
 /* ---------- Worksheet: why and how ---------- */
 {
-  id: "b-dun-why", theme: "B", cat: "worksheet", level: 1, ev: "moderate", mins: 15, format: "Exercise",
+  id: "b-dun-why", theme: "G", cat: "worksheet", level: 1, ev: "moderate", mins: 15, format: "Exercise",
   title: "Why and how prompts: elaborative interrogation and self-explanation",
   summary: "Practise asking why stated facts are true and explaining what new information means to you, using the prompts from the research.",
   adapted: { ...DUN, note: "Prompts from sections 1 and 2 (pp. 8, 11, 13), set out as exercises." },
@@ -263,7 +263,7 @@ window.LIB.push(
 
 /* ---------- Worksheet: interleaving ---------- */
 {
-  id: "b-dun-interleave", theme: "B", cat: "worksheet", level: 2, ev: "moderate", mins: 15, format: "Planner",
+  id: "b-dun-interleave", theme: "G", cat: "worksheet", level: 2, ev: "moderate", mins: 15, format: "Planner",
   title: "Interleaving planner: learn each new type, then mix it with the old",
   summary: "Plan practice the way the monograph recommends: block practice on a new kind of problem first, then mix it with earlier kinds you'll need to tell apart.",
   adapted: { ...DUN, note: "Section 10.4 (p. 44), drawing on Mayfield and Chase (2002) and Rohrer (2009)." },
@@ -289,7 +289,7 @@ window.LIB.push(
 
 /* ---------- Worksheet: swap ---------- */
 {
-  id: "b-dun-swap", theme: "B", cat: "worksheet", level: 1, ev: "strong", mins: 10, format: "Self-assessment",
+  id: "b-dun-swap", theme: "G", cat: "worksheet", level: 1, ev: "strong", mins: 10, format: "Self-assessment",
   title: "Swap your study habits: from low-utility to high-utility",
   summary: "Take stock of how you study now, see where the evidence puts each habit, and choose one small swap toward self-testing, spacing or explaining.",
   adapted: { ...DUN, note: "Built on the ratings and implementation sections throughout; the swaps are suggestions drawn from the monograph's comparisons." },
