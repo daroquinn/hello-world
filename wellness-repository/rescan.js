@@ -156,8 +156,8 @@ Reply with JSON only, in this shape:
 
   function panelHTML(r, ctx) {
     const m = st(r.id), last = ctx.fixDoc?.lastScan;
-    return `<section class="scan" id="scan">
-      <h2>Rescan and check this ${noun(r)}</h2>
+    return `<section class="scan" id="scan"><details class="scanbox" id="scanbox" ${m.open ? "open" : ""}>
+      <summary><h2>Rescan and check this ${noun(r)}</h2></summary>
       <p>Summaries can drift from their sources. Upload or paste the original and Claude checks this ${noun(r)}'s citations, numbers, claims and wording against it, then suggests fixes. ${ctx.isEditor ? `Fixes you apply are highlighted in the ${noun(r)} and can be undone.` : "Only editors can apply fixes; you can still run a check."}</p>
       ${last ? `<p class="note small">Last checked ${esc(new Date(last.at).toLocaleString())} using ${esc(last.mode)}: ${esc(last.flagged)} issue${last.flagged === 1 ? "" : "s"} flagged. ${esc(last.overall || "")}</p>` : `<p class="note small">This guide hasn't been checked yet.</p>`}
       <div class="row"><label class="f" for="sc-src">Original text <span class="muted small">(abstract, results, or the whole paper)</span></label>
@@ -170,7 +170,7 @@ Reply with JSON only, in this shape:
         <span class="small muted" id="sc-msg" role="status">${ctx.sampleOK ? esc(m.msg || "") : "Checking needs Claude, which isn't available in this view."}</span></p>
       <div id="sc-out" aria-live="polite">${findingsHTML(r, ctx)}</div>
       ${appliedHTML(r, ctx)}
-    </section>`;
+    </details></section>`;
   }
 
   function findingsHTML(r, ctx) {

@@ -531,7 +531,7 @@ function route(soft) {
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
   const b = e.target.closest("button,a"); if (!b) return;
-  if (b.dataset.jump) { e.preventDefault(); $(b.dataset.jump)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+  if (b.dataset.jump) { e.preventDefault(); if (b.dataset.jump === "scan" && $("scanbox")) $("scanbox").open = true; $(b.dataset.jump)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
   if (b.matches(".opts button")) {
     const r = byId(openId), q = qsOf(r).find(x => x.id === b.dataset.q), i = +b.dataset.i;
     setAnswer(openId, q.id, i);
@@ -609,4 +609,6 @@ addEventListener("claude:export", e => e.detail.setRows("#themes", all().map(r =
 }))));
 
 renderFilters(); initAdd(); route(false); connect();
+/* Remember whether the rescan panel is open for each resource (it starts collapsed). */
+document.addEventListener("toggle", e => { if (e.target.id === "scanbox" && openId) window.Rescan.st(openId).open = e.target.open; }, true);
 }

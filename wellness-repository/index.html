@@ -171,6 +171,10 @@ table.grid input{width:24px;height:24px;accent-color:var(--td)}
 .spend{font-size:17px;margin:10px 0 0}
 .adapted{font-size:14px;margin-top:10px;opacity:.95}
 .scan{padding:22px 0;border-bottom:1.5px solid var(--line)}
+.scanbox>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:48px}.scanbox>summary::-webkit-details-marker{display:none}
+.scanbox>summary::before{content:"";flex:none;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.scanbox[open]>summary::before{transform:rotate(45deg)}.scanbox>summary h2{margin:0}
+.scanbox>summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
 .finding{background:var(--soft);border-radius:14px;padding:14px 16px;margin:12px 0;border-inline-start:4px solid var(--line)}
 .finding.k-citation{border-inline-start-color:var(--B)}.finding.k-data{border-inline-start-color:var(--A)}.finding.k-claim{border-inline-start-color:var(--C)}.finding.k-language{border-inline-start-color:var(--E)}
 .diff del,.applied del{color:var(--bad)}.diff ins,.applied ins{color:var(--ok);text-decoration:none;font-weight:600}
