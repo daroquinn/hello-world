@@ -97,10 +97,81 @@ function push(rid) {
   const body = JSON.parse(JSON.stringify(S.resp[rid]));
   pending[rid] = (pending[rid] || Promise.resolve())
     .then(() => S.db.collection("data/users/" + S.uid).doc(rid).set(body))
-    .then(() => setSync("Saved to your private cloud journal."))
+    .then(() => { setSync("Saved to your private cloud journal."); queueDigest(); })
     .catch(e => setSync(e?.code === "quota_exceeded" ? "Cloud storage is full; answers are kept on this device." : "Couldn't reach cloud storage; answers are kept on this device for now."));
 }
 function setSync(t) { $("sync").textContent = t; }
+
+/* ---------- Claude check-ins: a private digest for the scheduled check-in, and the notes it leaves ----------
+   data/users/<uid>/claude/digest/latest : recent answers with their questions, written by this page
+   data/users/<uid>/claude/notes/<id>    : notes the check-in writes; this page shows them and marks them seen
+   data/users/<uid>/claude/settings/prefs: { paused } — the check-in does nothing while paused */
+const CL = uid => "data/users/" + uid + "/claude";
+function fmtAns(q, v) {
+  if (v == null || v === "") return "";
+  const o = q.options || [];
+  if ((q.type === "mc" || q.type === "choice") && typeof v === "number") return o[v] ?? String(v);
+  if (q.type === "checks" && Array.isArray(v)) return v.map(i => o[i] ?? i).join("; ");
+  if (q.type === "grid" && v && typeof v === "object") return Object.entries(v).map(([r, c]) => `${(q.rows || [])[r] ?? r}: ${(q.cols || [])[c] ?? c}`).join("; ");
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+function buildDigest() {
+  const since = Date.now() - 45 * 864e5, items = [];
+  for (const [rid, rec] of Object.entries(S.resp)) {
+    if (!rec || (rec.updated || 0) < since) continue;
+    const r = byId(rid); if (!r) continue;
+    const qa = [];
+    for (const sec of r.sections || []) for (const q of sec.qs || []) {
+      const a = fmtAns(q, rec.answers?.[q.id]); if (!a) continue;
+      qa.push({ q: String(q.prompt || "").slice(0, 300), type: q.type, a: a.slice(0, 800) });
+    }
+    items.push({ id: rid, title: r.title, theme: r.theme, level: r.level, done: !!rec.done, doneAt: rec.doneAt || null, updated: rec.updated || null, days: (rec.days || []).slice(-30), qa });
+  }
+  items.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  let mix = []; try { mix = weekMix().items.map(r => ({ id: r.id, title: r.title, theme: r.theme, done: isDone(r.id) })); } catch {}
+  const themes = Object.keys(THEMES).map(k => ({ theme: k, name: THEMES[k].name, points: themeScore(k), intro: levelOpen(k, 2), advanced: levelOpen(k, 3) }));
+  return { written: new Date().toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, items: items.slice(0, 40), weekMix: mix, themes };
+}
+let digestT = null;
+function queueDigest() {
+  if (!S.cloud || !S.uid) return;
+  clearTimeout(digestT);
+  digestT = setTimeout(() => { S.db.collection(CL(S.uid) + "/digest").doc("latest").set(JSON.parse(JSON.stringify(buildDigest()))).catch(() => {}); }, 4000);
+}
+S.notes = []; S.prefs = {};
+function watchClaude() {
+  S.db.collection(CL(S.uid) + "/notes").onSnapshot(snap => {
+    S.notes = snap.docs.filter(d => d.exists).map(d => ({ id: d.id, ...JSON.parse(JSON.stringify(d.data())) }))
+      .sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+    renderNotes();
+  }, () => {});
+  S.db.collection(CL(S.uid) + "/settings").onSnapshot(snap => {
+    const d = snap.docs.find(x => x.exists && x.id === "prefs"); S.prefs = d ? JSON.parse(JSON.stringify(d.data())) : {}; renderNotes();
+  }, () => {});
+}
+const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#(theme-[A-G](-l[123])?|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
+function renderNotes() {
+  const box = $("notes"); if (!box) return;
+  $("notespause").hidden = !S.cloud;
+  $("notespause").textContent = S.prefs.paused ? "Resume check-ins" : "Pause check-ins";
+  $("notesstate").textContent = !S.cloud ? "Notes appear once cloud sync connects." : S.prefs.paused ? "Check-ins are paused. Nothing is read or sent until you resume." : "Claude checks in at 2 PM on weekdays and 10 AM on weekends (Central). You get a phone notification only when something you wrote has a date coming up or just past.";
+  const unseen = S.notes.filter(n => !n.seen).length;
+  $("notescount").textContent = unseen ? `${unseen} new` : "";
+  if (unseen && !S.notesOpened) { S.notesOpened = true; $("notesfold").open = true; }
+  if (!S.notes.length) { box.innerHTML = `<p class="muted small">No notes yet.</p>`; return; }
+  box.innerHTML = S.notes.slice(0, 8).map(n => {
+    const items = Array.isArray(n.items) ? n.items.slice(0, 8) : [];
+    const when = n.at ? new Date(n.at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    return `<article class="note${n.seen ? "" : " new"}" data-note="${esc(n.id)}">
+      <p class="small muted note-when">${esc(when)}${n.seen ? "" : ` · <b>new</b>`}</p>
+      ${n.title ? `<h3>${esc(n.title)}</h3>` : ""}
+      ${n.body ? String(n.body).split(/\n{2,}/).slice(0, 6).map(p => `<p>${esc(p)}</p>`).join("") : ""}
+      ${items.length ? `<ul>${items.map(it => { const h = noteHref(it.href); const ext = h.startsWith("https:"); return `<li>${h ? `<a href="${esc(h)}"${ext ? ' target="_blank" rel="noopener"' : ""}>${esc(it.text)}</a>` : esc(it.text)}</li>`; }).join("")}</ul>` : ""}
+      ${n.seen ? "" : `<button type="button" class="notegot" data-seen="${esc(n.id)}">Got it</button>`}
+    </article>`;
+  }).join("");
+}
 function setAnswer(rid, qid, val) { const r = touch(rid); r.answers[qid] = val; markSaved(qid); refreshProgress(rid); checkAch(true); }
 function markSaved(qid) { const el = document.querySelector(`[data-saved="${qid}"]`); if (el) el.textContent = S.cloud ? "Saved" : "Saved on this device"; }
 
@@ -139,7 +210,7 @@ async function connect() {
       if (snap.metadata.fromCache) { mergeCloud(snap, false); return; }
       clearTimeout(t);
       mergeCloud(snap, first);
-      if (first) { first = false; S.cloud = true; setSync("Synced: your journal is private to you and saved in the cloud."); }
+      if (first) { first = false; S.cloud = true; setSync("Synced: your journal is private to you and saved in the cloud."); watchClaude(); queueDigest(); renderNotes(); }
     }, () => { clearTimeout(t); setSync("Cloud sync stopped; answers are saved on this device."); });
   } catch { clearTimeout(t); setSync("Answers are saved on this device."); }
 }
@@ -708,7 +779,7 @@ function route(soft) {
   for (const v of ["home", "reader", "journal", "add"]) $(v).hidden = v !== view;
   if (view !== "reader") { stopPace(false); openId = null; if ($("score")) $("score").hidden = true; }
   document.querySelectorAll("#home nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h));
-  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
+  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderNotes(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (h === "claude-notes" && $("notesfold")) $("notesfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
   else if (view === "reader") {
     const [id, part] = h.slice(2).split("~");
     if (soft && openId === id) patchReaderFields(); else renderReader(id);
@@ -723,7 +794,10 @@ function route(soft) {
 document.addEventListener("click", e => {
   const b = e.target.closest("button,a"); if (!b) return;
   if (b.id === "toastx") { $("toast").hidden = true; return; }
+  if (b.dataset.seen && S.cloud) { S.db.collection(CL(S.uid) + "/notes").doc(b.dataset.seen).update({ seen: true }).catch(() => {}); return; }
+  if (b.id === "notespause" && S.cloud) { S.db.collection(CL(S.uid) + "/settings").doc("prefs").set({ paused: !S.prefs.paused, changed: new Date().toISOString() }).catch(() => {}); return; }
   if (b.getAttribute("href") === "#achievements" && $("achfold")) $("achfold").open = true;
+  if (b.getAttribute("href") === "#claude-notes" && $("notesfold")) $("notesfold").open = true;
   if (b.closest("#toast") && b.tagName === "A") $("toast").hidden = true;
   if (b.dataset.jump) { e.preventDefault(); if (b.dataset.jump === "scan" && $("scanbox")) $("scanbox").open = true; $(b.dataset.jump)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
   if (b.matches(".opts button")) {

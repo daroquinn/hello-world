@@ -151,7 +151,8 @@ th{font-size:14px;color:var(--mute)}
 .medal{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:20px;border:2px dashed var(--line);color:var(--line)}
 .medal.on{border:none;background:var(--td,#b13d22);color:#fff}
 .abar{display:block;height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:4px}.abar i{display:block;height:100%;background:var(--t)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:-1px;padding:0;border:0}
+nav a.navth,.libtoc a,.badge,.medal{position:relative}
 .toast{position:fixed;inset-inline:12px;bottom:max(12px,env(safe-area-inset-bottom));margin-inline:auto;max-width:440px;z-index:50;display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--band);color:var(--bandink);box-shadow:0 8px 28px rgb(0 0 0/.25);--t:var(--acc);--td:#b13d22}
 .toast>span:nth-child(2){display:flex;flex-direction:column}.toast a{color:inherit;font-weight:700}.toast button{min-height:40px;min-width:40px;padding:0;background:none;border:none;color:inherit;font-size:18px}
 .toast[hidden]{display:none}
@@ -290,6 +291,19 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
 .libtoc .toclv{display:flex;flex-wrap:wrap;gap:0 16px;padding-left:40px;font-size:14.5px}
 .libtoc .toclv a{min-height:32px;display:inline-flex;align-items:center;gap:4px;text-decoration-color:var(--t);text-underline-offset:3px}
 
+/* notes from Claude */
+.notesband{padding-block:18px 8px}
+.notesfold>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;min-height:44px}
+.notesfold>summary::-webkit-details-marker{display:none}
+.notesfold>summary h2{margin:0;display:inline-flex;align-items:center;gap:12px;font-size:clamp(22px,2.6vw,28px)}
+.notesfold>summary h2::before{content:"";width:10px;height:10px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.notesfold[open]>summary h2::before{transform:rotate(45deg)}
+.ncount{font-weight:700;color:var(--bad)}
+.notes{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
+.note{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px}
+.note.new{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc)}
+.note h3{margin:2px 0 6px}.note p{margin:.3em 0}.note ul{margin:6px 0;padding-left:20px}.note li{margin:3px 0}
+.note-when{margin:0}.notegot{min-height:36px;padding:4px 14px;font-size:14px;margin-top:6px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -303,7 +317,7 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
     <h1>Wellness hub</h1>
     <p style="font-size:18px;max-width:34em">Worksheets, readings, reference sheets and self-care practices, grouped by theme and rated from preparatory to advanced. Answer questions right on the page; your responses are kept in your private journal.</p>
     <nav class="scroll" aria-label="Sections">
-      <a href="#week">This week</a><a href="#random">Random pick</a><a href="#library">Library</a><a href="#achievements">Achievements</a><a href="#journal">My journal</a><a href="#add">Add a resource</a>
+      <a href="#week">This week</a><a href="#random">Random pick</a><a href="#library">Library</a><a href="#claude-notes">Notes from Claude</a><a href="#achievements">Achievements</a><a href="#journal">My journal</a><a href="#add">Add a resource</a>
     </nav>
     <div class="prg" id="prg" aria-label="Progress by theme"></div>
     <p class="achline" id="achline"></p>
@@ -318,6 +332,15 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
     <button type="button" id="reshuffle">Swap this week's mix</button>
   </div>
 </div></header>
+
+<section class="band notesband" id="claude-notes"><div class="wrap">
+  <details class="notesfold" id="notesfold">
+    <summary><h2>Notes from Claude</h2><span class="ncount" id="notescount"></span></summary>
+    <p class="small muted" id="notesstate" style="max-width:52em"></p>
+    <div class="notes" id="notes"></div>
+    <p><button type="button" id="notespause" hidden>Pause check-ins</button></p>
+  </details>
+</div></section>
 
 <section class="band" id="random"><div class="wrap pick">
   <div>
