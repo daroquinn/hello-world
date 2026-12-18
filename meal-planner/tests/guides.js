@@ -8,7 +8,11 @@ const { chromium } = require('playwright'); const SP = process.argv[2];
   await page.setInputFiles('#importData', SP + '/bk2/backup.json');
   await page.waitForFunction(() => /Restored/.test(document.querySelector('#dataStatus').textContent), null, { timeout: 120000 });
   await page.waitForTimeout(800);
-  const row = (id) => `#priceTable tr[data-row-item="${id}"]`;
+  await page.waitForTimeout(500);
+  const CH = await page.evaluate(async () => (await MP_STORE.getKV('custom', [])).find((c) => c.name === 'Chayote').id); // your own Chayote item
+  console.log('chayote item:', CH, '| words:', await page.evaluate(async () => (await MP_STORE.getKV('custom', [])).find((c) => c.name === 'Chayote').aliases.join(', ')));
+  console.log('built-in chayote gone:', await page.evaluate(() => !MP_CATALOG.CATALOG.some((i) => i.id === 'chayote')));
+  const row = (id) => `#priceTable tr[data-row-item="${id === 'chayote' ? CH : id}"]`;
   await page.check('#guideOnly'); await page.waitForTimeout(400);
   console.log('with a guide:', await page.$$eval('#priceTable .iname', (e) => e.map((x) => x.textContent)));
   await page.click(`${row('chayote')} [data-guide]`); await page.waitForTimeout(300);

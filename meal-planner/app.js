@@ -530,6 +530,7 @@
     if (typeof data.includeOptional === 'boolean') state.includeOptional = data.includeOptional;
     if (Array.isArray(data.bought)) state.bought = data.bought;
     if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
+    await mergeChayote(true);
     factsCache.clear();
     rebuildCatalog(); await savePrefs(); renderAll();
     status.textContent = `Restored ${data.recipes.length} recipe${data.recipes.length === 1 ? '' : 's'}, ${files} original file${files === 1 ? '' : 's'} and your settings from “${dir.name}” (backup from ${new Date(data.exportedAt).toLocaleString()}).`;
@@ -965,10 +966,24 @@
   // ---------- Ingredient guides (choose / store / prep / serve) ----------
   const GL = window.MP_GUIDE_LIB;
   function guideFor(id) {
-    const g = Object.prototype.hasOwnProperty.call(state.guides, id) ? state.guides[id] : (window.MP_GUIDES || {})[id];
+    if (Object.prototype.hasOwnProperty.call(state.guides, id)) return GL.isEmpty(state.guides[id]) ? null : state.guides[id];
+    return builtInGuide(id);
+  }
+  // A built-in guide belongs to the item with its id, or to any item whose name or words it lists
+  // (so a guide for chayote also shows on a Chayote item you added yourself).
+  function builtInGuide(id) {
+    const all = window.MP_GUIDES || {};
+    let g = all[id];
+    if (!g) {
+      const it = itemById(id);
+      if (it) {
+        const words = new Set([it.name].concat(it.aliases || []).map(P.fold));
+        const key = Object.keys(all).find((k) => !itemById(k) && (all[k].names || [k]).some((n) => words.has(P.fold(n))));
+        g = key ? all[key] : null;
+      }
+    }
     return GL.isEmpty(g) ? null : g;
   }
-  const builtInGuide = (id) => { const g = (window.MP_GUIDES || {})[id]; return GL.isEmpty(g) ? null : g; };
   const guideBtn = (i) => (guideFor(i.id)
     ? `<div><button type="button" class="link-btn small guide-has" data-guide="${i.id}" title="How to choose, store, prep and serve it">📖 Guide</button></div>`
     : `<div><button type="button" class="link-btn small guide-add" data-guide="${i.id}" title="Add notes on choosing, storing and prepping it">+ Guide</button></div>`);
@@ -2055,6 +2070,8 @@
       for (const r of data.recipes) { await S.put('recipes', r); }
       state.recipes = await S.all('recipes');
       state.plan = data.plan || []; state.pantry = new Set(data.pantry || []); state.overrides = data.overrides || {}; state.custom = data.custom || [];
+      if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
+      await mergeChayote(true);
       rebuildCatalog(); await savePrefs(); renderAll();
       $('#dataStatus').textContent = `Restored ${data.recipes.length} recipes and your settings.`;
     } catch (err) { $('#dataStatus').innerHTML = `<span class="warn">That file couldn't be restored: ${esc(err.message)}. Choose a backup saved from this app.</span>`; }
@@ -2091,6 +2108,27 @@
     showTheme();
   })();
 
+  // force: also after restoring a backup made before this change.
+  async function mergeChayote(force) {
+    // The built-in Chayote item is gone in favour of the one you added: move any guide you saved
+    // for it to your item, and teach your item the other names it matched (choko, mirliton…).
+    try {
+      const mine = state.custom.find((c) => P.fold(c.name) === 'chayote');
+      if (mine && (force || !(await S.getKV('chayoteMerged', false)))) {
+        const words = (window.MP_GUIDES && MP_GUIDES.chayote && MP_GUIDES.chayote.names) || [];
+        const have = new Set((mine.aliases || []).map(P.fold));
+        mine.aliases = [...new Set((mine.aliases || []).map((a) => a.trim()))].concat(words.filter((w) => !have.has(P.fold(w))));
+        if (Object.prototype.hasOwnProperty.call(state.guides, 'chayote') && !Object.prototype.hasOwnProperty.call(state.guides, mine.id)) state.guides[mine.id] = state.guides.chayote;
+        delete state.guides.chayote;
+        for (const r of state.recipes) {
+          let n = 0;
+          for (const g of r.ingredients || []) if (g.itemId === 'chayote') { g.itemId = mine.id; n++; }
+          if (n) await S.put('recipes', r);
+        }
+        await savePrefs(); await S.setKV('chayoteMerged', true);
+      }
+    } catch (e) { /* tried again next time */ }
+  }
   // ---------- start ----------
   (async function init() {
     try {
@@ -2108,6 +2146,7 @@
     } catch (e) {
       $('#uploadStatus').innerHTML = '<span class="warn">This browser blocked local storage, so nothing you do here will be saved.</span>';
     }
+    await mergeChayote(false);
     // One-time switch: name existing recipes after their files (unless you renamed one yourself).
     try {
       if (!(await S.getKV('titlesFromFilenames', false))) {

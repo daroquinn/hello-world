@@ -1,10 +1,12 @@
 /*
  * Built-in ingredient guides, by store item id. See lib/guides.js for the format.
+ * `names` lets a guide attach to an item you added yourself (matched on its name or words).
  * Your own guides (made or edited in Prices & pantry → Guide) are saved by the app and win over these.
  */
 (function (root) {
   const GUIDES = {
     chayote: {
+      names: ['chayote', 'chayotes', 'chayote squash', 'choko', 'chokos', 'christophene', 'mirliton', 'mirlitons'],
       source: 'Chayotes: Resources (printed sheet, photo added 17 Dec 2026)',
       sections: [
         { kind: 'select', label: 'Mature chayotes', text: 'Look for chayotes that are firm, heavy and plump, with few grooves or channels. Look for chayotes without blemishes that are firm to the touch. Darker-coloured chayotes suggest maturity. Avoid chayotes that show signs of shrinking or germination (seed bulging or emerging at the base).' },
