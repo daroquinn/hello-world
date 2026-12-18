@@ -84,6 +84,9 @@ const pending = {}, timers = {};
 function touch(rid) {
   const r = S.resp[rid] || (S.resp[rid] = { answers: {}, done: false });
   r.updated = Date.now();
+  const day = new Date().toLocaleDateString("en-CA");
+  tsCache = null;
+  if (!(r.days || []).includes(day)) r.days = [...(r.days || []), day].slice(-400);
   lsSet("resp", S.resp);
   clearTimeout(timers[rid]);
   timers[rid] = setTimeout(() => push(rid), 700);
@@ -98,7 +101,7 @@ function push(rid) {
     .catch(e => setSync(e?.code === "quota_exceeded" ? "Cloud storage is full; answers are kept on this device." : "Couldn't reach cloud storage; answers are kept on this device for now."));
 }
 function setSync(t) { $("sync").textContent = t; }
-function setAnswer(rid, qid, val) { const r = touch(rid); r.answers[qid] = val; markSaved(qid); refreshProgress(rid); }
+function setAnswer(rid, qid, val) { const r = touch(rid); r.answers[qid] = val; markSaved(qid); refreshProgress(rid); checkAch(true); }
 function markSaved(qid) { const el = document.querySelector(`[data-saved="${qid}"]`); if (el) el.textContent = S.cloud ? "Saved" : "Saved on this device"; }
 
 async function connect() {
@@ -149,7 +152,7 @@ function mergeCloud(snap, uploadLocal) {
     if (!l || (c.updated || 0) >= (l.updated || 0)) S.resp[d.id] = JSON.parse(JSON.stringify(c));
     else if (uploadLocal) newer.push(d.id);
   }
-  lsSet("resp", S.resp);
+  lsSet("resp", S.resp); tsCache = null;
   if (uploadLocal) { S.cloud = true; for (const id of Object.keys(S.resp)) if (!seen.has(id) || newer.includes(id)) push(id); }
   route(true);
 }
@@ -168,7 +171,7 @@ function weekMix() {
   const ts = Object.keys(THEMES); const skip = ts[(w + shift) % ts.length];
   const used = new Set(), out = [];
   for (const th of ts.filter(t => t !== skip)) {
-    const pool = all().filter(r => r.theme === th);
+    const pool = all().filter(r => r.theme === th && !isLocked(r));
     const open = pool.filter(r => !isDone(r.id)); const src = open.length ? open : pool;
     const minL = Math.min(...src.map(r => r.level));
     let cands = src.filter(r => r.level === minL).map(r => [rand(), r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
@@ -191,6 +194,160 @@ function renderWeek() {
     <span class="tag">${r.theme}</span>
     <span><b>${esc(r.title)}</b><span class="small muted">${esc(THEMES[r.theme].name)} · ${esc(CATS[r.cat])} · ${LEVELS[r.level]}</span></span>
     ${isDone(r.id) ? `<span class="done">Done</span>` : `<span class="small muted">${r.mins} min</span>`}</a>`).join("");
+}
+
+/* ---------- level locks ----------
+   Within each theme, intro resources unlock at UNLOCK[2] points earned from that theme's resources and advanced
+   ones at UNLOCK[3]. Unlocks are remembered, and anything you've already answered or finished stays open. */
+const UNLOCK = { 2: 150, 3: 400 };
+let tsCache = null;
+function resPoints(r) {
+  const v = S.resp[r.id]; if (!v) return 0;
+  const a = v.answers || {};
+  return answered(r, a) * PTS.answer + qsOf(r).filter(q => q.type === "mc" && a[q.id] === q.answer).length * PTS.right + (v.done ? PTS.done[r.level] : 0);
+}
+function themeScore(t) {
+  if (!tsCache) { tsCache = {}; for (const r of all()) tsCache[r.theme] = (tsCache[r.theme] || 0) + resPoints(r); }
+  return tsCache[t] || 0;
+}
+S.unl = lsGet("unl", {});
+function levelOpen(t, l) {
+  if (l < 2 || S.unl[t + l]) return true;
+  if (themeScore(t) >= UNLOCK[l]) { S.unl[t + l] = Date.now(); lsSet("unl", S.unl); return true; }
+  return false;
+}
+const touched = id => { const v = S.resp[id]; return !!v && (v.done || Object.keys(v.answers || {}).length > 0); };
+const isLocked = r => r.level >= 2 && !levelOpen(r.theme, r.level) && !touched(r.id);
+const lockNote = r => `${(UNLOCK[r.level] - themeScore(r.theme)).toLocaleString()} more points in ${THEMES[r.theme].name} to unlock`;
+function newUnlocks() {
+  const out = [];
+  for (const t of Object.keys(THEMES)) for (const l of [2, 3]) if (!S.unl[t + l] && themeScore(t) >= UNLOCK[l]) { S.unl[t + l] = Date.now(); out.push({ name: `${t} · ${THEMES[t].name}: ${LEVELS[l]} level` }); }
+  if (out.length) lsSet("unl", S.unl);
+  return out;
+}
+
+/* ---------- achievements ----------
+   Worked out from your saved responses (which sync), so they follow you across devices.
+   The date each was first earned is kept on this device; earned badges are never taken away. */
+const dayNum = d => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5);
+const wordsIn = v => typeof v === "string" ? (v.trim().match(/\S+/g) || []).length : v && typeof v === "object" ? Object.values(v).reduce((n, x) => n + wordsIn(x), 0) : 0;
+function achStats() {
+  const lib = all(), st = { started: 0, done: 0, answers: 0, words: 0, mcRight: 0, perfect: 0, themes: new Set(), cats: {}, levels: {}, evs: {}, byTheme: {}, days: new Set(), weekThemes: 0 };
+  const weeks = {};
+  for (const r of lib) {
+    const v = S.resp[r.id]; if (!v) continue;
+    const a = v.answers || {}, k = answered(r, a);
+    if (k) st.started++;
+    st.answers += k;
+    for (const q of qsOf(r)) if (q.type !== "mc" && q.type !== "pacer" && a[q.id] !== undefined) st.words += wordsIn(a[q.id]);
+    const mcs = qsOf(r).filter(q => q.type === "mc"), right = mcs.filter(q => a[q.id] === q.answer).length;
+    st.mcRight += right; if (mcs.length >= 3 && right === mcs.length) st.perfect++;
+    (v.days || []).forEach(d => st.days.add(d));
+    if (v.done) {
+      st.done++; st.themes.add(r.theme);
+      for (const [m, key] of [[st.cats, r.cat], [st.levels, r.level], [st.evs, r.ev], [st.byTheme, r.theme]]) m[key] = (m[key] || 0) + 1;
+      if (v.doneAt) { const [y, w] = isoWeek(new Date(v.doneAt)); (weeks[y + "-" + w] ||= new Set()).add(r.theme); }
+    }
+  }
+  st.weekThemes = Math.max(0, ...Object.values(weeks).map(s => s.size));
+  const ds = [...st.days].map(dayNum).sort((a, b) => a - b);
+  st.streak = 0; for (let i = 0, run = 0; i < ds.length; i++) { run = i && ds[i] === ds[i - 1] + 1 ? run + 1 : 1; st.streak = Math.max(st.streak, run); }
+  st.lib = lib;
+  return st;
+}
+const ACH_GROUPS = { start: ["Getting started", "A"], steady: ["Finishing", "E"], breadth: ["Breadth", "C"], depth: ["Depth", "G"], reflect: ["Reflection", "F"], habit: ["Habit", "B"], themes: ["Theme mastery", "D"] };
+function achList(st) {
+  const L = (g, id, name, desc, cur, goal) => ({ g, id, name, desc, cur: Math.min(cur, goal), goal });
+  const out = [
+    L("start", "first-answer", "First words", "Answer your first question.", st.answers, 1),
+    L("start", "first-done", "First finish", "Mark a resource as done.", st.done, 1),
+    L("start", "sampler", "Sampler", "Start five different resources.", st.started, 5),
+    L("steady", "done-5", "Steady", "Finish 5 resources.", st.done, 5),
+    L("steady", "done-10", "Committed", "Finish 10 resources.", st.done, 10),
+    L("steady", "done-25", "Dedicated", "Finish 25 resources.", st.done, 25),
+    L("steady", "done-50", "Devoted", "Finish 50 resources.", st.done, 50),
+    L("steady", "done-all", "Completionist", "Finish every resource in the library.", st.done, st.lib.length),
+    L("breadth", "themes-4", "Explorer", "Finish something in 4 different themes.", st.themes.size, 4),
+    L("breadth", "themes-all", "Well-rounded", "Finish something in every theme.", st.themes.size, Object.keys(THEMES).length),
+    L("breadth", "cats-all", "Mixed bag", "Finish a reading, a worksheet, a reference sheet and a self-care practice.", Object.keys(CATS).filter(c => st.cats[c]).length, 4),
+    L("breadth", "week-4", "Week well spent", "Finish resources from 4 themes in the same week.", st.weekThemes, 4),
+    L("depth", "adv-1", "Deep end", "Finish an advanced resource.", st.levels[3] || 0, 1),
+    L("depth", "adv-5", "Scholar", "Finish 5 advanced resources.", st.levels[3] || 0, 5),
+    L("depth", "acad-5", "Bookworm", "Finish 5 academic readings.", st.cats.academic || 0, 5),
+    L("depth", "work-10", "Hands on", "Finish 10 therapy worksheets.", st.cats.worksheet || 0, 10),
+    L("depth", "care-5", "Self-carer", "Finish 5 self-care practices.", st.cats.selfcare || 0, 5),
+    L("depth", "strong-5", "Evidence-minded", "Finish 5 resources rated strong evidence.", st.evs.strong || 0, 5),
+    L("reflect", "q-50", "Reflective", "Answer 50 questions.", st.answers, 50),
+    L("reflect", "q-250", "Introspective", "Answer 250 questions.", st.answers, 250),
+    L("reflect", "w-1000", "Wordsmith", "Write 1,000 words in your answers.", st.words, 1000),
+    L("reflect", "w-5000", "Memoirist", "Write 5,000 words in your answers.", st.words, 5000),
+    L("reflect", "mc-10", "Sharp", "Get 10 comprehension questions right.", st.mcRight, 10),
+    L("reflect", "mc-50", "Quiz whiz", "Get 50 comprehension questions right.", st.mcRight, 50),
+    L("reflect", "perfect", "Flawless", "Get every comprehension question right in a reading with at least 3.", st.perfect, 1),
+    L("habit", "days-3", "Regular", "Practise on 3 different days.", st.days.size, 3),
+    L("habit", "streak-3", "On a roll", "Practise 3 days in a row.", st.streak, 3),
+    L("habit", "streak-7", "Week-long streak", "Practise 7 days in a row.", st.streak, 7),
+    L("habit", "days-30", "Month of practice", "Practise on 30 different days.", st.days.size, 30)
+  ];
+  for (const [k, t] of Object.entries(THEMES)) {
+    const n = st.lib.filter(r => r.theme === k).length;
+    out.push(L("themes", "theme-" + k, t.name, `Finish every resource in theme ${k}.`, st.byTheme[k] || 0, n));
+  }
+  return out;
+}
+S.ach = lsGet("ach", {});
+/* Score: points for answering, getting comprehension questions right, finishing (more for higher levels) and earning badges. */
+const PTS = { answer: 5, right: 10, done: [0, 25, 40, 60], badge: 50 };
+function scoreOf(st, list) {
+  const doneP = [1, 2, 3].reduce((n, l) => n + (st.levels[l] || 0) * PTS.done[l], 0);
+  const parts = [["Questions answered", st.answers, st.answers * PTS.answer], ["Comprehension questions right", st.mcRight, st.mcRight * PTS.right],
+    ["Resources finished", st.done, doneP], ["Achievements", list.filter(a => S.ach[a.id]).length, list.filter(a => S.ach[a.id]).length * PTS.badge]];
+  return { total: parts.reduce((n, p) => n + p[2], 0), parts };
+}
+let lastScore = null;
+function showScore(sc, animate) {
+  const el = $("score"); if (!el) return;
+  el.querySelector("b").textContent = sc.total.toLocaleString();
+  el.hidden = !openId;
+  if (animate && lastScore !== null && sc.total !== lastScore) {
+    const d = sc.total - lastScore, f = document.createElement("span");
+    f.className = "bump" + (d < 0 ? " neg" : ""); f.textContent = (d > 0 ? "+" : "−") + Math.abs(d); f.setAttribute("aria-hidden", "true");
+    el.append(f); setTimeout(() => f.remove(), 1200);
+  }
+  lastScore = sc.total;
+}
+function checkAch(announce) {
+  const st = achStats(), list = achList(st), fresh = [];
+  for (const a of list) if (a.goal > 0 && a.cur >= a.goal && !S.ach[a.id]) { S.ach[a.id] = Date.now(); fresh.push(a); }
+  if (fresh.length) lsSet("ach", S.ach);
+  const opened = newUnlocks();
+  if (announce && (fresh.length || opened.length)) toast(fresh, opened);
+  const sc = scoreOf(st, list); showScore(sc, announce);
+  list.score = sc;
+  return list;
+}
+let toastT;
+function toast(list, opened = []) {
+  const t = $("toast"); if (!t) return;
+  const line = (title, xs) => xs.length ? `<b>${title}${xs.length > 1 ? ` (${xs.length})` : ""}</b><span class="small">${xs.map(a => esc(a.name)).join(", ")}</span>` : "";
+  t.innerHTML = `<span class="medal on" aria-hidden="true">${list.length ? "★" : "🔓"}</span><span>${line("Achievement unlocked", list)}${line("New level open", opened)}</span><a href="${list.length ? "#achievements" : "#library"}">See all</a><button type="button" id="toastx" aria-label="Dismiss">✕</button>`;
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 7000);
+}
+function renderAch() {
+  const list = checkAch(false), got = list.filter(a => S.ach[a.id]).length;
+  const sc = list.score;
+  $("achline").innerHTML = `<a href="#achievements"><span aria-hidden="true">★</span> ${sc.total.toLocaleString()} points · ${got} of ${list.length} achievements</a>`;
+  $("achsum").textContent = `${got} of ${list.length} earned. Badges come from your saved answers and the resources you mark as done, and once earned they stay.`;
+  $("scorebox").innerHTML = `<p class="scoretotal"><span aria-hidden="true">★</span> <b>${sc.total.toLocaleString()}</b> points</p><table class="sct"><thead><tr><th>For</th><th>Count</th><th>Points</th></tr></thead><tbody>${sc.parts.map(([n, c, pt]) => `<tr><td>${esc(n)}</td><td>${c.toLocaleString()}</td><td>${pt.toLocaleString()}</td></tr>`).join("")}</tbody></table>
+    <h3 style="margin-top:18px">Points by theme</h3><table class="sct"><thead><tr><th>Theme</th><th>Points</th><th>Intro</th><th>Advanced</th></tr></thead><tbody>${Object.entries(THEMES).map(([k, t]) => `<tr><td>${k} · ${esc(t.name)}</td><td>${themeScore(k).toLocaleString()}</td>${[2, 3].map(l => `<td>${levelOpen(k, l) ? `<span class="ok">Open</span>` : `${UNLOCK[l]}`}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <p class="small muted">Intro resources in a theme open at ${UNLOCK[2]} points from that theme, advanced at ${UNLOCK[3]}. Anything you've already answered or finished stays open.</p>
+    <p class="small muted">${PTS.answer} per question answered; ${PTS.right} more for each comprehension question you get right; ${PTS.done[1]}, ${PTS.done[2]} or ${PTS.done[3]} for finishing a preparatory, intro or advanced resource; ${PTS.badge} per achievement. Clearing an answer or unmarking "done" takes its points back; achievement points stay.</p>`;
+  $("ach").innerHTML = Object.entries(ACH_GROUPS).map(([g, [name, th]]) => `<div class="achg t${th}"><h3>${esc(name)}</h3><ul>${list.filter(a => a.g === g).map(a => {
+    const on = !!S.ach[a.id];
+    return `<li class="badge ${on ? "on" : "off"}"><span class="medal${on ? " on" : ""}" aria-hidden="true">${on ? "★" : "☆"}</span><span><b>${esc(a.name)}</b><span class="sr">${on ? " (earned)" : " (locked)"}</span><span class="small">${esc(a.desc)}</span>${on
+      ? `<span class="small muted">Earned ${esc(new Date(S.ach[a.id]).toLocaleDateString())}</span>`
+      : `<span class="abar" aria-hidden="true"><i style="width:${a.goal ? a.cur / a.goal * 100 : 0}%"></i></span><span class="small muted">${a.cur.toLocaleString()} / ${a.goal.toLocaleString()}</span>`}</span></li>`;
+  }).join("")}</ul></div>`).join("");
 }
 
 /* ---------- random picker ---------- */
@@ -220,7 +377,7 @@ function rank(r, w) { const t = fold(r.title), h = fold([r.summary, r.adapted?.t
 const qWords = () => fold(S.q).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 function poolList() {
   const f = S.filters, ok = (g, v) => !f[g].length || f[g].map(String).includes(String(v)), w = qWords();
-  return all().filter(r => ok("theme", r.theme) && ok("cat", r.cat) && ok("level", r.level) && ok("ev", r.ev)
+  return all().filter(r => !isLocked(r) && ok("theme", r.theme) && ok("cat", r.cat) && ok("level", r.level) && ok("ev", r.ev)
     && !(f.skipDone && isDone(r.id)) && (f.community || !r.community) && (!w.length || w.every(x => searchText(r).includes(x))));
 }
 function renderPool() {
@@ -246,6 +403,10 @@ function draw() {
 /* ---------- library ---------- */
 function card(r) {
   const a = S.resp[r.id]?.answers, n = qsOf(r).length, k = answered(r, a);
+  if (isLocked(r)) return `<a class="card locked t${r.theme}" href="#r-${esc(r.id)}">
+    <span class="meta"><span>${esc(CATS[r.cat])}</span><span class="chip lockchip"><span aria-hidden="true">🔒</span> Locked</span></span>
+    <b>${esc(r.title)}</b>
+    <span class="meta">${esc(lockNote(r))}</span></a>`;
   return `<a class="card t${r.theme}" href="#r-${esc(r.id)}">
     <span class="meta"><span>${esc(CATS[r.cat])}</span>${r.community ? `<span class="chip">Community</span>` : ""}</span>
     <b>${esc(r.title)}</b>
@@ -256,12 +417,27 @@ function renderLibrary() {
   $("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => {
     const rs = all().filter(r => r.theme === k);
     return `<div class="theme t${k}" id="theme-${k}"><header><span class="tag">${k}</span><h2 style="margin:0">${esc(t.name)}</h2><p class="muted">${esc(t.blurb)}</p></header>
-    <div class="lanes">${[1,2,3].map(l => `<div class="lane"><h3>${lvBars(l)} ${LEVELS[l]}</h3><div class="cards">${
+    <div class="lanes">${[1,2,3].map(l => `<div class="lane"><h3>${lvBars(l)} ${LEVELS[l]}</h3>${l > 1 && !levelOpen(k, l) ? `<p class="lanelock small"><span aria-hidden="true">🔒</span> Unlocks at ${UNLOCK[l]} points in this theme: ${themeScore(k).toLocaleString()} so far<span class="abar" aria-hidden="true"><i style="width:${Math.min(100, themeScore(k) / UNLOCK[l] * 100)}%"></i></span></p>` : ""}<div class="cards">${
       rs.filter(r => r.level === l).map(card).join("") || `<p class="small muted">Nothing here yet.</p>`}</div></div>`).join("")}</div></div>`;
   }).join("");
 }
 
 /* ---------- reader ---------- */
+function lockedHTML(r) {
+  const have = themeScore(r.theme), need = UNLOCK[r.level];
+  const next = all().filter(x => x.theme === r.theme && x.id !== r.id && !isLocked(x) && !isDone(x.id)).sort((a, b) => a.level - b.level).slice(0, 5);
+  return `<header class="band rhead t${r.theme}"><div class="wrap reader">
+      <p><a class="back" href="#library">Back to the library</a></p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"><span class="chip">${r.theme} · ${esc(THEMES[r.theme].name)}</span><span class="chip">${esc(CATS[r.cat])}</span><span class="chip">${LEVELS[r.level]}</span><span class="chip">${EVS[r.ev]} evidence</span><span class="chip">${r.mins} min</span></div>
+      <h1>${esc(r.title)}</h1><p style="font-size:18px">${esc(r.summary)}</p></div></header>
+    <article class="band t${r.theme}"><div class="wrap reader"><div class="lockpanel">
+      <h2><span aria-hidden="true">🔒</span> Locked for now</h2>
+      <p>${LEVELS[r.level]} resources in <b>${esc(THEMES[r.theme].name)}</b> open once you've earned <b>${need} points</b> from this theme's resources. You have <b>${have.toLocaleString()}</b>.</p>
+      <div class="prog" aria-hidden="true"><i style="width:${Math.min(100, have / need * 100)}%"></i></div>
+      <p class="small muted">Points: ${PTS.answer} per question answered, ${PTS.right} more for each comprehension question right, and ${PTS.done[1]}, ${PTS.done[2]} or ${PTS.done[3]} for finishing a preparatory, intro or advanced resource. Achievement points don't count toward unlocks.</p>
+      ${next.length ? `<h3>Earn points here</h3><div class="cards">${next.map(card).join("")}</div>` : ""}
+    </div></div></article>`;
+}
 let openId = null;
 function qHTML(r, q) {
   const a = S.resp[r.id]?.answers || {}, v = a[q.id], fid = `a-${q.id}`;
@@ -289,6 +465,7 @@ function renderReader(id) {
   const r = byId(id), el = $("reader");
   if (!r) { el.innerHTML = `<section class="band"><div class="wrap reader"><h1>Not found</h1><p>This resource isn't in the library (it may still be loading). <a href="#library">Back to the library</a></p></div></section>`; return; }
   openId = id;
+  if (isLocked(r)) { el.innerHTML = lockedHTML(r); return; }
   const h = s => r.community ? esc(s) : s;
   const parts = r.sections.length > 1, og = true;
   if (og) window.Orig.text(r.id);
@@ -310,7 +487,7 @@ function renderReader(id) {
       ${window.Rescan.panelHTML(r, scanCtx(r))}
       <div class="donebar"><button type="button" class="pri" id="donebtn"></button><span class="small muted" id="donetxt"></span></div>
       <div class="bottom">
-        ${r.related?.length ? `<h2>Connected resources</h2><div class="rel">${r.related.map(byId).filter(Boolean).map(x => `<a class="chip th t${x.theme}" href="#r-${esc(x.id)}">${x.theme} · ${esc(x.title)}</a>`).join("")}</div>` : ""}
+        ${r.related?.length ? `<h2>Connected resources</h2><div class="rel">${r.related.map(byId).filter(Boolean).map(x => `<a class="chip th t${x.theme}" href="#r-${esc(x.id)}">${isLocked(x) ? `<span aria-hidden="true">🔒</span><span class="sr">Locked: </span>` : ""}${x.theme} · ${esc(x.title)}</a>`).join("")}</div>` : ""}
         <h2>Sources mentioned</h2>
         ${r.sources.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Where to find it</th></tr></thead><tbody>${r.sources.map(s => `<tr><td>${boldOrig(s.cite)}${s.fixed ? ` <span class="chip">Corrected</span>` : ""}</td><td>${boldOrig(s.find)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">None listed.</p>`}
         <h2>Where to look for similar resources</h2>
@@ -517,13 +694,14 @@ function initAdd() {
 
 /* ---------- routing ---------- */
 function route(soft) {
+  tsCache = null;
   const h = location.hash.slice(1);
   const view = h.startsWith("r-") ? "reader" : h === "journal" ? "journal" : h === "add" ? "add" : "home";
   for (const v of ["home", "reader", "journal", "add"]) $(v).hidden = v !== view;
-  if (view !== "reader") { stopPace(false); openId = null; }
+  if (view !== "reader") { stopPace(false); openId = null; if ($("score")) $("score").hidden = true; }
   document.querySelectorAll("#home nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h));
-  if (view === "home") { renderWeek(); renderProgress(); renderPool(); renderLibrary(); if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
-  else if (view === "reader") { const id = h.slice(2); if (soft && openId === id) patchReaderFields(); else renderReader(id); }
+  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderPool(); renderLibrary(); if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
+  else if (view === "reader") { const id = h.slice(2); if (soft && openId === id) patchReaderFields(); else renderReader(id); checkAch(false); }
   else if (view === "journal") { renderJournal(); if (!soft) scrollTo(0, 0); }
   else if (!soft) scrollTo(0, 0);
 }
@@ -531,6 +709,8 @@ function route(soft) {
 /* ---------- events ---------- */
 document.addEventListener("click", e => {
   const b = e.target.closest("button,a"); if (!b) return;
+  if (b.id === "toastx") { $("toast").hidden = true; return; }
+  if (b.closest("#toast") && b.tagName === "A") $("toast").hidden = true;
   if (b.dataset.jump) { e.preventDefault(); if (b.dataset.jump === "scan" && $("scanbox")) $("scanbox").open = true; $(b.dataset.jump)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
   if (b.matches(".opts button")) {
     const r = byId(openId), q = qsOf(r).find(x => x.id === b.dataset.q), i = +b.dataset.i;
@@ -548,7 +728,7 @@ document.addEventListener("click", e => {
   if (b.dataset.scundo) { b.disabled = true; window.Rescan.undo(scanCtx(byId(openId)), b.dataset.scundo).catch(() => { b.disabled = false; b.textContent = "Couldn't undo; try again"; }); return; }
   if (b.dataset.logdel) { const qid = b.dataset.logdel, q = qsOf(byId(openId)).find(x => x.id === qid), rec = touch(openId);
     rec.answers[qid] = (rec.answers[qid] || []).filter((_, i) => i !== +b.dataset.i); $("lgl-" + qid).innerHTML = window.QT.logList(q, rec.answers[qid]); refreshProgress(openId); return; }
-  if (b.id === "donebtn") { const rec = touch(openId); rec.done = !rec.done; refreshProgress(openId); return; }
+  if (b.id === "donebtn") { const rec = touch(openId); rec.done = !rec.done; if (rec.done) rec.doneAt = Date.now(); refreshProgress(openId); checkAch(true); return; }
   if (b.id === "pcgo") { pace ? stopPace(true) : startPace(); return; }
   if (b.dataset.delnight) { const rec = touch(openId); rec.answers.log = (rec.answers.log || []).filter(x => x.date !== b.dataset.delnight); renderSleepList(); refreshProgress(openId); return; }
   if (b.id === "draw") { draw(); return; }

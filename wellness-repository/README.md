@@ -15,6 +15,9 @@ A cloud-hosted library of mental wellness resources, built from the handwritten 
 - **Random picker:** toggleable filters for theme, category, level, evidence, "skip finished" and "include community-added"
 - **Every resource ends with** the sources it mentions, where to find each one, and where to look for similar resources
 - **Rescan and self-correct (every resource):** paste the original text or load a PDF/text file, optionally let Claude search the web, and Claude checks the resource's summary, citations, figures, claims and wording against it. Each finding shows the exact wording, a suggested replacement, confidence and evidence. Editors can apply a fix: it is stored as a correction (`corrections/<resourceId>`, editors-only write) and overlaid on the guide, highlighted, with undo. Wording that can't be matched becomes a visible correction note instead.
+- **Score:** 5 points per question answered, 10 more per multiple-choice answer you get right, 25 / 40 / 60 for finishing a preparatory / intro / advanced resource, and 50 per achievement. The total shows on the home page and in a counter while you read.
+- **Achievements:** 36 badges (29 for starting, steadiness, breadth, depth, reflection and habit, plus one for finishing every resource in each theme). Earned badges are kept on this device and never taken back.
+- **Level locks (per theme A–G):** intro resources open at 150 points earned within that theme, advanced ones at 400. Achievement points don't count toward these. Anything you've already answered or finished stays open, and a level stays open once it has opened. Locked resources still show, with what's needed and your progress.
 - **Add a resource:** a form that saves to the shared library; `## ` starts a section, `? ` a free-text question, `?? Q | a | *right | c` a multiple-choice check
 
 ## Files
