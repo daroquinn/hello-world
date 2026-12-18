@@ -2014,11 +2014,43 @@
     $('#dataStatus').innerHTML = `Added ${added} tag${added === 1 ? '' : 's'} to ${changed} recipe${changed === 1 ? '' : 's'}.` +
       (missing ? ` <span class="warn">${missing} recipe${missing === 1 ? ' in the file isn’t' : 's in the file aren’t'} in this planner and ${missing === 1 ? 'was' : 'were'} skipped.</span>` : '');
   }
+  // A recipe file ({ app: 'meal-planner', kind: 'recipes', recipes: [...] }) adds recipes
+  // and leaves everything else alone. Recipes already in the planner (same id) are skipped,
+  // so your edits to them are kept.
+  async function mergeRecipeFile(data) {
+    const list = Array.isArray(data.recipes) ? data.recipes : [];
+    const have = new Set(state.recipes.map((r) => r.id));
+    let added = 0, skipped = 0, bad = 0;
+    for (const raw of list) {
+      if (!raw || typeof raw.id !== 'string' || !raw.id || typeof raw.title !== 'string' || !Array.isArray(raw.ingredients)) { bad++; continue; }
+      if (have.has(raw.id)) { skipped++; continue; }
+      const r = {
+        id: raw.id, title: raw.title.slice(0, 300), filename: String(raw.filename || ''), addedAt: Date.now(),
+        servings: +raw.servings > 0 ? +raw.servings : null, author: raw.author ? String(raw.author) : null,
+        text: String(raw.text || ''), temp: null, tempHow: 'none',
+        ingredients: raw.ingredients.filter((g) => g && typeof g.raw === 'string').map((g) => {
+          const p = g.header ? { raw: g.raw, header: true } : { ...P.parseIngredient(g.raw), ...(g.optional ? { optional: true } : {}) };
+          if (typeof g.itemId === 'string' && g.itemId) p.itemId = g.itemId;
+          return p;
+        }),
+        tags: [],
+      };
+      for (const t of raw.tags || []) { const c = cleanTag(t); if (c && !r.tags.some((x) => P.fold(x) === P.fold(c))) r.tags.push(c); }
+      await S.put('recipes', r);
+      have.add(r.id); added++;
+    }
+    state.recipes = await S.all('recipes');
+    renderAll();
+    $('#dataStatus').innerHTML = `Added ${added} recipe${added === 1 ? '' : 's'}${data.title ? ` from “${esc(data.title)}”` : ''}. Nothing else was changed.` +
+      (skipped ? ` ${skipped} ${skipped === 1 ? 'was' : 'were'} already here and left as ${skipped === 1 ? 'it is' : 'they are'}.` : '') +
+      (bad ? ` <span class="warn">${bad} entr${bad === 1 ? 'y' : 'ies'} couldn't be read.</span>` : '');
+  }
   $('#importData').addEventListener('change', async (e) => {
     const file = e.target.files[0]; if (!file) return;
     try {
       const data = JSON.parse(await file.text());
       if (data && data.kind === 'tags') { await mergeTagFile(data); e.target.value = ''; return; }
+      if (data && data.kind === 'recipes') { await mergeRecipeFile(data); e.target.value = ''; return; }
       if (!Array.isArray(data.recipes)) throw new Error('not a Meal Planner backup');
       for (const r of data.recipes) { await S.put('recipes', r); }
       state.recipes = await S.all('recipes');

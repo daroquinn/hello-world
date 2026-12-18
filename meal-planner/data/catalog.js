@@ -165,7 +165,7 @@
 
   // Fresh herbs
   herb('mint', 'Mint', ['mint', 'fresh mint', 'mint leaves', 'spearmint']);
-  herb('oregano_fresh', 'Fresh oregano', ['fresh oregano', 'oregano sprigs', 'oregano leaves', 'mexican oregano']);
+  herb('oregano_fresh', 'Fresh oregano', ['fresh oregano', 'oregano sprigs', 'oregano leaves', 'fresh mexican oregano']);
   herb('rosemary', 'Rosemary', ['rosemary', 'fresh rosemary', 'rosemary sprigs']);
   herb('sage', 'Sage', ['sage', 'fresh sage', 'sage leaves']);
   herb('tarragon', 'Tarragon', ['tarragon', 'fresh tarragon']);
@@ -305,11 +305,13 @@
   spice('ground_cumin', 'Ground cumin', ['ground cumin', 'cumin'], 10.99, 2.3);
   spice('ground_coriander', 'Ground coriander', ['ground coriander', 'coriander powder'], 8.99, 1.8);
   spice('five_spice', 'Chinese five spice', ['five spice powder', 'chinese five spice', 'five spice', 'five-spice powder'], 14.99, 2);
-  spice('paprika', 'Paprika', ['paprika', 'smoked paprika', 'sweet paprika'], 10.99, 2.3);
+  spice('paprika', 'Paprika', ['paprika', 'sweet paprika', 'hungarian paprika'], 10.99, 2.3);
+  spice('smoked_paprika', 'Smoked paprika', ['smoked paprika', 'pimentón', 'pimenton', 'spanish smoked paprika'], 13.99, 2.3);
   spice('celery_seed', 'Celery seed', ['celery seed', 'celery seeds'], 9.99, 2);
   spice('nutmeg', 'Nutmeg', ['nutmeg', 'ground nutmeg', 'freshly grated nutmeg'], 19.99, 2.2);
   spice('thyme', 'Dried thyme', ['dried thyme', 'thyme'], 14.99, 1);
-  spice('dried_oregano', 'Dried oregano', ['dried oregano', 'oregano', 'dried mexican oregano'], 14.99, 1);
+  spice('dried_oregano', 'Dried oregano', ['dried oregano', 'oregano'], 14.99, 1);
+  spice('mexican_oregano', 'Mexican oregano (dried)', ['mexican oregano', 'dried mexican oregano'], 14.99, 1);
   spice('garlic_powder', 'Garlic powder', ['garlic powder', 'granulated garlic'], 12.8, 3.1, { pkg: { size: 454, label: 'per lb (self-weigh bulk, $0.80/oz)', price: 12.8, url: U('southern-style-spices-bulk-garlic-powder-lb/7971') } });
   spice('coriander_seed', 'Coriander seed (whole)', ['coriander seeds', 'coriander seed', 'whole coriander', 'whole coriander seeds', 'coriander'], 5.92, 1.8, { pkg: { size: 454, label: 'per lb (self-weigh bulk, $0.37/oz)', price: 5.92, url: U('southern-style-spices-bulk-whole-coriander-seed-lb/7957') } });
   spice('bay_leaves', 'Bay leaves (whole)', ['bay leaves', 'bay leaf', 'dried bay leaves', 'dried bay leaf', 'whole bay leaves'], 11.0, 0.6, { minBuy: 23, conv: { each: 0.2, leaf: 0.2 }, dflt: 0.4, pkg: { size: 454, label: 'per lb (bulk bag, avg 0.05 lb ≈ $0.55)', price: 11.0, url: U('southern-style-spices-bulk-whole-bay-leaves-avg-0-05-lb/7938') } });
@@ -319,8 +321,28 @@
   spice('poppy_seeds', 'Poppy seeds', ['poppy seeds'], 10.99, 2.8);
   spice('sesame_seeds', 'Sesame seeds', ['sesame seeds', 'white sesame seeds', 'toasted white sesame seeds', 'roasted sesame seeds', 'toasted sesame seeds'], 6.99, 3);
   spice('onion_powder', 'Onion powder', ['onion powder'], 8.99, 2.4);
-  spice('red_pepper_flakes', 'Crushed red pepper flakes', ['red pepper flakes', 'red pepper flake', 'red-pepper flakes', 'crushed red pepper', 'crushed red pepper flake', 'crush red pepper', 'chili flakes', 'red pepper/chili flakes'], 9.99, 1.8);
+  spice('red_pepper_flakes', 'Crushed red pepper flakes', ['red pepper flakes', 'red pepper flake', 'red-pepper flakes', 'crushed red pepper', 'crushed red pepper flake', 'crush red pepper', 'chili flakes', 'red pepper/chili flakes', 'crushed red chile flakes', 'crushed red chili flakes', 'red chile flakes', 'chile flakes', 'crushed red chile'], 9.99, 1.8);
   spice('dried_chilies', 'Dried red chilies', ['dried red chilies', 'dried red chili', 'dried chilies', 'chiles de arbol'], 11.99, 1, { conv: { each: 0.5 } });
+  // Dried herbs and seasonings for spice mixes (estimated bulk prices; the fresh herbs are under Produce).
+  spice('dried_basil', 'Dried basil', ['dried basil', 'basil leaves dried'], 12.99, 0.7);
+  spice('dill_weed', 'Dill weed (dried)', ['dill weed', 'dried dill', 'dried dill weed'], 14.99, 1);
+  spice('dried_parsley', 'Dried parsley', ['dried parsley', 'parsley flakes', 'dried parsley flakes'], 14.99, 0.5);
+  spice('dried_sage', 'Dried sage (rubbed)', ['dried sage', 'rubbed sage', 'ground sage'], 13.99, 0.7);
+  spice('dried_tarragon', 'Dried tarragon', ['dried tarragon'], 24.99, 0.6);
+  spice('marjoram', 'Dried marjoram', ['marjoram', 'dried marjoram'], 14.99, 0.6);
+  spice('savory', 'Savory (dried)', ['savory', 'summer savory', 'winter savory', 'dried savory'], 16.99, 1.4, { note: 'Not always in the bulk bins: check the spice aisle' });
+  spice('chervil', 'Chervil (dried)', ['chervil', 'dried chervil'], 29.99, 0.6, { note: 'Hard to find: try the spice aisle or a specialty store' });
+  spice('dried_chives', 'Dried chives', ['dried chives', 'freeze-dried chives'], 34.99, 0.2);
+  spice('dried_mint', 'Dried mint', ['dried mint', 'dried spearmint'], 14.99, 0.5);
+  spice('dried_rosemary', 'Dried rosemary', ['dried rosemary'], 10.99, 1.2);
+  spice('ground_ginger', 'Ground ginger', ['ground ginger', 'ginger powder', 'dried ginger'], 11.99, 1.8);
+  spice('mustard_powder', 'Mustard powder', ['mustard powder', 'ground mustard', 'dry mustard', 'dried mustard'], 9.99, 2.5);
+  spice('garlic_flakes', 'Garlic flakes (dried minced garlic)', ['garlic flakes', 'dried minced garlic', 'minced dried garlic', 'dehydrated garlic', 'dried garlic flakes'], 9.99, 2.8);
+  spice('onion_flakes', 'Onion flakes (dried minced onion)', ['onion flakes', 'dried minced onion', 'minced dried onion', 'dehydrated onion', 'dried onion flakes'], 7.99, 1.7);
+  spice('lemon_peel', 'Dried lemon peel', ['dried lemon peel', 'lemon peel', 'dried lemon zest'], 19.99, 2);
+  spice('mace', 'Ground mace', ['mace', 'ground mace'], 34.99, 1.7);
+  add({ id: 'citric_acid', name: 'Citric acid', cat: 'Baking', base: 'g', pkg: { size: 213, label: '7.5 oz jar (canning aisle)', price: 4.48 }, conv: { tsp: 4 }, aliases: ['citric acid', 'sour salt'], dflt: 4 });
+  add({ id: 'buttermilk_powder', name: 'Buttermilk powder', cat: 'Baking', base: 'g', pkg: { size: 340, label: '12 oz canister', price: 6.98 }, conv: { tsp: 2, tbsp: 6, cup: 96 }, aliases: ['buttermilk powder', 'powdered buttermilk', 'dried buttermilk'], dflt: 2 });
   spice('cardamom', 'Green cardamom pods', ['cardamom pods', 'green cardamom', 'cardamom'], 39.99, 2, { conv: { pod: 0.2, each: 0.2 }, dflt: 1 });
   // Usually not in bulk bins, so priced as packaged:
   add({ id: 'amchur', name: 'Amchur (dried mango powder)', cat: 'Spices', base: 'g', pkg: { size: 100, label: '3.5 oz bag', price: 3.99 }, conv: { tsp: 2.5 }, aliases: ['amchur', 'amchur powder', 'amchoor', 'dried mango powder'], dflt: 2.5, note: 'Rarely at H-E-B. Indian grocer.' });
