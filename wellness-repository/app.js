@@ -337,6 +337,7 @@ function renderAch() {
   const list = checkAch(false), got = list.filter(a => S.ach[a.id]).length;
   const sc = list.score;
   $("achline").innerHTML = `<a href="#achievements"><span aria-hidden="true">★</span> ${sc.total.toLocaleString()} points · ${got} of ${list.length} achievements</a>`;
+  if ($("achpeek")) $("achpeek").textContent = `★ ${sc.total.toLocaleString()} points · ${got} of ${list.length} earned`;
   $("achsum").textContent = `${got} of ${list.length} earned. Badges come from your saved answers and the resources you mark as done, and once earned they stay.`;
   $("scorebox").innerHTML = `<p class="scoretotal"><span aria-hidden="true">★</span> <b>${sc.total.toLocaleString()}</b> points</p><table class="sct"><thead><tr><th>For</th><th>Count</th><th>Points</th></tr></thead><tbody>${sc.parts.map(([n, c, pt]) => `<tr><td>${esc(n)}</td><td>${c.toLocaleString()}</td><td>${pt.toLocaleString()}</td></tr>`).join("")}</tbody></table>
     <h3 style="margin-top:18px">Points by theme</h3><table class="sct"><thead><tr><th>Theme</th><th>Points</th><th>Intro</th><th>Advanced</th></tr></thead><tbody>${Object.entries(THEMES).map(([k, t]) => `<tr><td>${k} · ${esc(t.name)}</td><td>${themeScore(k).toLocaleString()}</td>${[2, 3].map(l => `<td>${levelOpen(k, l) ? `<span class="ok">Open</span>` : `${UNLOCK[l]}`}</td>`).join("")}</tr>`).join("")}</tbody></table>
@@ -700,7 +701,7 @@ function route(soft) {
   for (const v of ["home", "reader", "journal", "add"]) $(v).hidden = v !== view;
   if (view !== "reader") { stopPace(false); openId = null; if ($("score")) $("score").hidden = true; }
   document.querySelectorAll("#home nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h));
-  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderPool(); renderLibrary(); if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
+  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
   else if (view === "reader") { const id = h.slice(2); if (soft && openId === id) patchReaderFields(); else renderReader(id); checkAch(false); }
   else if (view === "journal") { renderJournal(); if (!soft) scrollTo(0, 0); }
   else if (!soft) scrollTo(0, 0);
@@ -710,6 +711,7 @@ function route(soft) {
 document.addEventListener("click", e => {
   const b = e.target.closest("button,a"); if (!b) return;
   if (b.id === "toastx") { $("toast").hidden = true; return; }
+  if (b.getAttribute("href") === "#achievements" && $("achfold")) $("achfold").open = true;
   if (b.closest("#toast") && b.tagName === "A") $("toast").hidden = true;
   if (b.dataset.jump) { e.preventDefault(); if (b.dataset.jump === "scan" && $("scanbox")) $("scanbox").open = true; $(b.dataset.jump)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
   if (b.matches(".opts button")) {
