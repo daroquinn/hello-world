@@ -23,7 +23,15 @@ window.Rescan = (() => {
     if (!find) return [html, false];
     const m = htmlRegex(find).exec(html);
     if (!m) return [html, false];
-    return [html.slice(0, m.index) + `<mark class="fix" title="Corrected after a rescan">${esc(rep)}</mark>` + html.slice(m.index + m[0].length), true];
+    // Tags caught inside the match must survive: a closer whose opener is before the match goes in front of the
+    // mark, and an opener whose closer is after it goes behind, so the page's markup stays balanced.
+    const before = [], after = [];
+    for (const t of m[0].match(/<[^>]+>/g) || []) {
+      const c = /^<\/\s*([a-z0-9]+)/i.exec(t), o = !c && /^<\s*([a-z0-9]+)/i.exec(t);
+      if (c) { const k = after.map(x => x[0]).lastIndexOf(c[1].toLowerCase()); if (k >= 0) after.splice(k, 1); else before.push(t); }
+      else if (o && !/\/>$/.test(t) && !/^(br|hr|img|wbr|input)$/i.test(o[1])) after.push([o[1].toLowerCase(), t]);
+    }
+    return [html.slice(0, m.index) + before.join("") + `<mark class="fix" title="Corrected after a rescan">${esc(rep)}</mark>` + after.map(x => x[1]).join("") + html.slice(m.index + m[0].length), true];
   }
   function plainReplace(s, find, rep) { const i = String(s).indexOf(find); return i < 0 ? [s, false] : [s.slice(0, i) + rep + s.slice(i + find.length), true]; }
 
