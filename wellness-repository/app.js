@@ -46,7 +46,10 @@ const all = () => rawAll().map(r => {
 });
 const byId = id => all().find(r => r.id === id);
 const qsOf = r => r.sections.flatMap(s => s.qs || []);
-const answered = (r, a) => qsOf(r).filter(q => q.type !== "pacer").filter(q => window.QT.answered(q, a?.[q.id])).length;
+const answered = (r, a) => qsOf(r).filter(q => q.type !== "pacer").filter(q => q.type === "tree" ? window.FT.answered(a?.[q.id]) : window.QT.answered(q, a?.[q.id])).length;
+/* Ongoing family chart: points per person entered (see familytree.js). */
+const chartPts = (r, a) => qsOf(r).filter(q => q.type === "tree").reduce((n, q) => n + window.FT.points(a?.[q.id]), 0);
+const chartPeople = (r, a) => qsOf(r).filter(q => q.type === "tree").reduce((n, q) => n + window.FT.count(a?.[q.id]), 0);
 const isDone = id => !!S.resp[id]?.done;
 const lvBars = n => `<span class="lv" aria-label="${LEVELS[n]}">${[1,2,3].map(i => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
 
@@ -88,7 +91,7 @@ function touch(rid) {
   const day = new Date().toLocaleDateString("en-CA");
   tsCache = null;
   if (!(r.days || []).includes(day)) r.days = [...(r.days || []), day].slice(-400);
-  lsSet("resp", S.resp);
+  queueMicrotask(() => lsSet("resp", S.resp)); // after the caller has changed the record
   clearTimeout(timers[rid]);
   timers[rid] = setTimeout(() => push(rid), 700);
   return r;
@@ -110,6 +113,7 @@ function setSync(t) { $("sync").textContent = t; }
 const CL = uid => "data/users/" + uid + "/claude";
 function fmtAns(q, v) {
   if (v == null || v === "") return "";
+  if (q.type === "tree") return window.FT.fmt(q, v);
   const o = q.options || [];
   if ((q.type === "mc" || q.type === "choice") && typeof v === "number") return o[v] ?? String(v);
   if (q.type === "checks" && Array.isArray(v)) return v.map(i => o[i] ?? i).join("; ");
@@ -173,7 +177,7 @@ function renderNotes() {
     </article>`;
   }).join("");
 }
-function setAnswer(rid, qid, val) { const r = touch(rid); r.answers[qid] = val; markSaved(qid); refreshProgress(rid); checkAch(true); }
+function setAnswer(rid, qid, val) { const r = touch(rid); r.answers[qid] = val; lsSet("resp", S.resp); markSaved(qid); refreshProgress(rid); checkAch(true); }
 function markSaved(qid) { const el = document.querySelector(`[data-saved="${qid}"]`); if (el) el.textContent = S.cloud ? "Saved" : "Saved on this device"; }
 
 async function connect() {
@@ -278,7 +282,7 @@ let tsCache = null;
 function resPoints(r) {
   const v = S.resp[r.id]; if (!v) return 0;
   const a = v.answers || {};
-  return answered(r, a) * PTS.answer + qsOf(r).filter(q => q.type === "mc" && a[q.id] === q.answer).length * PTS.right + (v.done ? PTS.done[r.level] : 0);
+  return answered(r, a) * PTS.answer + chartPts(r, a) + qsOf(r).filter(q => q.type === "mc" && a[q.id] === q.answer).length * PTS.right + (v.done ? PTS.done[r.level] : 0);
 }
 function themeScore(t) {
   if (!tsCache) { tsCache = {}; for (const r of all()) tsCache[r.theme] = (tsCache[r.theme] || 0) + resPoints(r); }
@@ -306,14 +310,14 @@ function newUnlocks() {
 const dayNum = d => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5);
 const wordsIn = v => typeof v === "string" ? (v.trim().match(/\S+/g) || []).length : v && typeof v === "object" ? Object.values(v).reduce((n, x) => n + wordsIn(x), 0) : 0;
 function achStats() {
-  const lib = all(), st = { started: 0, done: 0, answers: 0, words: 0, mcRight: 0, perfect: 0, themes: new Set(), cats: {}, levels: {}, evs: {}, byTheme: {}, days: new Set(), weekThemes: 0 };
+  const lib = all(), st = { chart: 0, chartPeople: 0, started: 0, done: 0, answers: 0, words: 0, mcRight: 0, perfect: 0, themes: new Set(), cats: {}, levels: {}, evs: {}, byTheme: {}, days: new Set(), weekThemes: 0 };
   const weeks = {};
   for (const r of lib) {
     const v = S.resp[r.id]; if (!v) continue;
     const a = v.answers || {}, k = answered(r, a);
     if (k) st.started++;
-    st.answers += k;
-    for (const q of qsOf(r)) if (q.type !== "mc" && q.type !== "pacer" && a[q.id] !== undefined) st.words += wordsIn(a[q.id]);
+    st.answers += k; st.chart += chartPts(r, a); st.chartPeople += chartPeople(r, a);
+    for (const q of qsOf(r)) if (q.type !== "mc" && q.type !== "pacer" && q.type !== "tree" && a[q.id] !== undefined) st.words += wordsIn(a[q.id]);
     const mcs = qsOf(r).filter(q => q.type === "mc"), right = mcs.filter(q => a[q.id] === q.answer).length;
     st.mcRight += right; if (mcs.length >= 3 && right === mcs.length) st.perfect++;
     (v.days || []).forEach(d => st.days.add(d));
@@ -345,6 +349,7 @@ function achList(st) {
     L("breadth", "themes-all", "Well-rounded", "Finish something in every theme.", st.themes.size, Object.keys(THEMES).length),
     L("breadth", "cats-all", "Mixed bag", "Finish a reading, a worksheet, a reference sheet and a self-care practice.", Object.keys(CATS).filter(c => st.cats[c]).length, 4),
     L("breadth", "week-4", "Week well spent", "Finish resources from 4 themes in the same week.", st.weekThemes, 4),
+    L("depth", "roots-15", "Roots", "Put 15 people on your family chart.", st.chartPeople, 15),
     L("depth", "adv-1", "Deep end", "Finish an advanced resource.", st.levels[3] || 0, 1),
     L("depth", "adv-5", "Scholar", "Finish 5 advanced resources.", st.levels[3] || 0, 5),
     L("depth", "acad-5", "Bookworm", "Finish 5 academic readings.", st.cats.academic || 0, 5),
@@ -375,7 +380,7 @@ const PTS = { answer: 5, right: 10, done: [0, 25, 40, 60], badge: 50 };
 function scoreOf(st, list) {
   const doneP = [1, 2, 3].reduce((n, l) => n + (st.levels[l] || 0) * PTS.done[l], 0);
   const parts = [["Questions answered", st.answers, st.answers * PTS.answer], ["Comprehension questions right", st.mcRight, st.mcRight * PTS.right],
-    ["Resources finished", st.done, doneP], ["Achievements", list.filter(a => S.ach[a.id]).length, list.filter(a => S.ach[a.id]).length * PTS.badge]];
+    ["Resources finished", st.done, doneP], ["Family chart entries", st.chartPeople, st.chart], ["Achievements", list.filter(a => S.ach[a.id]).length, list.filter(a => S.ach[a.id]).length * PTS.badge]];
   return { total: parts.reduce((n, p) => n + p[2], 0), parts };
 }
 let lastScore = null;
@@ -521,6 +526,7 @@ function lockedHTML(r) {
     </div></div></article>`;
 }
 let openId = null;
+window.FT.bind({ q: qid => byId(openId) && qsOf(byId(openId)).find(x => x.id === qid), get: qid => S.resp[openId]?.answers?.[qid], set: (qid, v) => setAnswer(openId, qid, v) });
 function qHTML(r, q) {
   const a = S.resp[r.id]?.answers || {}, v = a[q.id], fid = `a-${q.id}`;
   const p = r.community ? esc(q.prompt) : q.prompt;
@@ -539,6 +545,7 @@ function qHTML(r, q) {
       <p style="text-align:center;margin:4px 0 0"><output id="o-${q.id}">${v === undefined ? "–" : v}</output></p><p class="saved" data-saved="${q.id}"></p></div>`;
   }
   if (q.type === "sleeplog") return sleepHTML(r, q);
+  if (q.type === "tree") return window.FT.html(q, v);
   if (window.QT.TYPES.includes(q.type)) return window.QT.html(q, v);
   if (q.type === "pacer") return pacerHTML();
   return `<div class="q"><p><label for="${fid}">${p}</label></p><textarea id="${fid}" data-q="${q.id}">${esc(v || "")}</textarea><p class="saved" data-saved="${q.id}"></p></div>`;
@@ -732,6 +739,7 @@ function journalRows() {
 }
 function fmtAns(q, v) {
   if (q.type === "mc") return (q.options[v] ?? "") + (v === q.answer ? " (correct)" : "");
+  if (q.type === "tree") return window.FT.fmt(q, v);
   if (window.QT.TYPES.includes(q.type)) return window.QT.fmt(q, v);
   if (q.type === "sleeplog") return `${v.length} night(s) logged; average efficiency ${Math.round(v.map(calc).reduce((s, c) => s + c.se, 0) / v.length)}%`;
   if (q.type === "pacer") return `${v.sessions} session(s), ${v.minutes} min`;
@@ -818,7 +826,7 @@ document.addEventListener("click", e => {
   if (b.dataset.scapply) { const r = byId(openId); b.disabled = true; b.textContent = "Applying…"; window.Rescan.applyFinding(r, scanCtx(r), +b.dataset.scapply)?.catch(() => { b.disabled = false; b.textContent = "Couldn't save; try again"; }); return; }
   if (b.dataset.scundo) { b.disabled = true; window.Rescan.undo(scanCtx(byId(openId)), b.dataset.scundo).catch(() => { b.disabled = false; b.textContent = "Couldn't undo; try again"; }); return; }
   if (b.dataset.logdel) { const qid = b.dataset.logdel, q = qsOf(byId(openId)).find(x => x.id === qid), rec = touch(openId);
-    rec.answers[qid] = (rec.answers[qid] || []).filter((_, i) => i !== +b.dataset.i); $("lgl-" + qid).innerHTML = window.QT.logList(q, rec.answers[qid]); refreshProgress(openId); return; }
+    rec.answers[qid] = (rec.answers[qid] || []).filter((_, i) => i !== +b.dataset.i); lsSet("resp", S.resp); $("lgl-" + qid).innerHTML = window.QT.logList(q, rec.answers[qid]); refreshProgress(openId); return; }
   if (b.id === "donebtn") { const rec = touch(openId); rec.done = !rec.done; if (rec.done) rec.doneAt = Date.now(); refreshProgress(openId); checkAch(true); return; }
   if (b.id === "pcgo") { pace ? stopPace(true) : startPace(); return; }
   if (b.dataset.delnight) { const rec = touch(openId); rec.answers.log = (rec.answers.log || []).filter(x => x.date !== b.dataset.delnight); renderSleepList(); refreshProgress(openId); return; }
@@ -859,7 +867,7 @@ document.addEventListener("submit", e => {
   e.preventDefault();
   const qid = f.dataset.logform, q = qsOf(byId(openId)).find(x => x.id === qid), entry = window.QT.readLog(q);
   if (!entry) return;
-  const rec = touch(openId); rec.answers[qid] = [entry, ...(rec.answers[qid] || [])].slice(0, 200);
+  const rec = touch(openId); rec.answers[qid] = [entry, ...(rec.answers[qid] || [])].slice(0, 200); lsSet("resp", S.resp);
   window.QT.clearLog(q); $("lgl-" + qid).innerHTML = window.QT.logList(q, rec.answers[qid]); refreshProgress(openId);
 });
 document.addEventListener("change", async e => {

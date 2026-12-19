@@ -172,6 +172,17 @@ nav a.navth,.libtoc a,.badge,.medal{position:relative}
 .orb{width:180px;height:180px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--t) 50%,#fff),var(--td));transform:scale(.55);transition-property:transform;transition-timing-function:ease-in-out}
 .cue{font-weight:700;font-size:20px;min-height:1.4em}
 @media(prefers-reduced-motion:reduce){.orb{transition:none!important;transform:scale(.8)!important}}
+.ftwrap{margin:6px -4px 0;padding:4px}
+.ftg{display:grid;grid-template-columns:repeat(var(--cols),minmax(150px,1fr));gap:10px;min-width:640px}
+@media (max-width:600px){.ftg{grid-template-columns:repeat(var(--cols),minmax(92px,1fr));gap:6px;min-width:0}.ftb>button[data-ftsel]{padding:5px 7px}.ftb b{font-size:13.5px}.ftmore{display:none}.ftr{font-size:11px}}
+.ftc{display:flex;flex-direction:column;justify-content:space-around;gap:6px;min-height:calc(var(--rows) * 66px)}
+.ftb{display:flex;align-items:stretch;gap:4px}
+.ftb>button[data-ftsel]{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;text-align:left;min-height:56px;padding:6px 10px;border-radius:10px;border:1.5px dashed var(--line);background:var(--card);color:inherit;font-weight:500;line-height:1.2}
+.ftb.on>button[data-ftsel]{border:1.5px solid var(--t,var(--H))}
+.ftb.sel>button[data-ftsel]{box-shadow:0 0 0 3px color-mix(in srgb,var(--t,var(--H)) 45%,transparent)}
+.ftb b{font-size:14.5px;overflow-wrap:anywhere}.ftr,.fty{font-size:12px;opacity:.75}
+.ftmore{min-width:36px;padding:0;border-radius:10px}
+.ftnav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
 .grid2 label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:4px}
 .se{font-size:28px;font-weight:800;font-family:Fraunces,serif}
@@ -463,6 +474,7 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
 <script src="library-tranche13.js"></script>
 <script src="library-samhsa2.js"></script>
 <script src="library-family.js"></script>
+<script src="familytree.js"></script>
 <script src="rescan.js"></script>
 <script src="origtext.js"></script>
 <script src="app.js"></script>

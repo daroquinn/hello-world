@@ -24,6 +24,30 @@ const S_AL = { cite: "Allee, V. A Family History Questionnaire. Distributed by J
 
 window.LIB.push(
 
+/* ---------- 0. Ongoing family chart ---------- */
+{
+  id: "h-family-tree", theme: "H", cat: "worksheet", level: 1, ev: "practice", mins: 30, format: "Ongoing chart",
+  title: "Your family chart: an interactive pedigree you can keep adding to",
+  summary: "A genealogical chart that grows as you learn: you, your parents, grandparents and further back, plus siblings, children and other relatives. Every person you add earns points.",
+  sections: [
+    { h: "How the chart works",
+      body: `<p>This is an <b>ongoing</b> resource: come back whenever an interview, a document or a conversation turns up a name. Your chart is saved with your other answers, in your private journal.</p>
+<ul><li>It's a <b>pedigree chart</b>: you are on the left, and each person's two parents sit to their right. Click a box to fill it in. To go further back, pick someone and press <b>Show their ancestors</b> (or the <b>→</b> beside the right-hand column on wider screens). Phones show three generations at a time; wider screens show four.</li>
+<li>Boxes are numbered the way genealogists number ancestors (the <b>ahnentafel</b> system): you are #1, and the parents of person #k are #2k and #2k+1. Traditional charts put fathers on even numbers and mothers on odd ones; here "parent 1" and "parent 2" are just positions, so use whatever fits your family.</li>
+<li><b>Other relatives</b> (siblings, children, partners, step and adoptive family) go in the list under the chart.</li>
+<li>Dates can be rough: "about 1890", "1920s", "before 1850".</li></ul>
+<p><b>Points:</b> 5 for each person you name, 5 more once you add any date or place, and 5 more for a story or memory. They count toward your total and toward unlocking this theme's intro and advanced resources.</p>
+<p class="note small">Tips from the guides in this theme: mark family legends as legends, and note where each fact came from (a person, a certificate, a gravestone). Be careful with details about living relatives if you ever share the chart.</p>`,
+      qs: [{ id: "ft", type: "tree", prompt: "My family chart" }] },
+    { h: "Where to look next",
+      body: `<p>When a box stays empty, the other resources here can help: list what you know and who to ask in <a href="#r-h-know-gaps">Start with what you know</a>, then use the <a href="#r-h-question-bank">question pool</a> on a relative. Remember Charlton's warning in <a href="#r-h-evidence">the evidence guide</a>: stories about people from before the teller's own lifetime are passed-down accounts, worth recording and worth checking.</p>`,
+      qs: [{ id: "ft2", type: "text", prompt: "The next gap I want to fill, and who or what might fill it:" }] }
+  ],
+  related: ["h-know-gaps", "h-question-bank", "h-evidence"],
+  sources: [S_NM, S_AL, { cite: "Ahnentafel numbering (Eytzinger, 1590; popularised by Stephan Kekulé von Stradonitz, 1898).", find: "Explained in most genealogy guides, e.g. FamilySearch's research wiki." }],
+  similar: [{ name: "FamilySearch Family Tree (free, shared)", where: "familysearch.org" }, { name: "Gramps (free, open-source genealogy software that keeps your data on your computer)", where: "gramps-project.org" }, { name: "Smithsonian guide: illustrated family tree annotated with stories", where: "folklife.si.edu" }]
+},
+
 /* ---------- 1. What you know and what's missing ---------- */
 {
   id: "h-know-gaps", theme: "H", cat: "worksheet", level: 1, ev: "practice", mins: 25, format: "Planning worksheet",
@@ -47,7 +71,7 @@ window.LIB.push(
       qs: [{ id: "kg5", type: "log", prompt: "People to talk to", fields: [{ k: "n", label: "Name", type: "text" }, { k: "k", label: "What they might know", type: "text" }, { k: "d", label: "Contact by", type: "date" }] },
         { id: "kg6", type: "date", prompt: "I'll make the first contact by:" }] }
   ],
-  related: ["h-question-bank", "h-interview-plan", "h-life-letter"],
+  related: ["h-family-tree", "h-question-bank", "h-interview-plan"],
   sources: [S_NM, S_SI, S_AL],
   similar: [{ name: "FamilySearch (free family tree and Memories)", where: "familysearch.org" }, { name: "Library of Congress American Folklife Center, Folklife and Fieldwork", where: "loc.gov/folklife" }]
 },
@@ -430,7 +454,7 @@ window.LIB.push(
 <li><b>Storage</b>: FamilySearch Memories takes audio free; local libraries and historical societies may accept recordings (that needs a deposit agreement).</li></ul>`,
       qs: [{ id: "sf1", type: "checks", prompt: "Things I'd like to look up:", options: ["Smithsonian guide and forms", "NMAAHC guide", "StoryCorps questions", "OHA 2018 principles", "A transcription tool", "Somewhere to store recordings"] }] }
   ],
-  related: ["h-know-gaps", "h-ethics", "h-after"],
+  related: ["h-family-tree", "h-know-gaps", "h-ethics"],
   sources: [S_CC, S_SI],
   similar: [{ name: "American Folklore Society", where: "afsnet.org" }, { name: "National Genealogical Society", where: "ngsgenealogy.org" }, { name: "American Association for State and Local History", where: "aaslh.org" }]
 }
