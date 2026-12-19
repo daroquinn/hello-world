@@ -131,7 +131,7 @@ mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: in
 .two-col { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; }
 @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
 .plan-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.plan-row .t { flex: 1; cursor: pointer; }
+.plan-row .t { flex: 1; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
 .summary { margin-top: 12px; font-size: 1rem; }
 .summary strong { font-size: 1.3rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -385,6 +385,10 @@ textarea { width: 100%; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospac
 .wk-meta { margin-top: 2px; line-height: 1.7; }
 .macro-flag { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--ink); }
 .ann-pill { background: color-mix(in srgb, var(--hi) 35%, transparent); }
+.vegan-pill { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--ink); }
+.wk-swaps { margin-top: 4px; }
+.wk-swaps summary { cursor: pointer; }
+.wk-swaps ul { margin: 4px 0 0; padding-left: 1.2em; }
 .wk-in { white-space: nowrap; padding-top: 4px; }
 .wk-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 @media (max-width: 560px) {

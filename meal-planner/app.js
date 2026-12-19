@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-19'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-19b'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -839,6 +839,8 @@
         macros: Array.isArray(d.macros) && d.macros.length === 3 && d.macros.every((x) => Number.isFinite(+x)) ? d.macros.map(Number) : null,
         macroReliable: !!d.macroReliable, macroSource: d.macroSource === 'printed' ? 'printed' : 'estimate',
         flags: (Array.isArray(d.flags) ? d.flags : []).slice(0, 4).map((f) => wstr(f, 80)),
+        vegan: ['vegan', 'swap', 'not'].includes(d.vegan) ? d.vegan : '',
+        swaps: (Array.isArray(d.swaps) ? d.swaps : []).slice(0, 12).map((x) => wstr(x, 300)).filter(Boolean),
       })),
     })).filter((w) => w.start && w.dinners.length);
     return { title: wstr(data.title, 160), note: wstr(data.note, 1200), weeks };
@@ -891,18 +893,24 @@
           ${r ? `<span class="t" data-open="${esc(r.id)}" title="${esc(r.title)}">${esc(r.title.replace(/\s*\[[^\]]*\]?\s*$/, '').trim() || r.title)}</span>` : `<span class="t gone">${esc(d.title)}</span> <span class="small warn">no longer in your library</span>`}
           ${isAnn ? `<span class="pill ann-pill" title="${esc(a.title)}">Anniversary dinner</span>` : ''}
           ${!d.themed ? '<span class="pill" title="This recipe has no region tag, so it can go in any week">Untagged</span>' : ''}
+          ${d.vegan === 'vegan' ? '<span class="pill vegan-pill" title="No animal products in the ingredients">Vegan</span>' : ''}
+          ${d.vegan === 'swap' ? `<span class="pill vegan-pill" title="Vegan once you make the swaps listed below">Vegan with ${d.swaps.length > 1 ? `${d.swaps.length} swaps` : 'a swap'}</span>` : ''}
           ${d.light ? '<span class="pill" title="A lighter dish: serve it with rice, bread or another side to make a full dinner">Light: add a side</span>' : ''}
           <div class="wk-meta">${d.perServing != null ? `<span class="small">about ${money(d.perServing)} a serving</span> · ` : ''}${macro} ${flags}</div>
+          ${d.vegan === 'swap' && d.swaps.length ? `<details class="wk-swaps"><summary class="small">Vegan swaps</summary><ul class="small">${d.swaps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
         </div>
         ${r ? (planned.has(r.id) ? '<span class="small wk-in">✓ In plan</span>' : `<button class="btn small" data-plan="${esc(r.id)}" aria-label="Add ${esc(r.title)} to plan">Add</button>`) : ''}
       </li>`;
     }).join('');
     const nFlag = w.dinners.filter((d) => d.macroReliable && d.flags.length).length;
+    const nVegan = w.dinners.filter((d) => d.vegan === 'vegan' || d.vegan === 'swap').length;
+    const nSwap = w.dinners.filter((d) => d.vegan === 'swap').length;
     $('#weekView').innerHTML = `
       <p class="wk-ann"><strong>${esc(a.title || '')}</strong>${a.date ? ` · ${esc(wkDay(a.date))}` : ''}${a.about ? ` — ${esc(a.about)}` : ''}</p>
       <p class="small">Theme: <strong>${esc(w.theme)}</strong></p>
       <ol class="wk-days">${rows}</ol>
       <p class="small">${priced ? `About <strong>${money(total)}</strong> in ingredients for the week's dinners (what the recipes use, before rounding up to whole packages; things you have at home not taken off)${priced < w.dinners.length ? `, not counting ${w.dinners.length - priced} dinner${w.dinners.length - priced === 1 ? '' : 's'} without a price` : ''}.` : ''}
+        ${nVegan ? ` ${nVegan === w.dinners.length ? 'Every dinner is' : `${nVegan} of ${w.dinners.length} dinners ${nVegan === 1 ? 'is' : 'are'}`} vegan${nSwap ? ` (${nSwap} with simple swaps; the shopping list still shows the original ingredients, so buy the swaps instead)` : ''}.` : ''}
         ${nFlag ? ` ${nFlag} dinner${nFlag === 1 ? ' is' : 's are'} flagged as unbalanced (protein, carbs or fat); pair ${nFlag === 1 ? 'it' : 'them'} with something that evens it out.` : ''}</p>
       <div class="wk-actions">
         <button type="button" class="btn small primary" id="weekUse">Make this week my plan</button>
