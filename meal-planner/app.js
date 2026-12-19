@@ -2060,12 +2060,50 @@
       (skipped ? ` ${skipped} ${skipped === 1 ? 'was' : 'were'} already here and left as ${skipped === 1 ? 'it is' : 'they are'}.` : '') +
       (bad ? ` <span class="warn">${bad} entr${bad === 1 ? 'y' : 'ies'} couldn't be read.</span>` : '');
   }
+  // A guide file ({ app: 'meal-planner', kind: 'guides', source, guides: [{ itemIds, names, sections }] })
+  // adds sections to the guides of the items it names (by id, or by an item's name or words),
+  // after what's already there. Sections already in a guide aren't added twice.
+  async function mergeGuideFile(data) {
+    const list = Array.isArray(data.guides) ? data.guides : [];
+    const KINDS = new Set(GL.KINDS.map((k) => k.key));
+    const touched = new Map(); // itemId -> sections added
+    let unmatched = 0;
+    for (const entry of list) {
+      const ids = new Set((entry.itemIds || []).filter((id) => itemById(id)));
+      const names = new Set((entry.names || []).map(P.fold));
+      if (names.size) for (const it of state.catalog) if ([it.name].concat(it.aliases || []).some((w) => names.has(P.fold(w)))) ids.add(it.id);
+      if (!ids.size) { unmatched++; continue; }
+      const secs = (entry.sections || []).filter((x) => x && typeof x.text === 'string' && x.text.trim())
+        .map((x) => ({ kind: KINDS.has(x.kind) ? x.kind : 'other', label: String(x.label || '').slice(0, 120), text: x.text.trim() }));
+      for (const id of ids) {
+        const cur = guideFor(id);
+        const g = cur ? JSON.parse(JSON.stringify(cur)) : { sections: [] };
+        delete g.names;
+        const seen = new Set(g.sections.map((x) => P.fold(x.text)));
+        let n = 0;
+        for (const x of secs) if (!seen.has(P.fold(x.text))) { g.sections.push({ ...x }); seen.add(P.fold(x.text)); n++; }
+        if (!n) continue;
+        const src = String(entry.source || data.source || '').trim();
+        if (src && !(g.source || '').includes(src)) g.source = g.source ? `${g.source}; ${src}` : src;
+        g.updatedAt = new Date().toISOString();
+        state.guides[id] = g;
+        touched.set(id, (touched.get(id) || 0) + n);
+      }
+    }
+    await savePrefs();
+    for (const t of Object.keys(TAB_RENDER)) staleTabs.add(t);
+    renderTabIfStale(activeTab());
+    const nSec = [...touched.values()].reduce((a, b) => a + b, 0);
+    $('#dataStatus').innerHTML = `Added ${nSec} guide section${nSec === 1 ? '' : 's'} to ${touched.size} item${touched.size === 1 ? '' : 's'}${data.title ? ` from “${esc(data.title)}”` : ''}. Nothing else was changed.` +
+      (unmatched ? ` <span class="warn">${unmatched} entr${unmatched === 1 ? 'y matches' : 'ies match'} no item in your price list and ${unmatched === 1 ? 'was' : 'were'} skipped.</span>` : '');
+  }
   $('#importData').addEventListener('change', async (e) => {
     const file = e.target.files[0]; if (!file) return;
     try {
       const data = JSON.parse(await file.text());
       if (data && data.kind === 'tags') { await mergeTagFile(data); e.target.value = ''; return; }
       if (data && data.kind === 'recipes') { await mergeRecipeFile(data); e.target.value = ''; return; }
+      if (data && data.kind === 'guides') { await mergeGuideFile(data); e.target.value = ''; return; }
       if (!Array.isArray(data.recipes)) throw new Error('not a Meal Planner backup');
       for (const r of data.recipes) { await S.put('recipes', r); }
       state.recipes = await S.all('recipes');
