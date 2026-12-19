@@ -26,6 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const APP_VERSION = '2026-12-19'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -2228,6 +2229,8 @@
       if (data && data.kind === 'recipes') { await mergeRecipeFile(data); e.target.value = ''; return; }
       if (data && data.kind === 'guides') { await mergeGuideFile(data); e.target.value = ''; return; }
       if (data && data.kind === 'weeks') { await loadWeeksFile(data); e.target.value = ''; return; }
+      // A file from a newer version of the planner (a kind this copy doesn't know): say so, rather than "not a backup".
+      if (data && data.app === 'meal-planner' && data.kind && !Array.isArray(data.recipes)) throw Object.assign(new Error('newer'), { newer: data.kind });
       if (!Array.isArray(data.recipes)) throw new Error('not a Meal Planner backup');
       for (const r of data.recipes) { await S.put('recipes', r); }
       state.recipes = await S.all('recipes');
@@ -2238,7 +2241,11 @@
       state.recipes = await S.all('recipes'); await hidePrintChrome(true); await fixRecipeCards(true);
       rebuildCatalog(); await savePrefs(); renderAll();
       $('#dataStatus').textContent = `Restored ${data.recipes.length} recipes and your settings.`;
-    } catch (err) { $('#dataStatus').innerHTML = `<span class="warn">That file couldn't be restored: ${esc(err.message)}. Choose a backup saved from this app.</span>`; }
+    } catch (err) {
+      $('#dataStatus').innerHTML = err.newer
+        ? `<span class="warn">That's a “${esc(err.newer)}” file, made for a newer version of the planner than this one (${APP_VERSION}). Reload the page with Ctrl+Shift+R (Cmd+Shift+R on a Mac) to get the latest version, or replace your copy with the newest download, then try again.</span>`
+        : `<span class="warn">That file couldn't be restored: ${esc(err.message)}. Choose a backup saved from this app.</span>`;
+    }
     e.target.value = '';
   });
 
@@ -2335,6 +2342,7 @@
   }
   // ---------- start ----------
   (async function init() {
+    { const v = document.getElementById('appVersion'); if (v) v.textContent = `Planner version ${APP_VERSION} · reads backups and tag, recipe, guide and weeks files`; }
     try {
       state.recipes = await S.all('recipes');
       state.plan = await S.getKV('plan', []);
