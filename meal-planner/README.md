@@ -9,7 +9,14 @@ You need an internet connection the first time you upload, because the PDF reade
 
 You can also turn on GitHub Pages for this repo and open `…/meal-planner/` from anywhere.
 
-Your recipes, plan and price edits are saved **in that browser only** (IndexedDB).
+The downloaded copy saves your recipes, plan and price edits **in that browser only** (IndexedDB).
+
+### Cloud library (hosted planner)
+The planner hosted on claude.ai keeps your library in a private store there instead (the page's `db` capability, read and written only by the planner's owner), so it's the same on every computer and phone where you open the page, and clearing a browser loses nothing. The line under the title shows its state: *☁ Cloud library: N recipes, all changes saved*, *Saving N changes…*, or a warning with **Try again** if a save failed. Changes are saved a few at a time in the background, and the page asks before closing while any are still on their way. A change made on another device appears within a few seconds; if you're typing at the time, a note offers **Show the changes** instead.
+- **Getting your recipes in:** open the hosted planner and use **Prices & pantry → Restore backup** with a backup from the downloaded copy (*Back up data* there). If the browser you open it in already has recipes from the hosted page's old browser-only storage, a note offers **Move to the cloud**, which copies them with their original files and your settings (this browser's copy is left as it was).
+- **Original files** (for *Show original*) are stored as the page's uploaded files. Backups don't include originals, so recipes restored from one have none; new uploads keep theirs.
+- **How it's stored:** one document per recipe (`recipes/<id>`), one per setting (`kv/<name>`, split into parts over 200 KB), one per original (`files/<id>`, pointing at the uploaded file), and one change log per device (`log/<device>`) that tells other open copies what changed. Settings that only make sense in one browser (the backup folder) stay in that browser.
+- The downloaded copy can't reach the cloud library; it keeps its own list. `tests/cloud.js` checks all of this against a stand-in for claude.ai's store.
 
 ### Cloud backup
 On the Recipes tab, **Choose backup folder** and pick a folder inside Google Drive, OneDrive, Dropbox or iCloud Drive on your computer (their desktop apps sync it to the cloud). The app then keeps a full backup there automatically: 15 seconds after any change, when you switch away from the app, and when you open it. **Back up now** runs one straight away. The folder holds:

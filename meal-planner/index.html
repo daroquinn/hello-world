@@ -13,6 +13,7 @@
       <div>
         <h1>Meal Planner</h1>
         <p class="sub">Prices are estimates for H-E-B Riverside Dr, Austin. <a href="#" data-tab="prices">Edit them</a>. <span id="seasonNow"></span></p>
+        <p class="sub cloud-state" id="cloudState" aria-live="polite" hidden></p>
       </div>
       <div class="look">
         <details class="pal" id="palPick"><summary class="btn" id="palBtn" title="Choose a colourway"><span class="pal-dot" aria-hidden="true"></span>Colours</summary><div class="palgrid" id="palGrid" role="group" aria-label="Colourway"></div></details>
@@ -28,6 +29,7 @@
     </nav>
   </header>
 
+  <div id="cloudNote" class="frame-note cloud-note" role="status" hidden></div>
   <div id="frameNote" class="frame-note" role="note" hidden>
     <div>
       <strong>You’re using the planner inside the Claude app (or another page).</strong>

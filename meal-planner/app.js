@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-19b'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-19c'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -347,8 +347,10 @@
         if (path) { recipe.sourcePath = path; recipe.sourceFolder = folder; }
         const twin = [recipe.title, recipe.pdfTitle, P.cleanFilename(f.name)].map(dupKey).map((k) => known.get(k)).find(Boolean);
         if (twin) dupes.push(`“${recipe.title}” looks like “${twin.title.replace(/\[[^\]]*\]/g, '').trim()}”, which you already have`);
-        await S.put('files', { id, blob: new Blob([buf], { type: fileType(f) }) });
-        state.hasFile.add(id);
+        try {
+          await S.put('files', { id, blob: new Blob([buf], { type: fileType(f) }) });
+          state.hasFile.add(id);
+        } catch (e) { problems.push(`${f.name}: added, but its original file couldn't be kept (${e.message || e.code || e}), so Show original won't work for it`); }
         await S.put('recipes', recipe);
         state.recipes.push(recipe);
         ok++;
@@ -534,7 +536,7 @@
         files++;
       }
     } catch (e) { /* no originals folder: recipes and settings still come back */ }
-    for (const r of data.recipes) await S.put('recipes', r);
+    await S.putMany('recipes', data.recipes, (d, t) => { status.textContent = `Restoring recipes: ${d} of ${t}…`; });
     state.recipes = await S.all('recipes');
     state.plan = data.plan || []; state.pantry = new Set(data.pantry || []); state.overrides = data.overrides || {}; state.custom = data.custom || [];
     if (Array.isArray(data.checked)) state.checked = new Set(data.checked);
@@ -2132,6 +2134,16 @@
     a.download = `meal-planner-backup-${new Date().toISOString().slice(0, 10)}.json`;
     $('#backupBox').hidden = false;
   });
+  // Inside claude.ai a page can't download files directly; it asks the Claude app to save it.
+  $('#downloadBackup').addEventListener('click', async (e) => {
+    if (!window.claude || typeof window.claude.use !== 'function') return; // ordinary browser: the link works
+    e.preventDefault();
+    const filename = e.currentTarget.download || 'meal-planner-backup.json';
+    const dl = await window.claude.use('downloads').catch(() => null);
+    if (!dl) { $('#dataStatus').innerHTML = '<span class="warn">Saving files isn’t available here. Use <em>Copy backup</em> and paste it into a file instead.</span>'; return; }
+    try { await dl.save({ filename, data: $('#backupText').value }); $('#dataStatus').textContent = 'Backup saved.'; }
+    catch (err) { if (err && err.code !== 'cancelled' && err.code !== 'declined') $('#dataStatus').innerHTML = `<span class="warn">The backup wasn’t saved (${esc(err.message || err.code || err)}). Use <em>Copy backup</em> instead.</span>`; }
+  });
   $('#copyBackup').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('#backupText').value); $('#copyBackup').textContent = 'Copied ✓'; }
     catch (e) { $('#backupText').select(); $('#copyBackup').textContent = 'Press Ctrl/Cmd+C to copy'; }
@@ -2240,7 +2252,8 @@
       // A file from a newer version of the planner (a kind this copy doesn't know): say so, rather than "not a backup".
       if (data && data.app === 'meal-planner' && data.kind && !Array.isArray(data.recipes)) throw Object.assign(new Error('newer'), { newer: data.kind });
       if (!Array.isArray(data.recipes)) throw new Error('not a Meal Planner backup');
-      for (const r of data.recipes) { await S.put('recipes', r); }
+      $('#dataStatus').textContent = `Restoring ${data.recipes.length} recipes…`;
+      await S.putMany('recipes', data.recipes, (d, t) => { $('#dataStatus').textContent = `Restoring recipes${S.status().mode === 'cloud' ? ' to your cloud library' : ''}: ${d} of ${t}…`; });
       state.recipes = await S.all('recipes');
       state.plan = data.plan || []; state.pantry = new Set(data.pantry || []); state.overrides = data.overrides || {}; state.custom = data.custom || [];
       if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
@@ -2248,7 +2261,8 @@
       await mergeChayote(true);
       state.recipes = await S.all('recipes'); await hidePrintChrome(true); await fixRecipeCards(true);
       rebuildCatalog(); await savePrefs(); renderAll();
-      $('#dataStatus').textContent = `Restored ${data.recipes.length} recipes and your settings.`;
+      await S.idle();
+      $('#dataStatus').textContent = `Restored ${data.recipes.length} recipes and your settings${S.status().mode === 'cloud' ? ' to your cloud library' : ''}.`;
     } catch (err) {
       $('#dataStatus').innerHTML = err.newer
         ? `<span class="warn">That's a “${esc(err.newer)}” file, made for a newer version of the planner than this one (${APP_VERSION}). Reload the page with Ctrl+Shift+R (Cmd+Shift+R on a Mac) to get the latest version, or replace your copy with the newest download, then try again.</span>`
@@ -2348,8 +2362,84 @@
       }
     } catch (e) { /* tried again next time */ }
   }
+  // ---------- cloud library (hosted planner on claude.ai) ----------
+  function showCloudState(st) {
+    const el = $('#cloudState'); if (!el) return;
+    if (st.mode !== 'cloud') {
+      el.hidden = !st.cloudMissing;
+      el.innerHTML = st.cloudMissing ? '<span class="warn">Cloud library not connected: using this browser’s copy.</span> <button type="button" class="linkish" id="cloudReload">Try again</button>' : '';
+      return;
+    }
+    el.hidden = false;
+    const n = state.recipes ? state.recipes.length : st.loaded;
+    if (st.failed) el.innerHTML = `<span class="warn">☁ ${st.failed} change${st.failed === 1 ? '' : 's'} not saved to your cloud library${st.error ? ` (${esc(st.error)})` : ''}.</span> <button type="button" class="linkish" id="cloudRetry">Try again</button>`;
+    else if (st.pending) el.textContent = `☁ Saving ${st.pending} change${st.pending === 1 ? '' : 's'} to your cloud library…`;
+    else el.textContent = `☁ Cloud library: ${n.toLocaleString()} recipe${n === 1 ? '' : 's'}, all changes saved`;
+  }
+  S.onStatus = showCloudState;
+  document.addEventListener('click', (e) => {
+    if (e.target.id === 'cloudRetry') S.retry();
+    if (e.target.id === 'cloudReload') location.reload();
+  });
+  // Another device changed something: load it, unless you're typing here (then offer it).
+  let remoteWaiting = false;
+  async function applyRemote() {
+    remoteWaiting = false; $('#cloudNote').hidden = true;
+    state.recipes = await S.all('recipes');
+    state.plan = await S.getKV('plan', []);
+    const pantry = await S.getKV('pantry', null); if (pantry) state.pantry = new Set(pantry);
+    state.overrides = await S.getKV('overrides', {});
+    state.custom = await S.getKV('custom', []);
+    state.checked = new Set(await S.getKV('checked', []));
+    state.hasFile = new Set(await S.keys('files'));
+    state.includeOptional = await S.getKV('includeOptional', true);
+    state.bought = await S.getKV('bought', []);
+    state.guides = await S.getKV('guides', {});
+    state.weeks = await S.getKV('weeks', null);
+    if (typeof factsCache !== 'undefined') factsCache.clear();
+    state.recipes.forEach((r) => { if (typeof forgetRecipe === 'function') forgetRecipe(r.id); });
+    rebuildCatalog(); renderAll(); showCloudState(S.status());
+  }
+  S.onRemoteChange = () => {
+    const a = document.activeElement;
+    const typing = a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && a.type !== 'checkbox' && a.type !== 'radio';
+    if (!typing && !document.querySelector('dialog[open]')) { applyRemote(); return; }
+    remoteWaiting = true;
+    const n = $('#cloudNote'); n.hidden = false;
+    n.innerHTML = '<span>Your library was changed on another device.</span> <button type="button" class="btn small" id="cloudApply">Show the changes</button>';
+  };
+  document.addEventListener('click', (e) => { if (e.target.id === 'cloudApply') applyRemote(); });
+  document.addEventListener('visibilitychange', () => { if (remoteWaiting && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) applyRemote(); });
+  // First time on the cloud: offer to move what this browser already has.
+  async function offerMove() {
+    const st = S.status();
+    if (st.mode !== 'cloud' || st.uncertain || state.recipes.length) return;
+    const c = await S.localCounts();
+    if (!c.recipes) return;
+    const n = $('#cloudNote'); n.hidden = false;
+    n.innerHTML = `<span>Your cloud library is empty, and this browser has <strong>${c.recipes.toLocaleString()}</strong> recipe${c.recipes === 1 ? '' : 's'}${c.files ? ` and ${c.files.toLocaleString()} original file${c.files === 1 ? '' : 's'}` : ''} saved from before. Move ${c.recipes === 1 ? 'it' : 'them'} to the cloud, with your plan, prices and settings? This browser’s copy stays as it is.</span>
+      <button type="button" class="btn small primary" id="cloudMove">Move to the cloud</button> <button type="button" class="btn small ghost" id="cloudMoveNo">Not now</button>`;
+  }
+  document.addEventListener('click', async (e) => {
+    if (e.target.id === 'cloudMoveNo') { $('#cloudNote').hidden = true; return; }
+    if (e.target.id !== 'cloudMove') return;
+    const n = $('#cloudNote'); e.target.disabled = true;
+    try {
+      const r = await S.moveLocalToCloud((t) => { n.innerHTML = `<span>${esc(t)}</span>`; });
+      await applyRemote();
+      n.hidden = false;
+      n.innerHTML = `<span>Moved ${r.recipes.toLocaleString()} recipes, your settings and ${r.files.toLocaleString()} original file${r.files === 1 ? '' : 's'} to your cloud library.${r.skipped ? ` <span class="warn">${r.skipped} original file${r.skipped === 1 ? '' : 's'} couldn’t be moved (${esc(r.why)}); those recipes are there, but Show original won’t work for them.</span>` : ''}</span> <button type="button" class="btn small ghost" id="cloudMoveNo">OK</button>`;
+    } catch (err) { n.innerHTML = `<span class="warn">Moving stopped: ${esc(err.message || err.code || err)}. Nothing in this browser was changed; try again later.</span> <button type="button" class="btn small ghost" id="cloudMoveNo">OK</button>`; }
+  });
+
   // ---------- start ----------
   (async function init() {
+    await S.ready;
+    if (S.status().mode === 'cloud') {
+      document.documentElement.classList.add('cloud');
+      const fn = document.getElementById('frameNote');
+      if (fn) { const p = fn.querySelector('div'); if (p) p.innerHTML = '<strong>You’re using the hosted planner.</strong> Your recipes, plan and settings are kept in your cloud library on claude.ai, so they’re the same on every device where you open this page. Here it can’t read screenshots or scanned PDFs, back up to a folder, open originals in their own window, or print; for those, use the downloaded copy (it keeps its own recipe list in that browser).'; }
+    }
     { const v = document.getElementById('appVersion'); if (v) v.textContent = `Planner version ${APP_VERSION} · reads backups and tag, recipe, guide and weeks files`; }
     try {
       state.recipes = await S.all('recipes');
@@ -2416,5 +2506,7 @@
       backupAllowed(false).then((ok) => { backupNeedsPermission = !ok; renderBackupBar(); if (ok && Date.now() - lastBackup > 60 * 60 * 1000) runBackup(false); });
     }
     renderFolderBar();
+    showCloudState(S.status());
+    offerMove();
   })();
 })();
