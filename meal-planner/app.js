@@ -17,6 +17,7 @@
     hasFile: new Set(), // recipe ids whose original file is saved in the planner
     includeOptional: true,
     guides: {},        // itemId -> your guide (null = built-in guide deleted)
+    weeks: null,       // a themed-weeks file you loaded: { title, weeks: [{ start, theme, anniversary, dinners }] }
     bought: [],        // [{ id, itemId, amount (base units), qty, unit, addedAt }] bought without a plan
     catalog: [],
     match: null,
@@ -128,6 +129,7 @@
       S.setKV('includeOptional', state.includeOptional),
       S.setKV('bought', state.bought),
       S.setKV('guides', state.guides),
+      S.setKV('weeks', state.weeks),
     ]);
   }
 
@@ -389,7 +391,7 @@
   const typeForName = (n) => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[(/\.([a-z]+)$/i.exec(n) || [])[1]?.toLowerCase()] || 'application/pdf');
   const ORIGINAL_RE = /--([A-Za-z0-9_]+)\.(pdf|png|jpe?g|webp)$/i;
   function backupData() {
-    return { app: 'meal-planner', version: 2, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, checked: [...state.checked], includeOptional: state.includeOptional, bought: state.bought, guides: state.guides };
+    return { app: 'meal-planner', version: 2, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, checked: [...state.checked], includeOptional: state.includeOptional, bought: state.bought, guides: state.guides, weeks: state.weeks };
   }
   async function writeFileTo(dir, name, data) {
     const fh = await dir.getFileHandle(name, { create: true });
@@ -538,8 +540,9 @@
     if (typeof data.includeOptional === 'boolean') state.includeOptional = data.includeOptional;
     if (Array.isArray(data.bought)) state.bought = data.bought;
     if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
+    if (data.weeks && Array.isArray(data.weeks.weeks)) state.weeks = cleanWeeks(data.weeks);
     await mergeChayote(true);
-    await hidePrintChrome(true);
+    await hidePrintChrome(true); await fixRecipeCards(true);
     factsCache.clear();
     rebuildCatalog(); await savePrefs(); renderAll();
     status.textContent = `Restored ${data.recipes.length} recipe${data.recipes.length === 1 ? '' : 's'}, ${files} original file${files === 1 ? '' : 's'} and your settings from “${dir.name}” (backup from ${new Date(data.exportedAt).toLocaleString()}).`;
@@ -818,8 +821,119 @@
     $('#recipeDialog').showModal();
   }
 
+  // ---------- Themed weeks ----------
+  // A weeks file ({ app: 'meal-planner', kind: 'weeks', title, weeks: [...] }) is a calendar of
+  // dinners, one per day, each week themed on an anniversary that falls in it. Loading one
+  // replaces the calendar you had; your plan only changes when you use a week.
+  const wstr = (v, n = 300) => String(v ?? '').slice(0, n);
+  const isoDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : null;
+  function cleanWeeks(data) {
+    const weeks = (Array.isArray(data.weeks) ? data.weeks : []).slice(0, 104).map((w, i) => ({
+      week: +w.week || i + 1, start: isoDate(w.start), end: isoDate(w.end), theme: wstr(w.theme, 120),
+      anniversary: { date: isoDate(w.anniversary && w.anniversary.date), title: wstr(w.anniversary && w.anniversary.title, 160), about: wstr(w.anniversary && w.anniversary.about, 400) },
+      dinners: (Array.isArray(w.dinners) ? w.dinners : []).slice(0, 14).map((d) => ({
+        date: isoDate(d.date), recipeId: wstr(d.recipeId, 80), title: wstr(d.title, 300), themed: !!d.themed, light: !!d.light,
+        perServing: Number.isFinite(+d.perServing) && d.perServing !== null ? +d.perServing : null, servings: +d.servings || null,
+        cost: Number.isFinite(+d.cost) && d.cost !== null ? +d.cost : null,
+        macros: Array.isArray(d.macros) && d.macros.length === 3 && d.macros.every((x) => Number.isFinite(+x)) ? d.macros.map(Number) : null,
+        macroReliable: !!d.macroReliable, macroSource: d.macroSource === 'printed' ? 'printed' : 'estimate',
+        flags: (Array.isArray(d.flags) ? d.flags : []).slice(0, 4).map((f) => wstr(f, 80)),
+      })),
+    })).filter((w) => w.start && w.dinners.length);
+    return { title: wstr(data.title, 160), note: wstr(data.note, 1200), weeks };
+  }
+  async function loadWeeksFile(data) {
+    const w = cleanWeeks(data);
+    if (!w.weeks.length) { $('#dataStatus').innerHTML = '<span class="warn">That weeks file has no weeks in it.</span>'; return; }
+    state.weeks = w; weekIdx = null; try { localStorage.removeItem('mp-week'); } catch (e) { /* ignore */ }
+    await savePrefs();
+    staleTabs.add('plan'); renderTabIfStale(activeTab());
+    const have = new Set(state.recipes.map((r) => r.id));
+    const missing = new Set(w.weeks.flatMap((x) => x.dinners).filter((d) => !have.has(d.recipeId)).map((d) => d.recipeId)).size;
+    $('#dataStatus').innerHTML = `Loaded ${w.weeks.length} themed week${w.weeks.length === 1 ? '' : 's'}${w.title ? ` (“${esc(w.title)}”)` : ''}, ${wkDay(w.weeks[0].start)} to ${wkDay(w.weeks[w.weeks.length - 1].end || w.weeks[w.weeks.length - 1].start, true)}. See them on the Plan tab. Nothing else was changed.` +
+      (missing ? ` <span class="warn">${missing} recipe${missing === 1 ? ' is' : 's are'} no longer in your library.</span>` : '');
+  }
+  const wkDay = (iso, year) => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { weekday: year ? undefined : 'short', month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+  let weekIdx = null;
+  function defaultWeekIdx(W) {
+    const today = new Date().toISOString().slice(0, 10);
+    const i = W.findIndex((w) => (w.end || w.start) >= today);
+    return i < 0 ? W.length - 1 : i;
+  }
+  function renderWeeks() {
+    const box = $('#weeksBox');
+    const W = state.weeks && state.weeks.weeks;
+    box.hidden = !(W && W.length);
+    if (box.hidden) return;
+    if (weekIdx == null) { try { const v = localStorage.getItem('mp-week'); if (v != null && W[+v]) weekIdx = +v; } catch (e) { /* ignore */ } }
+    if (weekIdx == null || weekIdx >= W.length) weekIdx = defaultWeekIdx(W);
+    try { localStorage.setItem('mp-week', String(weekIdx)); } catch (e) { /* ignore */ }
+    const range = (w) => `${new Date(w.start + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}–${new Date((w.end || w.start) + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+    $('#weekPick').innerHTML = W.map((w, i) => `<option value="${i}" ${i === weekIdx ? 'selected' : ''}>Week ${w.week} · ${esc(range(w))} · ${esc(w.theme)}</option>`).join('');
+    $('#weekPrev').disabled = weekIdx === 0; $('#weekNext').disabled = weekIdx === W.length - 1;
+    const w = W[weekIdx];
+    const byId = new Map(state.recipes.map((r) => [r.id, r]));
+    const planned = new Set(state.plan.map((p) => p.recipeId));
+    const a = w.anniversary || {};
+    let total = 0, priced = 0;
+    const rows = w.dinners.map((d) => {
+      const r = byId.get(d.recipeId);
+      if (d.cost != null) { total += d.cost; priced++; }
+      const isAnn = a.date && d.date === a.date;
+      const macro = d.macros && d.macroReliable
+        ? `<span class="small" title="${d.macroSource === 'printed' ? 'From the nutrition facts printed with the recipe' : 'Estimated from the ingredients'}">Protein ${d.macros[0]}% · carbs ${d.macros[1]}% · fat ${d.macros[2]}% of calories${d.macroSource === 'printed' ? '' : ' (est.)'}</span>`
+        : '<span class="small">Not enough ingredient detail to estimate macros</span>';
+      const flags = d.macroReliable ? d.flags.map((f) => `<span class="pill macro-flag" title="Outside the usual balance for a meal (protein 10–35%, fat 20–35%, carbs 45–65% of calories)">${esc(f)}</span>`).join(' ') : '';
+      return `<li class="wk-day${isAnn ? ' ann' : ''}">
+        <span class="wk-date">${esc(wkDay(d.date))}</span>
+        <div class="wk-main">
+          ${r ? `<span class="t" data-open="${esc(r.id)}" title="${esc(r.title)}">${esc(r.title.replace(/\s*\[[^\]]*\]?\s*$/, '').trim() || r.title)}</span>` : `<span class="t gone">${esc(d.title)}</span> <span class="small warn">no longer in your library</span>`}
+          ${isAnn ? `<span class="pill ann-pill" title="${esc(a.title)}">Anniversary dinner</span>` : ''}
+          ${!d.themed ? '<span class="pill" title="This recipe has no region tag, so it can go in any week">Untagged</span>' : ''}
+          ${d.light ? '<span class="pill" title="A lighter dish: serve it with rice, bread or another side to make a full dinner">Light: add a side</span>' : ''}
+          <div class="wk-meta">${d.perServing != null ? `<span class="small">about ${money(d.perServing)} a serving</span> · ` : ''}${macro} ${flags}</div>
+        </div>
+        ${r ? (planned.has(r.id) ? '<span class="small wk-in">✓ In plan</span>' : `<button class="btn small" data-plan="${esc(r.id)}" aria-label="Add ${esc(r.title)} to plan">Add</button>`) : ''}
+      </li>`;
+    }).join('');
+    const nFlag = w.dinners.filter((d) => d.macroReliable && d.flags.length).length;
+    $('#weekView').innerHTML = `
+      <p class="wk-ann"><strong>${esc(a.title || '')}</strong>${a.date ? ` · ${esc(wkDay(a.date))}` : ''}${a.about ? ` — ${esc(a.about)}` : ''}</p>
+      <p class="small">Theme: <strong>${esc(w.theme)}</strong></p>
+      <ol class="wk-days">${rows}</ol>
+      <p class="small">${priced ? `About <strong>${money(total)}</strong> in ingredients for the week's dinners (what the recipes use, before rounding up to whole packages; things you have at home not taken off)${priced < w.dinners.length ? `, not counting ${w.dinners.length - priced} dinner${w.dinners.length - priced === 1 ? '' : 's'} without a price` : ''}.` : ''}
+        ${nFlag ? ` ${nFlag} dinner${nFlag === 1 ? ' is' : 's are'} flagged as unbalanced (protein, carbs or fat); pair ${nFlag === 1 ? 'it' : 'them'} with something that evens it out.` : ''}</p>
+      <div class="wk-actions">
+        <button type="button" class="btn small primary" id="weekUse">Make this week my plan</button>
+        <button type="button" class="btn small" id="weekAdd">Add the week to my plan</button>
+        <span id="weekMsg" class="small" aria-live="polite"></span>
+      </div>`;
+  }
+  async function useWeek(replace) {
+    const w = state.weeks.weeks[weekIdx];
+    const have = new Set(state.recipes.map((r) => r.id));
+    const ids = w.dinners.map((d) => d.recipeId).filter((id) => have.has(id));
+    if (replace) state.plan = ids.map((id) => ({ recipeId: id, scale: 1 }));
+    else for (const id of ids) if (!state.plan.some((p) => p.recipeId === id)) state.plan.push({ recipeId: id, scale: 1 });
+    await savePrefs(); renderAll();
+    const m = $('#weekMsg'); if (m) m.textContent = replace ? `Your plan is now week ${w.week}'s ${ids.length} dinners.` : `Added week ${w.week}'s dinners to your plan.`;
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('#weekUse,#weekAdd,#weekPrev,#weekNext');
+    if (!b || !state.weeks) return;
+    if (b.id === 'weekPrev' || b.id === 'weekNext') { weekIdx = Math.max(0, Math.min(state.weeks.weeks.length - 1, weekIdx + (b.id === 'weekNext' ? 1 : -1))); renderWeeks(); $('#' + b.id).focus(); return; }
+    if (b.id === 'weekUse' && state.plan.length && b.dataset.armed !== '1') {
+      b.dataset.armed = '1'; b.textContent = 'Replace your current plan? Click again';
+      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'Make this week my plan'; } }, 4000);
+      return;
+    }
+    await useWeek(b.id === 'weekUse');
+  });
+  $('#weekPick').addEventListener('change', (e) => { weekIdx = +e.target.value; renderWeeks(); $('#weekPick').focus(); });
+
   // ---------- Plan tab ----------
   function renderPlan() {
+    renderWeeks();
     const el = $('#planList');
     const recipeById = Object.fromEntries(state.recipes.map((r) => [r.id, r]));
     state.plan = state.plan.filter((p) => recipeById[p.recipeId]);
@@ -2001,7 +2115,7 @@
 
   // backup / restore (recipes + settings; PDFs themselves are not included)
   $('#exportData').addEventListener('click', () => {
-    const data = { version: 1, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, bought: state.bought, guides: state.guides };
+    const data = { version: 1, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, bought: state.bought, guides: state.guides, weeks: state.weeks };
     const json = JSON.stringify(data);
     $('#backupText').value = json;
     const a = $('#downloadBackup');
@@ -2113,13 +2227,15 @@
       if (data && data.kind === 'tags') { await mergeTagFile(data); e.target.value = ''; return; }
       if (data && data.kind === 'recipes') { await mergeRecipeFile(data); e.target.value = ''; return; }
       if (data && data.kind === 'guides') { await mergeGuideFile(data); e.target.value = ''; return; }
+      if (data && data.kind === 'weeks') { await loadWeeksFile(data); e.target.value = ''; return; }
       if (!Array.isArray(data.recipes)) throw new Error('not a Meal Planner backup');
       for (const r of data.recipes) { await S.put('recipes', r); }
       state.recipes = await S.all('recipes');
       state.plan = data.plan || []; state.pantry = new Set(data.pantry || []); state.overrides = data.overrides || {}; state.custom = data.custom || [];
       if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
+    if (data.weeks && Array.isArray(data.weeks.weeks)) state.weeks = cleanWeeks(data.weeks);
       await mergeChayote(true);
-      state.recipes = await S.all('recipes'); await hidePrintChrome(true);
+      state.recipes = await S.all('recipes'); await hidePrintChrome(true); await fixRecipeCards(true);
       rebuildCatalog(); await savePrefs(); renderAll();
       $('#dataStatus').textContent = `Restored ${data.recipes.length} recipes and your settings.`;
     } catch (err) { $('#dataStatus').innerHTML = `<span class="warn">That file couldn't be restored: ${esc(err.message)}. Choose a backup saved from this app.</span>`; }
@@ -2171,6 +2287,31 @@
       await S.setKV('printChromeHidden', true);
     } catch (e) { /* tried again next time */ }
   }
+  // Recipe cards from WP Recipe Maker sites (The Foodie Takes Flight, Omnivore's Cookbook…).
+  // Lines saved with a "◦" or "▪" bullet in front (The Foodie Takes Flight, Omnivore's Cookbook)
+  // used to lose their amounts, so they priced as one package and could match the wrong item
+  // ("◦ 6 cloves garlic" → whole cloves). Read them again; your item choices and hidden lines stay.
+  const BULLET_RE = /^\s*[◦▪▫●○■□‣⁃∙]/;
+  const SHORTHAND_RE = /^\s*[\d½¼¾⅓⅔/ .-]+\s*(T|Tb|TB|Tbs|t|c)\.?\s/; // "1 T oil" was read as one whole bottle
+  async function fixRecipeCards(force) {
+    try {
+      if (!force && (await S.getKV('recipeCardsFixed', false))) return;
+      for (const r of state.recipes) {
+        let n = 0;
+        for (const g of r.ingredients || []) {
+          if (g.header || !(BULLET_RE.test(g.raw || '') || SHORTHAND_RE.test(g.raw || ''))) continue;
+          const p = P.parseIngredient(g.raw);
+          Object.assign(g, { amounts: p.amounts, name: p.name, matchText: p.matchText, fullText: p.fullText, optional: !!(p.optional || g.optional), garnish: p.garnish, free: p.free });
+          n++;
+        }
+        // …and the same sites' "Servings  465 kcal" was read as 465 servings.
+        const kcal = String(r.text || '').match(/\bServings\s+(\d+)\s*kcal\b/i);
+        if (kcal && +kcal[1] === +r.servings) { const sv = P.servingsFromCard(r.text); if (sv && sv !== +r.servings) { r.servings = sv; n++; } }
+        if (n) { await S.put('recipes', r); if (typeof forgetRecipe === 'function') forgetRecipe(r.id); }
+      }
+      await S.setKV('recipeCardsFixed', true);
+    } catch (e) { /* tried again next time */ }
+  }
   // force: also after restoring a backup made before this change.
   async function mergeChayote(force) {
     // The built-in Chayote item is gone in favour of the one you added: move any guide you saved
@@ -2206,11 +2347,13 @@
       state.includeOptional = await S.getKV('includeOptional', true);
       state.bought = await S.getKV('bought', []);
       state.guides = await S.getKV('guides', {});
+      state.weeks = await S.getKV('weeks', null);
     } catch (e) {
       $('#uploadStatus').innerHTML = '<span class="warn">This browser blocked local storage, so nothing you do here will be saved.</span>';
     }
     await mergeChayote(false);
     await hidePrintChrome(false);
+    await fixRecipeCards(false);
     // One-time switch: name existing recipes after their files (unless you renamed one yourself).
     try {
       if (!(await S.getKV('titlesFromFilenames', false))) {

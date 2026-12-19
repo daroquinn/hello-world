@@ -88,12 +88,12 @@
   // ---------- single ingredient line ----------
   const LEADING_QTY_RE = new RegExp(`^(?:about\\s+|approx\\.?\\s+)?(${RANGE})`, 'i');
   function startsWithQty(s) {
-    s = normFractions(s).replace(/^[•·\-*–]\s*/, '');
+    s = normFractions(s).replace(/^[•·◦▪▫●○■□‣⁃∙\-*–—]\s*/, '');
     return /^(?:about\s+)?\d/.test(s) || /^(a|an|one|two|three|half)\s+(pinch|handful|few|dash|splash|cup|tablespoon|teaspoon|clove|bunch|head)\b/i.test(s) || /^(big|large|small)\s+handful\b/i.test(s);
   }
 
   function parseIngredient(raw) {
-    let s = normFractions(raw).replace(/^[•·\-*–]\s*/, '').replace(/\s+/g, ' ').trim();
+    let s = normFractions(raw).replace(/^[•·◦▪▫●○■□‣⁃∙\-*–—]\s*/, '').replace(/\s+/g, ' ').trim();
     const optional = /\boptional\b/i.test(s);
     const garnish = /\b(for serving|to serve|for garnish|for topping|to garnish|for the top)\b/i.test(s);
 
@@ -126,7 +126,10 @@
         break;
       }
       let unit = null;
-      const um = rest.match(new RegExp(`^(${UNIT_RE})\\.?(?![a-z])`, 'i'));
+      // Cookbook shorthand, where case matters: "1 T" is a tablespoon, "1 t" a teaspoon, "1 c" a cup.
+      const sh = rest.match(/^(T|Tb|TB|Tbs|t|c)\.?(?![A-Za-z])/);
+      if (sh) { unit = /^T/.test(sh[1]) ? 'tbsp' : sh[1] === 't' ? 'tsp' : 'cup'; rest = rest.slice(sh[0].length).trim(); }
+      const um = unit ? null : rest.match(new RegExp(`^(${UNIT_RE})\\.?(?![a-z])`, 'i'));
       if (um) { unit = unitInfo(um[1]).unit; rest = rest.slice(um[0].length).trim(); }
       // a size spec like "14-oz can" right after the number: "1 14-oz can"
       const spec = rest.match(new RegExp(`^(${NUM})\\s*-?\\s*(${UNIT_RE})\\b\\s*`, 'i'));
@@ -295,13 +298,25 @@
     return name || 'Untitled recipe';
   }
 
+  // Recipe cards printed from WP Recipe Maker sites lay out "Servings  Calories" as columns, so
+  // the text reads "Servings  465 kcal  …  4 people": the servings are the first number after
+  // the calories, before INGREDIENTS or EQUIPMENT.
+  function servingsFromCard(text) {
+    const m = String(text || '').match(/\bServings\s+(\d+)\s*kcal\b/i);
+    if (!m) return null;
+    const seg = text.slice(m.index + m[0].length, m.index + m[0].length + 400).split(/\b(?:INGREDIENTS|EQUIPMENT|INSTRUCTIONS)\b/)[0];
+    const n = seg.match(/(?<![\d.,])(\d{1,3})(?![\d.,])/);
+    return n && +n[1] > 0 ? +n[1] : null;
+  }
   function findServings(lines) {
+    const card = servingsFromCard(lines.slice(0, 80).map((l) => l.text).join('\n'));
+    if (card) return card;
     for (const l of lines.slice(0, 80)) {
       const t = l.text.replace(/\b(?:[A-Z] ){2,}[A-Z]\b/g, (m) => m.replace(/ /g, '')); // "Y I E L D" -> "YIELD"
       // "Yield: 20 golubtsi (4-6 servings)": a count of servings beats a count of pieces.
       const pieces = /\b(?:yield|makes)\s*:?\s*\d+(?:\s*(?:-|–|to)\s*\d+)?\s+(?!servings?\b|people\b|portions?\b)[a-z]/i.test(t);
       const m = (pieces && t.match(/\b(\d+)(?:\s*(?:-|–|to)\s*\d+)?\s+servings\b/i))
-        || t.match(/\b(?:serves|servings?|yield|makes)\s*:?\s*(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/i) || t.match(/\((\d+)\s+servings?/i) || t.match(/\b(\d+)\s+servings\b/i);
+        || t.match(/\b(?:serves|servings?|yield|makes)\s*:?\s*(\d+)(?!\d|\s*kcal)(?:\s*(?:-|–|to)\s*(\d+))?/i) || t.match(/\((\d+)\s+servings?/i) || t.match(/\b(\d+)\s+servings\b/i);
       if (m) return +m[1];
     }
     return null;
@@ -313,7 +328,7 @@
   // cut an ingredient list in two at the page break.
   const PRINT_HEAD_RE = /^(\d+\s+of\s+\d+\s+)?\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}(\s*[AP]M)?\b/i;
   // A line ending in a web address (the page's title may come first), unless it starts with an amount.
-  const PRINT_FOOT_RE = /^(?![\s•·]*[\d½¼¾⅓⅔⅛]).{0,160}?\s*https?:\/\/\S+(\s+\d+\s*(\/|of)\s*\d+)?\s*$/i;
+  const PRINT_FOOT_RE = /^(?![\s•·◦▪●○■‣]*[\d½¼¾⅓⅔⅛]).{0,160}?\s*https?:\/\/\S+(\s+\d+\s*(\/|of)\s*\d+)?\s*$/i;
   const SCALE_RE = /^scale\s+(½|1\/2|1)\s*x\b/i;
   const isPrintChromeText = (t) => { t = String(t || '').trim(); return PRINT_HEAD_RE.test(t) || PRINT_FOOT_RE.test(t) || SCALE_RE.test(t); };
   const isPrintChrome = (l) => isPrintChromeText(l.text) || (/^\d+\s*\/\s*\d+$/.test(l.text.trim()) && l.size < 9);
@@ -405,7 +420,7 @@
     const out = [];
     let prev = null;
     for (const l of collected) {
-      const t = l.text.replace(/^[•·]\s*/, '');
+      const t = l.text.replace(/^[•·◦▪●○■‣]\s*/, '');
       const qty = startsWithQty(t);
       let cont = false;
       const exactHeader = /:$/.test(t) || /^(optional|garnish|to serve|topping|batter|dough|filling|sauce)$/i.test(t);
@@ -561,7 +576,7 @@
     return { temp: null, how: 'none' };
   }
 
-  const api = { authorFromSource, SOURCE_AUTHORS, detectAuthor, detectServingTemp, parseRecipe, parseIngredient, buildMatcher, unitInfo, fold, normFractions, cleanFilename, isPrintChromeText };
+  const api = { authorFromSource, SOURCE_AUTHORS, detectAuthor, detectServingTemp, parseRecipe, parseIngredient, buildMatcher, unitInfo, fold, normFractions, cleanFilename, isPrintChromeText, servingsFromCard };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MP_PARSE = api;
 })(typeof window !== 'undefined' ? window : globalThis);

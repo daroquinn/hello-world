@@ -369,3 +369,25 @@ textarea { width: 100%; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospac
 .g-paste { margin: 10px 0; }
 .g-paste summary { cursor: pointer; }
 .g-src { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; font-size: .84rem; color: var(--muted); }
+
+/* Themed weeks (Plan tab) */
+.weeks { margin-bottom: 22px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.wk-nav { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.wk-nav select { flex: 1; min-width: 0; width: 100%; text-overflow: ellipsis; }
+#tab-plan .two-col > * { min-width: 0; }
+.wk-ann { margin: 6px 0 2px; }
+.wk-days { list-style: none; margin: 8px 0; padding: 0; }
+.wk-day { display: grid; grid-template-columns: 6.5em 1fr auto; gap: 4px 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.wk-day.ann { background: color-mix(in srgb, var(--hi) 12%, transparent); }
+.wk-date { font-weight: 600; font-size: .85rem; padding-top: 2px; }
+.wk-main .t { cursor: pointer; }
+.wk-main .t.gone { cursor: default; opacity: .7; }
+.wk-meta { margin-top: 2px; line-height: 1.7; }
+.macro-flag { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--ink); }
+.ann-pill { background: color-mix(in srgb, var(--hi) 35%, transparent); }
+.wk-in { white-space: nowrap; padding-top: 4px; }
+.wk-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+@media (max-width: 560px) {
+  .wk-day { grid-template-columns: 1fr auto; }
+  .wk-date { grid-column: 1 / -1; }
+}

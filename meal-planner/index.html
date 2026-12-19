@@ -111,6 +111,15 @@
     <section id="tab-plan" class="tab">
       <div class="two-col">
         <div>
+          <section id="weeksBox" class="weeks" hidden aria-labelledby="weeksH">
+            <h2 id="weeksH">Themed weeks</h2>
+            <div class="wk-nav">
+              <button type="button" class="btn small" id="weekPrev" aria-label="Previous week">‹</button>
+              <select id="weekPick" aria-label="Week"></select>
+              <button type="button" class="btn small" id="weekNext" aria-label="Next week">›</button>
+            </div>
+            <div id="weekView"></div>
+          </section>
           <h2>This plan</h2>
           <div id="planList"></div>
           <div id="planSummary" class="summary"></div>
