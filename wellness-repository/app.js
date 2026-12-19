@@ -9,7 +9,8 @@ const THEMES = {
   D: { name: "Harm reduction", blurb: "Practical, evidence-based ways to reduce the risks of alcohol and drug use, ride out cravings and cut back at your own pace, whatever your goal." },
   E: { name: "Sleep & mental hygiene", blurb: "Evidence-graded habits for sleep, breathing, food and movement, plus body-based skills for getting through intense moments: the everyday care of a nervous system." },
   F: { name: "Values, ethics & meaning", blurb: "What matters to you and why: logotherapy and existential therapy, values clarification, and everyday ethics." },
-  G: { name: "Learning & attention", blurb: "How learning works and how to work with your attention: study techniques rated by the evidence, mindset about ability, and strategies for learning and attention difficulties." }
+  G: { name: "Learning & attention", blurb: "How learning works and how to work with your attention: study techniques rated by the evidence, mindset about ability, and strategies for learning and attention difficulties." },
+  H: { name: "Family & legacy", blurb: "Gathering and keeping family stories: oral history interviewing, consent and preservation, family folklore, and what you want to pass on." }
 };
 const CATS = { academic: "Academic resource", worksheet: "Therapy worksheet", reference: "Reference sheet / backgrounder", selfcare: "Self-care & bioregulation" };
 const LEVELS = { 1: "Preparatory", 2: "Intro", 3: "Advanced" };
@@ -150,7 +151,7 @@ function watchClaude() {
     const d = snap.docs.find(x => x.exists && x.id === "prefs"); S.prefs = d ? JSON.parse(JSON.stringify(d.data())) : {}; renderNotes();
   }, () => {});
 }
-const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#(theme-[A-G](-l[123])?|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
+const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#(theme-[A-H](-l[123])?|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
 function renderNotes() {
   const box = $("notes"); if (!box) return;
   $("notespause").hidden = !S.cloud;

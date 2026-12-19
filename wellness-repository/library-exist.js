@@ -16,7 +16,7 @@ window.LIB.push(
 
 /* ---------- Worksheet: ACT tombstone ---------- */
 {
-  id: "f-tombstone", theme: "F", cat: "worksheet", level: 1, ev: "practice", mins: 15, format: "Therapy worksheet",
+  id: "f-tombstone", theme: "H", cat: "worksheet", level: 1, ev: "practice", mins: 15, format: "Therapy worksheet",
   title: "The tombstone exercise: what do you want your life to stand for?",
   summary: "Write two epitaphs: one for a life spent controlling and avoiding, one for a life lived by what matters to you. Then choose.",
   adapted: { title: "Acceptance and Commitment Therapy: Tombstone Exercise", by: "Seaghan Coleman, LCSW, Third Wave Psychotherapy", year: 2015, where: "ThirdWavePsychotherapy.net (spelled \"Pyschotherapy\" on the handout); the handout says \"permission granted to copy freely for client use\"" },
@@ -39,7 +39,7 @@ window.LIB.push(
         { id: "tb6", type: "text", prompt: "How much of my week goes to the left stone, and how much to the right?" },
         { id: "tb7", type: "line", prompt: "One thing I'll do this week that belongs on the right stone:" }] }
   ],
-  related: ["c-needs", "f-lebenswelt", "f-exist-ethics"],
+  related: ["c-needs", "h-life-letter", "f-exist-ethics"],
   sources: [
     { cite: "Coleman, S. (2015). Acceptance and Commitment Therapy: Tombstone Exercise [Handout]. Third Wave Psychotherapy.", find: "ThirdWavePsychotherapy.net (as printed on the handout)." },
     { cite: "Hayes, S. C., Strosahl, K. D., & Wilson, K. G. (2012). Acceptance and Commitment Therapy: The Process and Practice of Mindful Change (2nd ed.). Guilford Press.", find: "Libraries." },
