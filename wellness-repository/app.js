@@ -240,9 +240,11 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1
 function weekMix() {
   const [y, w] = isoWeek(new Date()), key = y + "-" + w, shift = S.weekShift[key] || 0;
   const rand = rng(y * 100 + w + shift * 7919);
-  const ts = Object.keys(THEMES); const skip = ts[(w + shift) % ts.length];
+  const MIX = 4; // selections per generation: four themes, drawn at random each week or swap
+  const ts = Object.keys(THEMES).map(t => [rand(), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   const used = new Set(), out = [];
-  for (const th of ts.filter(t => t !== skip)) {
+  for (const th of ts) {
+    if (out.length >= MIX) break;
     const pool = all().filter(r => r.theme === th && !isLocked(r));
     const open = pool.filter(r => !isDone(r.id)); const src = open.length ? open : pool;
     const minL = Math.min(...src.map(r => r.level));
