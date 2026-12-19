@@ -267,10 +267,28 @@
   // The recipe's name is its file name, minus the extension. Underscores become spaces.
   // (The 8-character hex prefix is only added by some upload tools.)
   function cleanFilename(fn) {
-    const name = String(fn || '')
+    let base = String(fn || '')
       .replace(/^.*[\\/]/, '')
       .replace(/\.(pdf|png|jpe?g|webp)$/i, '')
-      .replace(/^[0-9a-f]{8}-(?=.)/, '')
+      .replace(/^[0-9a-f]{8}-(?=.)/, '');
+    // A saved web address ("eatingwell.com_recipe_7935074_ginger-molasses-cookies__print"):
+    // keep the recipe's slug and make it readable ("Ginger molasses cookies").
+    const url = base.match(/^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|co\.uk|com\.au|ca|io)[_ /]+(.+)$/i);
+    if (url) {
+      let parts = url[1].split(/[_\/]+/).filter(Boolean);
+      const at = parts.map((w) => /^recipes?$/i.test(w)).lastIndexOf(true);
+      if (at >= 0 && at < parts.length - 1) parts = parts.slice(at + 1);
+      parts = parts.filter((w) => !/^(recipes?|print|amp|food|\d+)$/i.test(w));
+      const hyph = parts.filter((w) => w.includes('-')).sort((a, b) => b.length - a.length)[0];
+      const slug = hyph || parts.join(' ');
+      if (slug && /[a-z]/i.test(slug)) {
+        const t = slug.replace(/-+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\d+ (?=[a-z])/i, '');
+        return t.charAt(0).toUpperCase() + t.slice(1);
+      }
+    }
+    // An apostrophe that became an underscore when the file was saved ("Shepherd_s_Pie").
+    base = base.replace(/([A-Za-z])_s(?=_|$)/g, '$1’s');
+    const name = base
       .replace(/_+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -280,13 +298,28 @@
   function findServings(lines) {
     for (const l of lines.slice(0, 80)) {
       const t = l.text.replace(/\b(?:[A-Z] ){2,}[A-Z]\b/g, (m) => m.replace(/ /g, '')); // "Y I E L D" -> "YIELD"
-      const m = t.match(/\b(?:serves|servings?|yield|makes)\s*:?\s*(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/i) || t.match(/\((\d+)\s+servings?/i) || t.match(/\b(\d+)\s+servings\b/i);
+      // "Yield: 20 golubtsi (4-6 servings)": a count of servings beats a count of pieces.
+      const pieces = /\b(?:yield|makes)\s*:?\s*\d+(?:\s*(?:-|–|to)\s*\d+)?\s+(?!servings?\b|people\b|portions?\b)[a-z]/i.test(t);
+      const m = (pieces && t.match(/\b(\d+)(?:\s*(?:-|–|to)\s*\d+)?\s+servings\b/i))
+        || t.match(/\b(?:serves|servings?|yield|makes)\s*:?\s*(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/i) || t.match(/\((\d+)\s+servings?/i) || t.match(/\b(\d+)\s+servings\b/i);
       if (m) return +m[1];
     }
     return null;
   }
 
+  // Lines a browser adds when printing a web page: the date and page title at the top of each
+  // page ("12/19/26, 3:06 PM  Cabbage Rolls - Site", "3 of 10  12/12/2026, 11:42 AM") and the
+  // address and page number at the bottom ("https://site.com/recipe/  22/33"). Left in, they
+  // cut an ingredient list in two at the page break.
+  const PRINT_HEAD_RE = /^(\d+\s+of\s+\d+\s+)?\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}(\s*[AP]M)?\b/i;
+  // A line ending in a web address (the page's title may come first), unless it starts with an amount.
+  const PRINT_FOOT_RE = /^(?![\s•·]*[\d½¼¾⅓⅔⅛]).{0,160}?\s*https?:\/\/\S+(\s+\d+\s*(\/|of)\s*\d+)?\s*$/i;
+  const SCALE_RE = /^scale\s+(½|1\/2|1)\s*x\b/i;
+  const isPrintChromeText = (t) => { t = String(t || '').trim(); return PRINT_HEAD_RE.test(t) || PRINT_FOOT_RE.test(t) || SCALE_RE.test(t); };
+  const isPrintChrome = (l) => isPrintChromeText(l.text) || (/^\d+\s*\/\s*\d+$/.test(l.text.trim()) && l.size < 9);
+
   function parseRecipe(lines, filename, match) {
+    lines = lines.filter((l) => !isPrintChrome(l));
     const title = findTitle(lines, filename);
     const servings = findServings(lines);
     const titleIdx = Math.max(0, lines.findIndex((l) => l.text.startsWith(title.slice(0, 20))));
@@ -448,6 +481,7 @@
   // Checked against the recipe's text, file name and title. Add more pairs here as needed.
   const SOURCE_AUTHORS = [
     [/the\s*foodie\s*takes\s*flight|thefoodietakesflight\.com/i, 'Jeeca Uy'],
+    [/the\s*new\s*baguette|thenewbaguette\.com/i, 'Alexandra Shytsman'],
   ];
   function authorFromSource(...texts) {
     const t = texts.filter(Boolean).join(' \n ').replace(/[_-]+/g, ' ');
@@ -469,6 +503,8 @@
       [/^(?:©|Ó|\(c\))\s*([A-Z][^©\n]{2,80})/m, 'block'],                                    // © Hetty Lui McKinnon for ...
       [new RegExp(`\\b[Rr]ecipes?\\s+(?:and\\s+photos?\\s+)?(?:[Bb]y|[Ff]rom)\\s+(${NAME})`, 'm'), 'block'], // Recipe from Laura Bush
       [new RegExp(`^[Bb][Yy]\\s+(${NAME})\\s*$`), 'line'],                                   // By Joan Nathan
+      [/^[Bb]y\s+([A-Z][\w'’.-]+(?:\s+[A-Z][\w'’.-]+){0,3})\s*\|/, 'line'],                     // By Liv Dansky | Updated on …
+      [/^Author:\s*([A-Z][\w'’.-]+(?:\s+(?!(?:Prep|Cook|Total|Yield|Category|Servings?)\b)[A-Z][\w'’.-]+){0,3})/, 'line'], // Author: Alexandra Shytsman  Prep Time: …
       [/^[Rr]ecipe:\s*([A-Z][^,]{2,60})/, 'line'],                                           // Recipe: Sophie Themelis, ...
       [/\bBY\s+([A-Z][A-Z'’.-]+(?:\s+[A-Z][A-Z'’.-]+){0,4})\b/, 'line'],                      // APRIL 14, 2021 BY RADIATE FOOD VIBES
     ];
@@ -525,7 +561,7 @@
     return { temp: null, how: 'none' };
   }
 
-  const api = { authorFromSource, SOURCE_AUTHORS, detectAuthor, detectServingTemp, parseRecipe, parseIngredient, buildMatcher, unitInfo, fold, normFractions, cleanFilename };
+  const api = { authorFromSource, SOURCE_AUTHORS, detectAuthor, detectServingTemp, parseRecipe, parseIngredient, buildMatcher, unitInfo, fold, normFractions, cleanFilename, isPrintChromeText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MP_PARSE = api;
 })(typeof window !== 'undefined' ? window : globalThis);

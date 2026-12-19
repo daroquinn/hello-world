@@ -314,7 +314,12 @@
       status.innerHTML = '<span class="warn">Could not load the PDF reader. It comes from cdn.jsdelivr.net, so you need an internet connection.</span>';
       return;
     }
-    let ok = 0, skipped = 0, scanned = 0; const problems = [];
+    let ok = 0, skipped = 0, scanned = 0; const problems = [], dupes = [];
+    // A recipe saved twice under different file names: compare titles without keyword lists,
+    // site names ("… - The New Baguette"), brackets and punctuation.
+    const dupKey = (t) => P.fold(String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\s+[-–|]\s+[^-–|]{2,40}$/, '').replace(/[()’'"“”]/g, '')).replace(/[^a-z0-9]+/g, ' ').trim();
+    const known = new Map();
+    for (const r of state.recipes) for (const t of [r.title, r.pdfTitle, r.filename && P.cleanFilename(r.filename)]) { const k = dupKey(t); if (k.length > 6 && !known.has(k)) known.set(k, r); }
     for (const [n, { file: f, path, folder }] of pdfs.entries()) {
       status.textContent = `Reading ${n + 1} of ${pdfs.length}: ${f.name}…`;
       const same = state.recipes.find((r) => (path && r.sourcePath === path && r.sourceFolder === folder) || (r.filename === f.name && r.size === f.size));
@@ -337,6 +342,8 @@
         const id = uid();
         const recipe = { id, filename: f.name, size: f.size, addedAt: Date.now(), title: parsed.title, pdfTitle: parsed.pdfTitle, servings: parsed.servings, ingredients: parsed.ingredients, text: parsed.text, ocr: read.ocr, author: parsed.author || null, temp: parsed.temp || null, tempHow: parsed.tempHow || 'none' };
         if (path) { recipe.sourcePath = path; recipe.sourceFolder = folder; }
+        const twin = [recipe.title, recipe.pdfTitle, P.cleanFilename(f.name)].map(dupKey).map((k) => known.get(k)).find(Boolean);
+        if (twin) dupes.push(`“${recipe.title}” looks like “${twin.title.replace(/\[[^\]]*\]/g, '').trim()}”, which you already have`);
         await S.put('files', { id, blob: new Blob([buf], { type: fileType(f) }) });
         state.hasFile.add(id);
         await S.put('recipes', recipe);
@@ -352,6 +359,7 @@
       + (skipped ? ` (${skipped} already imported)` : '') + '.'
       + (scanned ? ` ${scanned} ${scanned === 1 ? 'was an image or scan' : 'were images or scans'} read with text recognition, so check ${scanned === 1 ? 'it' : 'them'} carefully.` : '')
       + (problems.length ? ` <span class="warn">${problems.map(esc).join('; ')}</span>` : '')
+      + (dupes.length ? ` <span class="warn">Possible duplicate${dupes.length === 1 ? '' : 's'}: ${dupes.map(esc).join('; ')}. Delete the copy you don't want in Review.</span>` : '')
       + (ok ? ' Open a recipe to check its ingredients.' : '');
     renderAll();
   }
@@ -531,6 +539,7 @@
     if (Array.isArray(data.bought)) state.bought = data.bought;
     if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
     await mergeChayote(true);
+    await hidePrintChrome(true);
     factsCache.clear();
     rebuildCatalog(); await savePrefs(); renderAll();
     status.textContent = `Restored ${data.recipes.length} recipe${data.recipes.length === 1 ? '' : 's'}, ${files} original file${files === 1 ? '' : 's'} and your settings from “${dir.name}” (backup from ${new Date(data.exportedAt).toLocaleString()}).`;
@@ -2110,6 +2119,7 @@
       state.plan = data.plan || []; state.pantry = new Set(data.pantry || []); state.overrides = data.overrides || {}; state.custom = data.custom || [];
       if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
       await mergeChayote(true);
+      state.recipes = await S.all('recipes'); await hidePrintChrome(true);
       rebuildCatalog(); await savePrefs(); renderAll();
       $('#dataStatus').textContent = `Restored ${data.recipes.length} recipes and your settings.`;
     } catch (err) { $('#dataStatus').innerHTML = `<span class="warn">That file couldn't be restored: ${esc(err.message)}. Choose a backup saved from this app.</span>`; }
@@ -2146,6 +2156,21 @@
     showTheme();
   })();
 
+  // One-time: hide lines a browser added when printing a web page (its date and title at the
+  // top of each page, the address at the bottom) and "SCALE 1X 2X 3X" that older imports read
+  // as ingredients. They're marked removed, like a line you delete in Review.
+  // force: also after restoring a backup made before this change.
+  async function hidePrintChrome(force) {
+    try {
+      if (!force && (await S.getKV('printChromeHidden', false))) return;
+      for (const r of state.recipes) {
+        let n = 0;
+        for (const g of r.ingredients || []) if (!g.removed && !g.header && P.isPrintChromeText(g.raw)) { g.removed = true; n++; }
+        if (n) { await S.put('recipes', r); if (typeof forgetRecipe === 'function') forgetRecipe(r.id); }
+      }
+      await S.setKV('printChromeHidden', true);
+    } catch (e) { /* tried again next time */ }
+  }
   // force: also after restoring a backup made before this change.
   async function mergeChayote(force) {
     // The built-in Chayote item is gone in favour of the one you added: move any guide you saved
@@ -2185,6 +2210,7 @@
       $('#uploadStatus').innerHTML = '<span class="warn">This browser blocked local storage, so nothing you do here will be saved.</span>';
     }
     await mergeChayote(false);
+    await hidePrintChrome(false);
     // One-time switch: name existing recipes after their files (unless you renamed one yourself).
     try {
       if (!(await S.getKV('titlesFromFilenames', false))) {
