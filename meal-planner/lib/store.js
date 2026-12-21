@@ -272,8 +272,27 @@
     return true;
   }
 
+  // Recipes Claude adds from chat arrive in the `inbox` collection as recipe files
+  // ({ id, t, file: { app, kind: 'recipes', title, recipes } }). The app merges each one, then
+  // removes it, so every device sees it once and the library keeps the result.
+  function watchInbox(cb) {
+    if (status.mode !== 'cloud') return;
+    const busy = new Set();
+    cdb.collection('inbox').onSnapshot((snap) => {
+      for (const d of snap.docs) {
+        const body = d.data(); const id = body && body.id;
+        if (!id || busy.has(id)) continue;
+        busy.add(id);
+        Promise.resolve(cb(body)).then(() => retrying(() => cdb.doc('inbox/' + docId(id)).delete()))
+          .catch((e) => console.error('inbox item not added', e))
+          .finally(() => setTimeout(() => busy.delete(id), 60000));
+      }
+    }, () => { /* checked again on the next open */ });
+  }
+
   const api = {
     status: () => ({ ...status, assets: !!cassets }),
+    watchInbox,
     device,
     async all(store) {
       if (status.mode !== 'cloud') return local.all(store);

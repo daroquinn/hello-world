@@ -176,6 +176,20 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
   ok(cloud2.docs.has('kv/custom') && !cloud2.docs.has('kv/backupHandle'), 'settings moved, this-browser-only ones kept back');
   await page2.screenshot({ path: path.join(OUT, 'cloud-moved.png') });
 
+  // 7b. Claude drops recipes read from chat photos into the inbox: both devices get them once.
+  const before = count(cloud, 'recipes');
+  cloud.docs.set('inbox/photos-1', { id: 'photos-1', t: Date.now(), file: { app: 'meal-planner', kind: 'recipes', title: 'Photos from chat', recipes: [
+    { id: 'photo-test-dal', title: 'Test Red Lentil Dal', servings: 4, tags: ['Indian', 'vegan'], text: 'Simmer.', ingredients: [{ raw: '1 cup red lentils' }, { raw: '1 tsp cumin seeds' }] },
+    { id: 'photo-test-salad', title: 'Test Carrot Salad', ingredients: [{ raw: '3 carrots' }] }] } });
+  await A.page.waitForFunction(() => /Added 2 recipes from Claude/.test(document.querySelector('#cloudNote').textContent), null, { timeout: 15000 });
+  console.log('   note:', (await A.page.textContent('#cloudNote')).trim());
+  await A.page.waitForTimeout(3000);
+  ok(!cloud.docs.has('inbox/photos-1'), 'inbox item removed once added');
+  ok(count(cloud, 'recipes') === before + 2, 'two recipes saved to the library, not twice');
+  await B.page.waitForFunction(() => MP_STORE.get('recipes', 'photo-test-dal').then(Boolean), null, { timeout: 15000 }).catch(() => {});
+  ok(await B.page.evaluate(() => MP_STORE.get('recipes', 'photo-test-dal').then(Boolean)), 'the other device has them too');
+  ok(await A.page.evaluate(() => MP_STORE.get('recipes', 'photo-test-dal').then((r) => r.tags.join(',') === 'Indian,vegan' && r.ingredients.length === 2)), 'tags and ingredient lines kept');
+
   // 8. Phone width, and the status line.
   await A.page.setViewportSize({ width: 390, height: 860 });
   await A.page.click('[data-tab="recipes"]'); await A.page.waitForTimeout(400);

@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-21'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-21b'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -2189,7 +2189,7 @@
   // A recipe file ({ app: 'meal-planner', kind: 'recipes', recipes: [...] }) adds recipes
   // and leaves everything else alone. Recipes already in the planner (same id) are skipped,
   // so your edits to them are kept.
-  async function mergeRecipeFile(data) {
+  async function mergeRecipeFile(data, opts = {}) {
     const list = Array.isArray(data.recipes) ? data.recipes : [];
     const have = new Set(state.recipes.map((r) => r.id));
     let added = 0, skipped = 0, bad = 0;
@@ -2213,6 +2213,7 @@
     }
     state.recipes = await S.all('recipes');
     renderAll();
+    if (opts.quiet) return { added, skipped, bad };
     $('#dataStatus').innerHTML = `Added ${added} recipe${added === 1 ? '' : 's'}${data.title ? ` from “${esc(data.title)}”` : ''}. Nothing else was changed.` +
       (skipped ? ` ${skipped} ${skipped === 1 ? 'was' : 'were'} already here and left as ${skipped === 1 ? 'it is' : 'they are'}.` : '') +
       (bad ? ` <span class="warn">${bad} entr${bad === 1 ? 'y' : 'ies'} couldn't be read.</span>` : '');
@@ -2445,6 +2446,21 @@
     } catch (err) { n.innerHTML = `<span class="warn">Moving stopped: ${esc(err.message || err.code || err)}. Nothing in this browser was changed; try again later.</span> <button type="button" class="btn small ghost" id="cloudMoveNo">OK</button>`; }
   });
 
+  // Recipes Claude read from photos in chat: merged as a recipe file, then announced.
+  function watchInbox() {
+    if (S.status().mode !== 'cloud' || !S.watchInbox) return;
+    S.watchInbox(async (doc) => {
+      const file = doc.file;
+      if (!file || file.app !== 'meal-planner' || file.kind !== 'recipes') return;
+      const r = await mergeRecipeFile(file, { quiet: true });
+      const names = (file.recipes || []).filter((x) => x && typeof x.title === 'string').map((x) => x.title).slice(0, 6);
+      const n = $('#cloudNote'); n.hidden = false;
+      n.innerHTML = `<span>Added ${r.added} recipe${r.added === 1 ? '' : 's'} from Claude${names.length ? `: ${esc(names.join('; '))}${file.recipes.length > names.length ? '…' : ''}` : ''}.` +
+        (r.skipped ? ` ${r.skipped} ${r.skipped === 1 ? 'was' : 'were'} already here.` : '') +
+        (r.bad ? ` <span class="warn">${r.bad} couldn’t be read.</span>` : '') + `</span> <button type="button" class="btn small ghost" id="cloudMoveNo">OK</button>`;
+    });
+  }
+
   // ---------- start ----------
   (async function init() {
     await S.ready;
@@ -2521,5 +2537,6 @@
     renderFolderBar();
     showCloudState(S.status());
     offerMove();
+    watchInbox();
   })();
 })();
