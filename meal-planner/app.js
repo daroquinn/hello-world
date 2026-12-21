@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-19c'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-21'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -782,6 +782,7 @@
     $('#dAuthor').value = r.author || '';
     $('#dTemp').value = r.temp || '';
     renderDialogTags(r);
+    renderMixNote(r);
     $('#dFile').textContent = r.pdfTitle && P.fold(r.pdfTitle) !== P.fold(r.title) ? `File: ${r.filename} · Heading in the file: ${r.pdfTitle}` : `File: ${r.filename}`;
     const rows = r.ingredients.map((ing, idx) => {
       if (ing.removed) return '';
@@ -805,6 +806,16 @@
     $('#dIngredients').innerHTML = `<div class="table-wrap"><table class="ing-table stack-sm"><thead><tr><th>From the recipe</th><th>Store item</th><th class="num">Amount</th><th></th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">No ingredients found. Add them below.</td></tr>'}</tbody></table></div>`;
     restoreFocus();
   }
+  // A recipe named like one of your spice mixes ("Tomato Sauce" and the Tomato sauce herb mix):
+  // suggest the mix's spices and herbs it doesn't already use.
+  function renderMixNote(r) {
+    const box = $('#dMixNote'); if (!box || !window.MP_MIXES) return;
+    const mixes = state.recipes.filter((m) => (m.tags || []).some((t) => P.fold(t) === 'spice mix'));
+    const list = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}` : xs[0];
+    const notes = MP_MIXES.suggestionsFor(r, mixes);
+    box.hidden = !notes.length;
+    box.innerHTML = notes.map((n) => `<p><span class="mix-ico" aria-hidden="true">🌿</span> Consider adding ${esc(list(n.missing))} to taste. They're in your <button type="button" class="linkish" data-open="${esc(n.mix.id)}" title="Open the mix">${esc(n.mix.title)}</button>, which this recipe's name matches, and the recipe doesn't use them yet.</p>`).join('');
+  }
   async function saveOpen() {
     const r = state.recipes.find((x) => x.id === openId);
     forgetRecipe(openId);
@@ -813,6 +824,7 @@
     renderAll(false);
   }
   function openRecipe(id) {
+    if ($('#recipeDialog').open && openId && openId !== id) saveOpen(); // switching from one recipe to another (a spice mix's name)
     openId = id;
     resetPdfView();
     $('#dRegionNote').textContent = '';
@@ -821,7 +833,8 @@
       ? '<span class="warn">No ingredients were read from this file.</span> Type them in below, or use <em>Show original</em> to see it.'
       : rec && rec.ocr ? 'This recipe was read from a scanned image with text recognition. Compare it with the original, since some words or numbers may be misread.' : '';
     renderDialog();
-    $('#recipeDialog').showModal();
+    if (!$('#recipeDialog').open) $('#recipeDialog').showModal();
+    else $('#dTitle').focus();
   }
 
   // ---------- Themed weeks ----------

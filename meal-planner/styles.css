@@ -173,6 +173,10 @@ th[aria-sort] .th-sort .arrow { opacity: 1; }
 .region-row { display: flex; gap: 6px 10px; align-items: baseline; flex-wrap: wrap; margin: -2px 0 8px; }
 .region-row .hint { margin: 0; }
 .region-row .why { color: var(--muted); }
+.mix-note { margin: 0 0 10px; padding: 8px 12px; border-left: 4px solid var(--good); background: color-mix(in srgb, var(--good) 10%, var(--panel)); border-radius: 6px; font-size: .92rem; }
+.mix-note p { margin: 0; }
+.mix-note p + p { margin-top: 6px; }
+.mix-ico { margin-right: 2px; }
 #dTagInput { flex: 1 1 200px; min-width: 0; font-size: .9rem; padding: 4px 8px; }
 .tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 99px; font: inherit; font-size: .78rem; line-height: 1.6; background: var(--tag-bg); color: var(--tag-ink); border: 1px solid transparent; }
 button.tag { cursor: pointer; }
