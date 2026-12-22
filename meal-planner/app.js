@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-22b'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-22c'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -634,7 +634,21 @@
   const groupLabel = (by, key) => (by === 'author' || by === 'tag' ? key : key.replace(/^\d+/, ''));
 
   // Sort/group/filter choices are remembered in this browser.
-  const VIEW_KEYS = ['sortBy', 'groupBy', 'fAuthor', 'fTag', 'fTemp', 'fMaxPrice', 'fSeason'];
+  const VIEW_KEYS = ['sortBy', 'groupBy', 'fAuthor', 'fTag', 'fTemp', 'fMaxPrice', 'fSeason', 'fTitleLen'];
+  // Title-length filter: "25", "<30", ">20", "<=40", ">= 12", "20-40" (also "20 to 40", "≤", "≥").
+  // Counts every character in the title, spaces and punctuation included. Returns a test, or
+  // null for an empty box, or false when the text can't be read.
+  function titleLenTest(text) {
+    const t = String(text || '').trim().replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/[–—]/g, '-');
+    if (!t) return null;
+    let m = t.match(/^(\d+)\s*(?:-|to)\s*(\d+)$/i);
+    if (m) { const lo = Math.min(+m[1], +m[2]), hi = Math.max(+m[1], +m[2]); return (n) => n >= lo && n <= hi; }
+    m = t.match(/^(<=|>=|<|>|=)?\s*(\d+)$/);
+    if (!m) return false;
+    const v = +m[2];
+    return { '<': (n) => n < v, '>': (n) => n > v, '<=': (n) => n <= v, '>=': (n) => n >= v }[m[1]] || ((n) => n === v);
+  }
+  const titleLen = (r) => [...String(r.title || '')].length;
   function saveView() { try { localStorage.setItem('mp-view', JSON.stringify(Object.fromEntries(VIEW_KEYS.map((k) => [k, $('#' + k).value])))); } catch (e) { /* ignore */ } }
   function loadView() {
     try { const v = JSON.parse(localStorage.getItem('mp-view') || '{}'); for (const k of VIEW_KEYS) if (v[k] != null && k !== 'fAuthor' && k !== 'fTag') $('#' + k).value = v[k]; return v; } catch (e) { return {}; }
@@ -702,6 +716,10 @@
     renderTagFilter();
     const fTag = $('#fTag').value;
     const maxPrice = $('#fMaxPrice').value === '' ? Infinity : +$('#fMaxPrice').value;
+    const lenTest = titleLenTest($('#fTitleLen').value);
+    $('#fTitleLen').classList.toggle('bad', lenTest === false);
+    $('#fTitleLen').setAttribute('aria-invalid', lenTest === false ? 'true' : 'false');
+    $('#fTitleLenHelp').hidden = lenTest !== false;
     if (!state.recipes.length) { el.innerHTML = '<div class="empty">No recipes yet. Upload some PDFs or screenshots to get started.</div>'; $('#recipeCount').textContent = ''; return; }
 
     const rows = state.recipes
@@ -711,6 +729,7 @@
         const ingWords = alsoIng ? P.fold(r.ingredients.map((i) => i.raw).join(' ')).split(/[^a-z0-9]+/) : [];
         return tokens.every((t) => words.some((w) => w.startsWith(t)) || ingWords.some((w) => w.startsWith(t)));
       })
+      .filter((r) => !lenTest || lenTest(titleLen(r)))
       .map((r) => ({ r, f: recipeFacts(r) }))
       .filter(({ r }) => !fTag || (fTag === '__none' ? !(r.tags || []).length : (r.tags || []).some((t) => P.fold(t) === P.fold(fTag))))
       .filter(({ f }) => (!fAuthor || (fAuthor === '__unknown' ? !f.author : f.author === fAuthor))
@@ -730,7 +749,7 @@
     }[sortBy] || byTitle;
     rows.sort(cmp);
 
-    const filtered = fTag || fAuthor || fTemp || fSeason || maxPrice !== Infinity || tokens.length;
+    const filtered = fTag || fAuthor || fTemp || fSeason || maxPrice !== Infinity || tokens.length || lenTest;
     $('#recipeCount').textContent = filtered ? `Showing ${rows.length} of ${state.recipes.length} recipes.` : `${rows.length} recipes. Prices are for one batch, not counting what you have at home.`;
     if (!rows.length) { el.innerHTML = `<div class="empty">No recipes match. ${filtered ? 'Try clearing a filter.' : ''}</div>`; return; }
 
@@ -1927,7 +1946,8 @@
   // Sort, group and filter controls
   ['sortBy', 'groupBy', 'fAuthor', 'fTag', 'fTemp', 'fSeason'].forEach((id) => $('#' + id).addEventListener('change', () => { if (id === 'fAuthor') savedAuthor = $('#fAuthor').value; if (id === 'fTag') savedTag = $('#fTag').value; saveView(); renderRecipes(); }));
   $('#fMaxPrice').addEventListener('input', () => { saveView(); renderRecipes(); });
-  $('#clearFilters').addEventListener('click', () => { ['fAuthor', 'fTag', 'fTemp', 'fMaxPrice', 'fSeason'].forEach((id) => { $('#' + id).value = ''; }); savedAuthor = ''; savedTag = ''; $('#search').value = ''; saveView(); renderRecipes(); });
+  $('#fTitleLen').addEventListener('input', typingPause(() => { saveView(); renderRecipes(); }));
+  $('#clearFilters').addEventListener('click', () => { ['fAuthor', 'fTag', 'fTemp', 'fMaxPrice', 'fSeason', 'fTitleLen'].forEach((id) => { $('#' + id).value = ''; }); savedAuthor = ''; savedTag = ''; $('#search').value = ''; saveView(); renderRecipes(); });
   $('#dAddLine').addEventListener('click', async () => {
     const v = $('#dNewLine').value.trim(); if (!v) return;
     const r = state.recipes.find((x) => x.id === openId);

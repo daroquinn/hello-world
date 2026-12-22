@@ -98,6 +98,8 @@
           </select>
         </label>
         <label>Max price <span class="money-input">$<input id="fMaxPrice" type="number" min="0" step="1" inputmode="decimal" placeholder="any"></span></label>
+        <label title="Characters in the title, counting spaces and punctuation. Type a number, or use &lt;, &gt;, &lt;=, &gt;= or a range: &lt;30, &gt;20, 20-40.">Title length <input id="fTitleLen" class="len-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="e.g. <30" aria-describedby="fTitleLenHelp"></label>
+        <span id="fTitleLenHelp" class="len-help" hidden>Try 25, &lt;30, &gt;20, &lt;=40 or 20-40</span>
         <label>In season
           <select id="fSeason">
             <option value="">Any</option><option value="25">25% or more</option><option value="50">50% or more</option><option value="75">75% or more</option>
