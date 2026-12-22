@@ -156,6 +156,8 @@ nav a.navth,.libtoc a,.badge,.medal{position:relative}
 .toast{position:fixed;inset-inline:12px;bottom:max(12px,env(safe-area-inset-bottom));margin-inline:auto;max-width:440px;z-index:50;display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--band);color:var(--bandink);box-shadow:0 8px 28px rgb(0 0 0/.25);--t:var(--acc);--td:#b13d22}
 .toast>span:nth-child(2){display:flex;flex-direction:column}.toast a{color:inherit;font-weight:700}.toast button{min-height:40px;min-width:40px;padding:0;background:none;border:none;color:inherit;font-size:18px}
 .toast[hidden]{display:none}
+.totop{position:fixed;inset-inline-end:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:40;width:48px;height:48px;padding:0;border-radius:50%;border:none;background:var(--band);color:var(--bandink);font-size:22px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgb(0 0 0/.25)}
+.totop[hidden]{display:none}
 @media (prefers-reduced-motion:no-preference){.toast:not([hidden]){animation:tin .25s ease-out}@keyframes tin{from{transform:translateY(20px);opacity:0}}}
 .scoretotal{font-size:clamp(28px,5vw,38px);font-family:Fraunces,serif;margin:6px 0 8px}.scoretotal span{color:var(--acc)}
 .sct{width:100%;max-width:520px;border-collapse:collapse;font-size:15px;margin-bottom:6px}.sct th,.sct td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}.sct th{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,inherit)}.sct td:nth-child(n+2),.sct th:nth-child(n+2){text-align:right}
@@ -371,9 +373,11 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
 </div></section>
 
 <section class="band" id="goals"><div class="wrap">
-  <h2>My goals</h2>
+  <details class="achfold" id="goalsfold">
+  <summary><h2>My goals</h2><span class="achpeek" id="goalspeek"></span></summary>
   <p class="muted" style="max-width:52em">Your own goals, each filed under the theme it belongs to. Finishing a goal earns 40 points and each finished step 10, and they count toward that theme's level unlocks. Dated and time-sensitive goals are what the scheduled check-ins remind you about.</p>
   <div id="goalsbox"></div>
+  </details>
 </div></section>
 
 <section class="band" id="random"><div class="wrap pick">
@@ -489,6 +493,7 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
   <p class="muted small">Reading guides summarise published research in our own words and point to the originals; they are not a replacement for reading the papers.</p>
 </div></footer>
 
+<button type="button" class="totop" id="totop" aria-label="Scroll to top" title="Scroll to top" hidden><span aria-hidden="true">↑</span></button>
 <a id="score" class="score" href="#achievements" hidden><span aria-hidden="true">★</span> <b>0</b><span class="sr"> points; see achievements</span></a>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="qtypes.js"></script>

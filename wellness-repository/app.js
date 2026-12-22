@@ -296,6 +296,8 @@ function goalForm() {
 }
 function renderGoals() {
   const box = $("goalsbox"); if (!box) return;
+  const open = goalList().filter(g => !g.done).length;
+  $("goalspeek").textContent = goalList().length ? `${open} open` : "";
   const list = goalList(), done = list.filter(g => g.done).length, pts = list.reduce((n, g) => n + goalPts(g), 0);
   const order = g => [g.done ? 1 : 0, g.due ? 0 : 1, g.due || "", g.soon ? 0 : 1, g.created || 0];
   const cmp = (a, b) => { const x = order(a), y = order(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; };
@@ -938,7 +940,7 @@ function route(soft) {
   for (const v of ["home", "reader", "journal", "add"]) $(v).hidden = v !== view;
   if (view !== "reader") { stopPace(false); openId = null; if ($("score")) $("score").hidden = true; }
   document.querySelectorAll("#home nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h));
-  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderChar(); renderNotes(); renderGoals(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (h === "claude-notes" && $("notesfold")) $("notesfold").open = true; if (h === "character" && $("charfold")) $("charfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
+  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderChar(); renderNotes(); renderGoals(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (h === "claude-notes" && $("notesfold")) $("notesfold").open = true; if (!soft && /^goals(-|$)/.test(h)) $("goalsfold").open = true; if (h === "character" && $("charfold")) $("charfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
   else if (view === "reader") {
     const [id, part] = h.slice(2).split("~");
     if (soft && openId === id) patchReaderFields(); else renderReader(id);
@@ -950,6 +952,8 @@ function route(soft) {
 }
 
 /* ---------- events ---------- */
+const showToTop = () => { $("totop").hidden = scrollY < 600; };
+addEventListener("scroll", showToTop, { passive: true });
 document.addEventListener("click", e => {
   const b = e.target.closest("button,a"); if (!b) return;
   if (b.id === "toastx") { $("toast").hidden = true; return; }
@@ -958,6 +962,8 @@ document.addEventListener("click", e => {
   if (b.getAttribute("href") === "#achievements" && $("achfold")) $("achfold").open = true;
   if (b.getAttribute("href") === "#claude-notes" && $("notesfold")) $("notesfold").open = true;
   if (b.getAttribute("href") === "#character" && $("charfold")) $("charfold").open = true;
+  if (/^#goals(-|$)/.test(b.getAttribute("href") || "")) $("goalsfold").open = true;
+  if (b.id === "totop") { scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
   if (b.closest("#toast") && b.tagName === "A") $("toast").hidden = true;
   if (b.dataset.jump) { e.preventDefault(); if (b.dataset.jump === "scan" && $("scanbox")) $("scanbox").open = true; $(b.dataset.jump)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
   if (b.matches(".opts button")) {
