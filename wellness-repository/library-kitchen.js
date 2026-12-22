@@ -18,7 +18,7 @@ const FLAG = t => `<p class="note small"><b>Check this:</b> ${t}</p>`;
 const MC = (id, prompt, options, answer, explain) => ({ id, type: "mc", prompt, options, answer, ...(explain ? { explain } : {}) });
 const res = o => ({ theme: "I", cat: "reference", level: 1, ev: "practice", format: "Reference chart", mins: 8, ...o });
 const fy = o => res({ adapted: FY, sources: [S_FY], similar: SIM_FY, ...o });
-const bag = o => res({ adapted: BAG, sources: [S_BAG], similar: SIM_BAG, ...o });
+const bag = o => res({ theme: "J", adapted: BAG, sources: [S_BAG], similar: SIM_BAG, ...o });
 
 window.LIB.push(
 

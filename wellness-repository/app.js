@@ -11,7 +11,8 @@ const THEMES = {
   F: { name: "Values, ethics & meaning", blurb: "What matters to you and why: logotherapy and existential therapy, values clarification, and everyday ethics." },
   G: { name: "Learning & attention", blurb: "How learning works and how to work with your attention: study techniques rated by the evidence, mindset about ability, and strategies for learning and attention difficulties." },
   H: { name: "Family & legacy", blurb: "Gathering and keeping family stories: oral history interviewing, consent and preservation, family folklore, and what you want to pass on." },
-  I: { name: "Home & domestic care", blurb: "Keeping a household running: cooking and meal planning, cleaning and upkeep, housing, bills and paperwork, and the small admin that makes everyday life easier." }
+  I: { name: "Home & domestic care", blurb: "Keeping a household running: kitchen stocking and food storage, cleaning and upkeep, housing, bills and paperwork, and the small admin that makes everyday life easier." },
+  J: { name: "Nutrition & dietetics", blurb: "What you eat and what's in it: choosing and cooking food, packed lunches, label claims and date codes, food safety and traceability, and eating well on a budget." }
 };
 const CATS = { academic: "Academic resource", worksheet: "Therapy worksheet", reference: "Reference sheet / backgrounder", selfcare: "Self-care & bioregulation" };
 const LEVELS = { 1: "Preparatory", 2: "Intro", 3: "Advanced" };
@@ -158,7 +159,7 @@ function watchClaude() {
     const d = snap.docs.find(x => x.exists && x.id === "prefs"); S.prefs = d ? JSON.parse(JSON.stringify(d.data())) : {}; renderNotes();
   }, () => {});
 }
-const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#((theme|goals)-[A-I](-l[123])?|goals|character|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
+const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#((theme|goals)-[A-J](-l[123])?|goals|character|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
 function renderNotes() {
   const box = $("notes"); if (!box) return;
   $("notespause").hidden = !S.cloud;

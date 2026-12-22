@@ -160,7 +160,7 @@ window.LIB.push(
 
 /* ---------- Food and mood ---------- */
 {
-  id: "e-food-mood", theme: "E", cat: "worksheet", level: 1, ev: "emerging", mins: 10, format: "Daily log",
+  id: "e-food-mood", theme: "J", cat: "worksheet", level: 1, ev: "emerging", mins: 10, format: "Daily log",
   title: "Food and your mood",
   summary: "Notice how what and when you eat affects your energy and mood, then make small, flexible changes. Includes a food–mood log.",
   adapted: { title: "FOOD and Your MOOD", ...CAPS },

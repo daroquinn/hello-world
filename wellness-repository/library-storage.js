@@ -25,7 +25,7 @@ const COLD = "Fridge at 40 °F or below; freezer at 0 °F or below.";
 window.LIB.push(
 
 /* ---- fresh produce safety (OSU) ---- */
-read({ id: "i-safe-outbreaks", adapted: OSU, sources: [S_OSU], title: "Fresh produce and foodborne illness: how big is the problem?",
+read({ id: "i-safe-outbreaks", theme: "J", adapted: OSU, sources: [S_OSU], title: "Fresh produce and foodborne illness: how big is the problem?",
   summary: "Outbreak figures for fresh produce and leafy greens, and why greens are hard to clean.",
   sections: [
     { h: "The scale", body: `<p>The authors cite surveillance estimates of 9.4 million US foodborne illnesses a year, with 55,961 hospitalizations and 1,351 deaths, costing about $1,626 a case ($77.7 billion). From 2001 to 2010, seafood, produce, poultry and beef accounted for 51% of outbreaks. Produce led them: 696 outbreaks (17% of all) and 25,222 illnesses (24%).</p><p class="small muted">The data end in 2010–2011, so treat these as history, not current rates.</p>` +
@@ -36,7 +36,7 @@ read({ id: "i-safe-outbreaks", adapted: OSU, sources: [S_OSU], title: "Fresh pro
         MC("so2", "Why can leafy greens be hard to clean?", ["Bacteria hide in crevices and pores", "They're always grown indoors", "Water damages all of them"], 0)] }
   ], related: ["i-safe-spread", "i-store-basics", "i-store-veg"] }),
 
-read({ id: "i-safe-spread", adapted: OSU, sources: [S_OSU], title: "Why produce outbreaks spread, and take weeks to trace",
+read({ id: "i-safe-spread", theme: "J", adapted: OSU, sources: [S_OSU], title: "Why produce outbreaks spread, and take weeks to trace",
   summary: "Eating more fresh produce, fast national distribution and a slow chain of diagnosis.",
   sections: [
     { h: "More produce, moving faster", body: UL([

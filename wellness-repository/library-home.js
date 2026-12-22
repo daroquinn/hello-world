@@ -22,7 +22,7 @@ const chart = (o) => ({ theme: "I", cat: "reference", level: 1, ev: "practice", 
 window.LIB.push(
 
 {
-  id: "i-veg-choose", theme: "I", cat: "academic", level: 1, ev: "practice", mins: 15, format: "Reading guide",
+  id: "i-veg-choose", theme: "J", cat: "academic", level: 1, ev: "practice", mins: 15, format: "Reading guide",
   title: "Vegetables: choosing, storing and why to eat them",
   summary: "How to pick fresh vegetables, store them so they keep, and how much to aim for each day.",
   adapted: UK,
@@ -49,7 +49,7 @@ window.LIB.push(
 },
 
 {
-  id: "i-veg-chemistry", theme: "I", cat: "academic", level: 2, ev: "practice", mins: 20, format: "Reading guide",
+  id: "i-veg-chemistry", theme: "J", cat: "academic", level: 2, ev: "practice", mins: 20, format: "Reading guide",
   title: "Why vegetables go mushy, bland or drab: texture, flavour and colour",
   summary: "What heat, water, acid and baking soda do to vegetables, and how to keep them crisp, tasty and bright.",
   adapted: UK,
@@ -78,7 +78,7 @@ window.LIB.push(
 },
 
 {
-  id: "i-veg-cook", theme: "I", cat: "worksheet", level: 1, ev: "practice", mins: 20, format: "Kitchen practice",
+  id: "i-veg-cook", theme: "J", cat: "worksheet", level: 1, ev: "practice", mins: 20, format: "Kitchen practice",
   title: "Six ways to cook vegetables (and a log for trying them)",
   summary: "Grill, roast, steam or microwave, sauté, simmer and fry, with the fact sheet's example recipes and room to record what you made.",
   adapted: UK,
@@ -106,7 +106,7 @@ window.LIB.push(
 },
 
 {
-  id: "i-veg-season", theme: "I", cat: "reference", level: 1, ev: "practice", mins: 10, format: "Reference chart",
+  id: "i-veg-season", theme: "J", cat: "reference", level: 1, ev: "practice", mins: 10, format: "Reference chart",
   title: "Seasoning guide: herbs and spices by vegetable",
   summary: "Which herbs and spices suit which vegetable, and how much to start with.",
   adapted: UK,
