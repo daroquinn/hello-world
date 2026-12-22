@@ -6,19 +6,27 @@
    line:   one-line text; number: a number (with optional unit)
    spend:  weekly amount with month (×4) and year (×52) worked out
    log:    repeating entries with named fields → array of objects
+   sum:    groups of amounts added up, or subtracted for a group with sign -1 → {"group-item": value}
+   (checks may carry `tally: {each, label, bands: [[min, text]]}`: each box left unticked scores `each`)
    Prompts and options in curated resources are trusted HTML; values typed by people are always escaped. */
 window.QT = (() => {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const plain = s => String(s ?? "").replace(/<[^>]+>/g, "");
   const money = n => "$" + (Math.round(n * 100) / 100).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  const TYPES = ["checks", "choice", "grid", "line", "number", "spend", "log"];
+  const TYPES = ["checks", "choice", "grid", "line", "number", "spend", "log", "sum"];
 
   function html(q, v) {
     const p = q.prompt, id = `a-${q.id}`;
     if (q.type === "checks") {
       const on = new Set(Array.isArray(v) ? v : []);
       return `<div class="q"><fieldset><legend>${p}</legend><div class="ck">${q.options.map((o, i) =>
-        `<label><input type="checkbox" id="${id}-${i}" data-qc="${q.id}" value="${i}" ${on.has(i) ? "checked" : ""}><span>${o}</span></label>`).join("")}</div></fieldset><p class="saved" data-saved="${q.id}"></p></div>`;
+        `<label><input type="checkbox" id="${id}-${i}" data-qc="${q.id}" value="${i}" ${on.has(i) ? "checked" : ""}><span>${o}</span></label>`).join("")}</div></fieldset>${q.tally ? `<p class="fb" id="ty-${q.id}" aria-live="polite">${tallyText(q, v)}</p>` : ""}<p class="saved" data-saved="${q.id}"></p></div>`;
+    }
+    if (q.type === "sum") {
+      const val = v && typeof v === "object" ? v : {};
+      return `<div class="q"><p>${p}</p>${q.groups.map((g, gi) => `<fieldset><legend>${g.label}</legend><div class="grid2">${g.items.map((it, i) =>
+        `<label for="${id}-${gi}-${i}">${it}<input type="number" step="any" id="${id}-${gi}-${i}" data-qs="${q.id}" data-key="${gi}-${i}" value="${esc(val[gi + "-" + i] ?? "")}"></label>`).join("")}</div></fieldset>`).join("")}
+        <div id="sm-${q.id}" class="spend" aria-live="polite">${sumText(q, val)}</div><p class="saved" data-saved="${q.id}"></p></div>`;
     }
     if (q.type === "choice") {
       return `<div class="q"><fieldset><legend>${p}</legend><div class="tg">${q.options.map((o, i) =>
@@ -50,6 +58,21 @@ window.QT = (() => {
     const n = q.rows.length - miss.length;
     return `<b>${n} of ${q.rows.length} correct.</b>${miss.length ? ` The ones to revisit:<ul>${miss.join("")}</ul>` : " Nice work."}${q.explain ? " " + q.explain : ""}`;
   }
+  function tallyText(q, v) {
+    if (!Array.isArray(v)) return "Tick what applies, or tick and untick one box if none do, to see your score.";
+    const n = (q.options.length - v.length) * q.tally.each, band = q.tally.bands.find(([min]) => n >= min);
+    return `<b>${q.tally.label}: ${n}.</b> ${band ? band[1] : ""}`;
+  }
+  function sumTotals(q, v) {
+    const val = v && typeof v === "object" ? v : {};
+    const each = q.groups.map((g, gi) => g.items.reduce((s, _, i) => s + (+val[gi + "-" + i] || 0), 0));
+    return { each, net: each.reduce((s, n, gi) => s + n * (q.groups[gi].sign || 1), 0) };
+  }
+  const signed = n => (n < 0 ? "−" : "") + money(Math.abs(n));
+  function sumText(q, v) {
+    const t = sumTotals(q, v);
+    return `${q.groups.map((g, i) => `${g.label}: <b>${signed(t.each[i])}</b>`).join("<br>")}<br>${q.total || "Total"}: <b style="white-space:nowrap">${signed(t.net)}</b>`;
+  }
   function spendText(w) { return w > 0 ? `About <b>${money(w * 4)}</b> a month and <b>${money(w * 52)}</b> a year.` : "Enter a weekly amount to see the monthly and yearly totals."; }
   function fieldHTML(q, f) {
     const id = `lg-${q.id}-${f.k}`, wide = f.type === "textarea" ? ' style="grid-column:1/-1"' : "";
@@ -73,12 +96,14 @@ window.QT = (() => {
   function clearLog(q) { for (const f of q.fields) { const el = document.getElementById(`lg-${q.id}-${f.k}`); if (el && f.type !== "date") el.value = ""; } }
   function answered(q, v) {
     if (v === undefined || v === null || v === "") return false;
-    if (Array.isArray(v)) return v.length > 0;
+    if (Array.isArray(v)) return v.length > 0 || !!q.tally;
+    if (q.type === "sum") return Object.values(v).some(x => x !== "");
     if (typeof v === "object") return Object.keys(v).length > 0;
     return true;
   }
   function fmt(q, v) {
-    if (q.type === "checks") return (v || []).map(i => plain(q.options[i])).join("; ");
+    if (q.type === "checks") return (v || []).map(i => plain(q.options[i])).join("; ") + (q.tally && Array.isArray(v) ? `${v.length ? " · " : ""}${q.tally.label}: ${(q.options.length - v.length) * q.tally.each}` : "");
+    if (q.type === "sum") { const t = sumTotals(q, v); return q.groups.map((g, gi) => g.items.map((it, i) => v?.[gi + "-" + i] ? `${plain(it)}: ${v[gi + "-" + i]}` : "").filter(Boolean).join(", ")).filter(Boolean).join(" | ") + ` · ${q.total || "Total"}: ${signed(t.net)}`; }
     if (q.type === "choice") return plain(q.options[v] ?? "");
     if (q.type === "grid") return Object.entries(v || {}).map(([r, c]) => `${plain(q.rows[r])}: ${plain(q.cols[c])}${q.answers ? (q.answers[r] === c ? " (correct)" : " (should be " + plain(q.cols[q.answers[r]]) + ")") : ""}`).join("; ");
     if (q.type === "spend") return `$${v} a week (about ${money(v * 4)} a month, ${money(v * 52)} a year)`;
@@ -86,5 +111,5 @@ window.QT = (() => {
     if (q.type === "log") return (v || []).map(e => q.fields.map(f => e[f.k] ? `${plain(f.label)}: ${e[f.k]}` : "").filter(Boolean).join(", ")).join(" | ");
     return String(v);
   }
-  return { TYPES, html, fmt, answered, readLog, clearLog, logList, spendText, gridFb };
+  return { TYPES, html, fmt, answered, readLog, clearLog, logList, spendText, gridFb, tallyText, sumText, sumTotals };
 })();

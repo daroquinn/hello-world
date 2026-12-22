@@ -21,17 +21,21 @@ window.CLS = (() => {
     F: ["Accidental Existentialist", "Values Pilgrim", "Meaning Seeker", "Absurdist Squire", "Logotherapy Cleric", "Epitaph Poet", "Knight of Freedom and Dread", "Phenomenology Warlock", "Philosopher of the Lived World", "Sisyphus, Smiling"],
     G: ["Distracted Scholar", "Highlighter Apostate", "Flashcard Squire", "Retrieval Ranger", "Spacing Strategist", "Interleaving Illusionist", "Self-Testing Sorcerer", "Elaboration Archivist", "Attention Wizard", "Archmage of the Forgetting Curve"],
     H: ["Curious Grandchild", "Shoebox Archaeologist", "Story Gatherer", "Pedigree Scribe", "Oral-History Bard", "Heirloom Keeper", "Keeper of the Family Bible", "Genealogy Necromancer", "Lorekeeper of the Line", "Griot of the House"],
-    I: ["Dish-Pile Survivor", "Pantry Squire", "Chore-Chart Fighter", "Meal-Prep Ranger", "Ledger Cleric", "Hearth Warden", "Household Artificer", "Domestic Battlemage", "Seneschal of the Home", "Lord Steward of the Hearth"],
-    J: ["Vending-Machine Forager", "Label Squinter", "Produce-Aisle Scout", "Pantry Alchemist", "Fiber Ranger", "Lunchbox Artificer", "Micronutrient Cleric", "Cold-Chain Warden", "Dietetic Loremaster", "Archdruid of the Balanced Plate"]
+    I: ["Dish-Pile Survivor", "Pantry Squire", "Chore-Chart Fighter", "Meal-Prep Ranger", "Laundry Cleric", "Hearth Warden", "Household Artificer", "Domestic Battlemage", "Seneschal of the Home", "Lord Steward of the Hearth"],
+    J: ["Vending-Machine Forager", "Label Squinter", "Produce-Aisle Scout", "Pantry Alchemist", "Fiber Ranger", "Lunchbox Artificer", "Micronutrient Cleric", "Cold-Chain Warden", "Dietetic Loremaster", "Archdruid of the Balanced Plate"],
+    K: ["Couch-Cushion Prospector", "Receipt Keeper", "Budget Squire", "Fine-Print Rogue", "Ledger Cleric", "Credit-Report Ranger", "Emergency-Fund Warden", "Debt-Breaker Paladin", "Compound-Interest Conjurer", "Chancellor of the Exchequer"]
   };
   /* Capstones: everything in the theme finished. Named in homage to a figure associated with the field. */
-  const CAPSTONE = { A: "William R. Miller", B: "Aaron T. Beck", C: "Kristin Neff", D: "G. Alan Marlatt", E: "Florence Nightingale", F: "Viktor Frankl", G: "Hermann Ebbinghaus", H: "Studs Terkel", I: "Martha Stewart", J: "Wilbur O. Atwater" };
+  const CAPSTONE = { A: "William R. Miller", B: "Aaron T. Beck", C: "Kristin Neff", D: "G. Alan Marlatt", E: "Florence Nightingale", F: "Viktor Frankl", G: "Hermann Ebbinghaus", H: "Studs Terkel", I: "Martha Stewart", J: "Wilbur O. Atwater", K: "Sylvia Porter" };
   /* Epithets from what you've finished: the first matching rule for each completed item counts once. */
   const EPITHETS = [
     [/label|organic|nutrient|calorie|traceab|outbreak|recall|use-by|sell-by/i, "Label-Reading"],
     [/cookie|bak(e|ing)|recipe|meal|kitchen|dish|cook|treat|food/i, "Flour-Dusted"],
-    [/fraud|experian|placid|scam/i, "Fraud-Hunting"],
-    [/bill|pay off|comenity|subscription|patreon|esusu|msrp|price|sav(e|ing)|spend|cost/i, "Ledger-Keeping"],
+    [/fraud|experian|placid|scam|identity|skimm|phishing/i, "Fraud-Hunting"],
+    [/debt|loan|lender|lending|borrow|collector|credit/i, "Debt-Wary"],
+    [/record|filing|paperwork|document/i, "Well-Filed"],
+    [/laundry|stain|bleach|upcycl|fabric|cleaning|clean|chemical/i, "Spotless"],
+    [/bill|pay off|comenity|subscription|patreon|esusu|msrp|price|sav(e|ing)|spend|cost|money|budget|net worth|emergency fund/i, "Ledger-Keeping"],
     [/apartment|bedroom|transfer|leasing|locator|housing/i, "Lease-Wrangling"],
     [/photo/i, "Photo-Sorting"],
     [/family|grand|ancest|pedigree|genealog|heirloom|legacy|cultural marker/i, "Ancestral"],

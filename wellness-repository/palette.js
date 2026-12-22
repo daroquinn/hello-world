@@ -1,6 +1,6 @@
 /* Colour themes, ported from the Link & PDF Shelf's scheme: each palette is a main hue plus two complements,
    and every page colour is derived from them at fixed lightness, so contrast holds in all of them.
-   The A–J theme colours stay fixed: they identify themes, not the look. Loaded in <head> so there's no flash. */
+   The A–K theme colours stay fixed: they identify themes, not the look. Loaded in <head> so there's no flash. */
 (function () {
   var P = window.HUB_PAL = {
     lagoon: { n: "Lagoon (original)", h: 210, c: 0.07, h2: 35, c2: 0.17, h3: 35, c3: 0.17, orig: 1, band: "#0d4550" },

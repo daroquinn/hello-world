@@ -13,7 +13,7 @@
 --bg:light-dark(#ffffff,#0b1d22);--ink:light-dark(#14262b,#e9f1f2);--mute:light-dark(#4d6268,#a9bcc0);
 --band:light-dark(#0d4550,#0f3a43);--bandink:#f3fbfb;--soft:light-dark(#eef5f6,#12292f);--line:light-dark(#d3e1e4,#24434b);
 --acc:light-dark(#ff6a4d,#ff8a70);--card:light-dark(#ffffff,#10252b);
---A:light-dark(#c8462a,#ff8e72);--B:light-dark(#2759b8,#86aaf5);--C:light-dark(#b2336a,#f08ab5);--D:light-dark(#8a5c00,#e8b54a);--E:light-dark(#0b7a74,#4fd1c5);--F:light-dark(#6b3fa0,#c3a1f0);--G:light-dark(#4a6b12,#b3d66e);--H:light-dark(#46607a,#9cb8d6);--I:light-dark(#76583f,#d8b48f);--J:light-dark(#1f7a3d,#6fd89a);
+--A:light-dark(#c8462a,#ff8e72);--B:light-dark(#2759b8,#86aaf5);--C:light-dark(#b2336a,#f08ab5);--D:light-dark(#8a5c00,#e8b54a);--E:light-dark(#0b7a74,#4fd1c5);--F:light-dark(#6b3fa0,#c3a1f0);--G:light-dark(#4a6b12,#b3d66e);--H:light-dark(#46607a,#9cb8d6);--I:light-dark(#76583f,#d8b48f);--J:light-dark(#1f7a3d,#6fd89a);--K:light-dark(#8a2f2f,#e59a8f);
 --ok:light-dark(#11795a,#5fd6a8);--bad:light-dark(#b3261e,#ff8a80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 /* the page's own light/dark choice wins over the theme Claude passes in */
@@ -56,7 +56,7 @@ nav a[aria-current]{background:var(--bandink);color:var(--band)}
 .wk .done{color:var(--ok);font-weight:700;font-size:14px}
 
 /* theme colours */
-.tA{--t:var(--A);--td:#b13d22}.tB{--t:var(--B);--td:#234fa3}.tC{--t:var(--C);--td:#9e2c5e}.tD{--t:var(--D);--td:#7a5200}.tE{--t:var(--E);--td:#0a6b66}.tF{--t:var(--F);--td:#5c3490}.tG{--t:var(--G);--td:#3e5a0e}.tH{--t:var(--H);--td:#3b5167}.tI{--t:var(--I);--td:#644a35}.tJ{--t:var(--J);--td:#17602f}
+.tA{--t:var(--A);--td:#b13d22}.tB{--t:var(--B);--td:#234fa3}.tC{--t:var(--C);--td:#9e2c5e}.tD{--t:var(--D);--td:#7a5200}.tE{--t:var(--E);--td:#0a6b66}.tF{--t:var(--F);--td:#5c3490}.tG{--t:var(--G);--td:#3e5a0e}.tH{--t:var(--H);--td:#3b5167}.tI{--t:var(--I);--td:#644a35}.tJ{--t:var(--J);--td:#17602f}.tK{--t:var(--K);--td:#6e2424}
 .tag{background:var(--td)}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13.5px;font-weight:600;border:1.5px solid var(--line);white-space:nowrap}
 .chip.th{border-color:var(--t);color:var(--t)}
@@ -508,6 +508,8 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
 <script src="library-kitchen.js"></script>
 <script src="library-storage.js"></script>
 <script src="library-nutrition.js"></script>
+<script src="library-finance.js"></script>
+<script src="library-laundry.js"></script>
 <script src="familytree.js"></script>
 <script src="classes.js"></script>
 <script src="rescan.js"></script>

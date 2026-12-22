@@ -11,8 +11,9 @@ const THEMES = {
   F: { name: "Values, ethics & meaning", blurb: "What matters to you and why: logotherapy and existential therapy, values clarification, and everyday ethics." },
   G: { name: "Learning & attention", blurb: "How learning works and how to work with your attention: study techniques rated by the evidence, mindset about ability, and strategies for learning and attention difficulties." },
   H: { name: "Family & legacy", blurb: "Gathering and keeping family stories: oral history interviewing, consent and preservation, family folklore, and what you want to pass on." },
-  I: { name: "Home & domestic care", blurb: "Keeping a household running: kitchen stocking and food storage, cleaning and upkeep, housing, bills and paperwork, and the small admin that makes everyday life easier." },
-  J: { name: "Nutrition & dietetics", blurb: "What you eat and what's in it: choosing and cooking food, packed lunches, label claims and date codes, food safety and traceability, and eating well on a budget." }
+  I: { name: "Home & domestic care", blurb: "Keeping a household running: kitchen stocking and food storage, cleaning and upkeep, laundry and clothing, safe use of household chemicals, housing, and the small admin that makes everyday life easier." },
+  J: { name: "Nutrition & dietetics", blurb: "What you eat and what's in it: choosing and cooking food, packed lunches, label claims and date codes, food safety and traceability, and eating well on a budget." },
+  K: { name: "Personal finance", blurb: "Looking after your money: spending and saving, net worth, credit, debt and borrowing, fraud and identity theft, and the records and filing that go with them." }
 };
 const CATS = { academic: "Academic resource", worksheet: "Therapy worksheet", reference: "Reference sheet / backgrounder", selfcare: "Self-care & bioregulation" };
 const LEVELS = { 1: "Preparatory", 2: "Intro", 3: "Advanced" };
@@ -159,7 +160,7 @@ function watchClaude() {
     const d = snap.docs.find(x => x.exists && x.id === "prefs"); S.prefs = d ? JSON.parse(JSON.stringify(d.data())) : {}; renderNotes();
   }, () => {});
 }
-const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#((theme|goals)-[A-J](-l[123])?|goals|character|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
+const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#((theme|goals)-[A-K](-l[123])?|goals|character|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
 function renderNotes() {
   const box = $("notes"); if (!box) return;
   $("notespause").hidden = !S.cloud;
@@ -770,6 +771,9 @@ function patchReaderFields() {
     const v = a[el.dataset.q]; if (v === undefined) return;
     if (String(el.value) !== String(v)) { el.value = v; const o = $("o-" + el.dataset.q); if (o) o.textContent = v; }
   });
+  document.querySelectorAll("#reader [data-qs]").forEach(el => {
+    const v = a[el.dataset.qs]?.[el.dataset.key]; if (el !== document.activeElement && v !== undefined) el.value = v;
+  });
   renderSleepList(); refreshProgress(openId);
 }
 
@@ -984,10 +988,16 @@ document.addEventListener("input", e => {
   if (t.id === "sc-src") { window.Orig.remember(openId, t.value); return; }
   if (t.dataset?.sck) { const m = window.Rescan.st(openId); m.kinds = t.checked ? [...new Set([...m.kinds, t.dataset.sck])] : m.kinds.filter(k => k !== t.dataset.sck); return; }
   if (t.id === "sc-web") { window.Rescan.st(openId).web = t.checked; return; }
-  if (t.dataset?.qc) { setAnswer(openId, t.dataset.qc, [...document.querySelectorAll(`[data-qc="${t.dataset.qc}"]`)].filter(x => x.checked).map(x => +x.value)); return; }
+  if (t.dataset?.qc) { setAnswer(openId, t.dataset.qc, [...document.querySelectorAll(`[data-qc="${t.dataset.qc}"]`)].filter(x => x.checked).map(x => +x.value));
+    const q = qsOf(byId(openId)).find(x => x.id === t.dataset.qc), fb = $("ty-" + t.dataset.qc); if (q && fb) fb.innerHTML = window.QT.tallyText(q, S.resp[openId].answers[q.id]); return; }
   if (t.dataset?.qr) { setAnswer(openId, t.dataset.qr, +t.value); return; }
   if (t.dataset?.qg) { const cur = { ...(S.resp[openId]?.answers?.[t.dataset.qg] || {}) }; cur[t.dataset.row] = +t.value; setAnswer(openId, t.dataset.qg, cur);
     const q = qsOf(byId(openId)).find(x => x.id === t.dataset.qg), fb = $("gfb-" + t.dataset.qg); if (q && fb) fb.innerHTML = window.QT.gridFb(q, cur); return; }
+  if (t.dataset?.qs) {
+    const qid = t.dataset.qs, cur = { ...(S.resp[openId]?.answers?.[qid] || {}), [t.dataset.key]: t.value };
+    setAnswer(openId, qid, cur);
+    const q = qsOf(byId(openId)).find(x => x.id === qid), o = $("sm-" + qid); if (q && o) o.innerHTML = window.QT.sumText(q, cur); return;
+  }
   if (t.dataset?.spend) { const o = $("sp-" + t.dataset.q); if (o) o.innerHTML = window.QT.spendText(+t.value || 0); }
   if (t.closest("#reader") && t.dataset.q) {
     const v = t.type === "range" ? +t.value : t.value;
