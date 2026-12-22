@@ -161,16 +161,28 @@ function watchClaude() {
   }, () => {});
 }
 const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#((theme|goals)-[A-K](-l[123])?|goals|character|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
+/* A note lasts through the day it was written (this device's clock), then leaves the panel.
+   It stays in storage, because later check-ins read it to avoid repeating themselves. */
+const dayOf = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+function noteCurrent(n) {
+  const d = new Date(n.at || "");
+  return isNaN(d) || dayOf(d) >= dayOf(new Date());
+}
+let notesDay = dayOf(new Date());
+function expireNotes() { const today = dayOf(new Date()); if (today !== notesDay) { notesDay = today; renderNotes(); } }
+setInterval(expireNotes, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) expireNotes(); });
 function renderNotes() {
   const box = $("notes"); if (!box) return;
   $("notespause").hidden = !S.cloud;
   $("notespause").textContent = S.prefs.paused ? "Resume check-ins" : "Pause check-ins";
   $("notesstate").textContent = !S.cloud ? "Notes appear once cloud sync connects." : S.prefs.paused ? "Check-ins are paused. Nothing is read or sent until you resume." : "Claude checks in at 2 PM on weekdays and 10 AM on weekends (Central). You get a phone notification only when something you wrote has a date coming up or just past.";
-  const unseen = S.notes.filter(n => !n.seen).length;
+  const notes = S.notes.filter(noteCurrent);
+  const unseen = notes.filter(n => !n.seen).length;
   $("notescount").textContent = unseen ? `${unseen} new` : "";
   if (unseen && !S.notesOpened) { S.notesOpened = true; $("notesfold").open = true; }
-  if (!S.notes.length) { box.innerHTML = `<p class="muted small">No notes yet.</p>`; return; }
-  box.innerHTML = S.notes.slice(0, 8).map(n => {
+  if (!notes.length) { box.innerHTML = `<p class="muted small">${S.notes.length ? "No notes today." : "No notes yet."}</p>`; return; }
+  box.innerHTML = notes.slice(0, 8).map(n => {
     const items = Array.isArray(n.items) ? n.items.slice(0, 8) : [];
     const when = n.at ? new Date(n.at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
     return `<article class="note${n.seen ? "" : " new"}" data-note="${esc(n.id)}">
