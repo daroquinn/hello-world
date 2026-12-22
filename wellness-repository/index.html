@@ -183,6 +183,11 @@ nav a.navth,.libtoc a,.badge,.medal{position:relative}
 .ftb b{font-size:14.5px;overflow-wrap:anywhere}.ftr,.fty{font-size:12px;opacity:.75}
 .ftmore{min-width:36px;padding:0;border-radius:10px}
 .ftnav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.charmain{font-size:17px}
+.chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;margin-top:12px}
+.charrow{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1.5px solid var(--line);border-left:5px solid var(--t);border-radius:12px;padding:12px 14px}
+.charrow .tag{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-family:Fraunces,serif;font-size:18px;flex:none}
+.charrow>div{flex:1}.chartitle{font-family:Fraunces,Georgia,serif;font-size:19px;line-height:1.2;margin:2px 0 4px}
 .gsum{font-size:17px}
 .gadd{background:var(--soft);border-radius:14px;padding:12px 16px;margin:10px 0}.gadd summary{cursor:pointer;font-weight:700}.gadd form{margin-top:10px}
 .gchk{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:600}
@@ -340,7 +345,7 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
     <h1>Wellness hub</h1>
     <p style="font-size:18px;max-width:34em">Worksheets, readings, reference sheets and self-care practices, grouped by theme and rated from preparatory to advanced. Answer questions right on the page; your responses are kept in your private journal.</p>
     <nav class="scroll" aria-label="Sections">
-      <a href="#week">This week</a><a href="#random">Random pick</a><a href="#library">Library</a><a href="#goals">Goals</a><a href="#claude-notes">Notes from Claude</a><a href="#achievements">Achievements</a><a href="#journal">My journal</a><a href="#add">Add a resource</a>
+      <a href="#week">This week</a><a href="#random">Random pick</a><a href="#library">Library</a><a href="#goals">Goals</a><a href="#claude-notes">Notes from Claude</a><a href="#character">Character</a><a href="#achievements">Achievements</a><a href="#journal">My journal</a><a href="#add">Add a resource</a>
     </nav>
     <div class="prg" id="prg" aria-label="Progress by theme"></div>
     <p class="achline" id="achline"></p>
@@ -398,6 +403,13 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
   <div id="scorebox"></div>
   <p class="muted" id="achsum" style="max-width:46em"></p>
   <div class="ach" id="ach"></div>
+  </details>
+</div></section>
+
+<section class="band" id="character"><div class="wrap">
+  <details class="achfold" id="charfold">
+  <summary><h2>Character sheet</h2><span class="achpeek" id="charpeek"></span></summary>
+  <div id="charbox"></div>
   </details>
 </div></section>
 
@@ -493,6 +505,7 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
 <script src="library-samhsa2.js"></script>
 <script src="library-family.js"></script>
 <script src="familytree.js"></script>
+<script src="classes.js"></script>
 <script src="rescan.js"></script>
 <script src="origtext.js"></script>
 <script src="app.js"></script>

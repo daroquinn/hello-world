@@ -158,7 +158,7 @@ function watchClaude() {
     const d = snap.docs.find(x => x.exists && x.id === "prefs"); S.prefs = d ? JSON.parse(JSON.stringify(d.data())) : {}; renderNotes();
   }, () => {});
 }
-const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#((theme|goals)-[A-I](-l[123])?|goals|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
+const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#((theme|goals)-[A-I](-l[123])?|goals|character|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
 function renderNotes() {
   const box = $("notes"); if (!box) return;
   $("notespause").hidden = !S.cloud;
@@ -252,7 +252,7 @@ function saveGoals(list) {
   const day = todayISO(); if (!(rec.days || []).includes(day)) rec.days = [...(rec.days || []), day].slice(-400);
   lsSet("resp", S.resp);
   clearTimeout(timers.goals); timers.goals = setTimeout(() => push("goals"), 700);
-  checkAch(true); renderGoals(); renderProgress(); renderLibrary(); renderAch();
+  checkAch(true); renderGoals(); renderProgress(); renderLibrary(); renderAch(); renderChar();
 }
 const linkify = s => esc(s).replace(/https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 function dueChip(g) {
@@ -391,6 +391,44 @@ function newUnlocks() {
   return out;
 }
 
+/* ---------- character classes (classes.js): one title per theme, levelled by the theme's XP ---------- */
+function charSheet() {
+  return Object.entries(THEMES).map(([k, t]) => {
+    const rs = all().filter(r => r.theme === k), gs = goalList().filter(g => g.th === k);
+    const finished = [...rs.filter(r => isDone(r.id)).map(r => ({ title: r.title, kind: "resource", cat: r.cat, at: S.resp[r.id]?.doneAt || 0 })),
+      ...gs.filter(g => g.done).map(g => ({ title: String(g.t || ""), kind: "goal", at: g.at || 0 }))];
+    const complete = rs.length + gs.length > 0 && rs.every(r => isDone(r.id)) && gs.every(g => g.done);
+    const xp = themeScore(k);
+    return { k, name: t.name, xp, done: finished.length, total: rs.length + gs.length, ...window.CLS.compute(k, xp, finished, complete) };
+  });
+}
+S.lvl = lsGet("lvl", null);
+function newLevels() {
+  const sheet = charSheet(), out = [], first = !S.lvl;
+  S.lvl = S.lvl || {};
+  for (const c of sheet) {
+    const was = S.lvl[c.k] || { level: 0, capstone: "" };
+    if (!first && (c.level > was.level || (c.capstone && c.capstone !== was.capstone))) out.push({ name: `${c.k} · ${c.capstone ? c.capstone : `Level ${c.level} ${c.title}`}` });
+    if (c.level > was.level || c.capstone !== was.capstone) S.lvl[c.k] = { level: Math.max(c.level, was.level), capstone: c.capstone };
+  }
+  lsSet("lvl", S.lvl);
+  return out;
+}
+function renderChar() {
+  const box = $("charbox"); if (!box) return;
+  const sheet = charSheet(), main = [...sheet].sort((a, b) => (b.capstone ? 1 : 0) - (a.capstone ? 1 : 0) || b.level - a.level || b.xp - a.xp)[0];
+  const total = sheet.reduce((n, c) => n + c.level, 0);
+  if ($("charpeek")) $("charpeek").textContent = main && main.level > 0 ? `Lv ${main.level} ${main.title}` : "Unclassed";
+  box.innerHTML = `<p class="charmain">${main && (main.level > 0 || main.capstone) ? `Main class: <b>${esc(main.title)}</b> <span class="muted">(level ${main.level}, ${esc(main.name)})</span>` : `No class yet. Earn ${window.CLS.BASE} points in any theme to take your first.`} · Total level <b>${total}</b></p>
+  <p class="small muted" style="max-width:52em">Each theme gives you one class. Its level comes from that theme's points (level 1 at ${window.CLS.BASE}, and each level costs ${window.CLS.GROWTH}× the last). The first word comes from what you've actually finished there. Finish every resource and goal in a theme (once you're at least level 1 there) for its capstone title.</p>
+  <div class="chars">${sheet.map(c => `<div class="charrow t${c.k}"><span class="tag">${c.k}</span><div>
+    <p class="small muted" style="margin:0">${esc(c.name)} · ${c.done} of ${c.total} finished</p>
+    <p class="chartitle"><b>${esc(c.title)}</b>${c.capstone ? ` <span class="chip">Capstone</span>` : ""}</p>
+    <p class="small" style="margin:0">Level <b>${c.level}</b> · ${c.xp.toLocaleString()} XP${c.capstone ? "" : ` · next level at ${c.next.toLocaleString()}`}</p>
+    <span class="abar" aria-hidden="true"><i style="width:${Math.min(100, Math.max(0, (c.xp - c.floor) / (c.next - c.floor) * 100))}%"></i></span>
+    ${c.from.length ? `<p class="small muted" style="margin:4px 0 0">Forged from: ${c.from.map(esc).join("; ")}</p>` : ""}</div></div>`).join("")}</div>`;
+}
+
 /* ---------- achievements ----------
    Worked out from your saved responses (which sync), so they follow you across devices.
    The date each was first earned is kept on this device; earned badges are never taken away. */
@@ -492,17 +530,17 @@ function checkAch(announce) {
   const st = achStats(), list = achList(st), fresh = [];
   for (const a of list) if (a.goal > 0 && a.cur >= a.goal && !S.ach[a.id]) { S.ach[a.id] = Date.now(); fresh.push(a); }
   if (fresh.length) lsSet("ach", S.ach);
-  const opened = newUnlocks();
-  if (announce && (fresh.length || opened.length)) toast(fresh, opened);
+  const opened = newUnlocks(), levels = newLevels();
+  if (announce && (fresh.length || opened.length || levels.length)) toast(fresh, opened, levels);
   const sc = scoreOf(st, list); showScore(sc, announce);
   list.score = sc;
   return list;
 }
 let toastT;
-function toast(list, opened = []) {
+function toast(list, opened = [], levels = []) {
   const t = $("toast"); if (!t) return;
   const line = (title, xs) => xs.length ? `<b>${title}${xs.length > 1 ? ` (${xs.length})` : ""}</b><span class="small">${xs.map(a => esc(a.name)).join(", ")}</span>` : "";
-  t.innerHTML = `<span class="medal on" aria-hidden="true">${list.length ? "★" : "🔓"}</span><span>${line("Achievement unlocked", list)}${line("New level open", opened)}</span><a href="${list.length ? "#achievements" : "#library"}">See all</a><button type="button" id="toastx" aria-label="Dismiss">✕</button>`;
+  t.innerHTML = `<span class="medal on" aria-hidden="true">${list.length ? "★" : levels.length ? "⚔" : "🔓"}</span><span>${line("Achievement unlocked", list)}${line("New level open", opened)}${line("Level up", levels)}</span><a href="${list.length ? "#achievements" : levels.length ? "#character" : "#library"}">See all</a><button type="button" id="toastx" aria-label="Dismiss">✕</button>`;
   t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 7000);
 }
 function renderAch() {
@@ -883,7 +921,7 @@ function route(soft) {
   for (const v of ["home", "reader", "journal", "add"]) $(v).hidden = v !== view;
   if (view !== "reader") { stopPace(false); openId = null; if ($("score")) $("score").hidden = true; }
   document.querySelectorAll("#home nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h));
-  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderNotes(); renderGoals(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (h === "claude-notes" && $("notesfold")) $("notesfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
+  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderChar(); renderNotes(); renderGoals(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (h === "claude-notes" && $("notesfold")) $("notesfold").open = true; if (h === "character" && $("charfold")) $("charfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
   else if (view === "reader") {
     const [id, part] = h.slice(2).split("~");
     if (soft && openId === id) patchReaderFields(); else renderReader(id);
@@ -902,6 +940,7 @@ document.addEventListener("click", e => {
   if (b.id === "notespause" && S.cloud) { S.db.collection(CL(S.uid) + "/settings").doc("prefs").set({ paused: !S.prefs.paused, changed: new Date().toISOString() }).catch(() => {}); return; }
   if (b.getAttribute("href") === "#achievements" && $("achfold")) $("achfold").open = true;
   if (b.getAttribute("href") === "#claude-notes" && $("notesfold")) $("notesfold").open = true;
+  if (b.getAttribute("href") === "#character" && $("charfold")) $("charfold").open = true;
   if (b.closest("#toast") && b.tagName === "A") $("toast").hidden = true;
   if (b.dataset.jump) { e.preventDefault(); if (b.dataset.jump === "scan" && $("scanbox")) $("scanbox").open = true; $(b.dataset.jump)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
   if (b.matches(".opts button")) {
