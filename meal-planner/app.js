@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-22'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-22b'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -707,7 +707,7 @@
     const rows = state.recipes
       .filter((r) => {
         if (!tokens.length) return true;
-        const words = P.fold(r.title + ' ' + (r.tags || []).join(' ')).split(/[^a-z0-9]+/); // titles and tags
+        const words = P.fold(r.title + ' ' + (r.tags || []).join(' ') + ' ' + (r.author || '')).split(/[^a-z0-9]+/); // titles, tags and author
         const ingWords = alsoIng ? P.fold(r.ingredients.map((i) => i.raw).join(' ')).split(/[^a-z0-9]+/) : [];
         return tokens.every((t) => words.some((w) => w.startsWith(t)) || ingWords.some((w) => w.startsWith(t)));
       })
