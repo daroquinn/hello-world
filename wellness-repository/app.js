@@ -10,7 +10,8 @@ const THEMES = {
   E: { name: "Sleep & mental hygiene", blurb: "Evidence-graded habits for sleep, breathing, food and movement, plus body-based skills for getting through intense moments: the everyday care of a nervous system." },
   F: { name: "Values, ethics & meaning", blurb: "What matters to you and why: logotherapy and existential therapy, values clarification, and everyday ethics." },
   G: { name: "Learning & attention", blurb: "How learning works and how to work with your attention: study techniques rated by the evidence, mindset about ability, and strategies for learning and attention difficulties." },
-  H: { name: "Family & legacy", blurb: "Gathering and keeping family stories: oral history interviewing, consent and preservation, family folklore, and what you want to pass on." }
+  H: { name: "Family & legacy", blurb: "Gathering and keeping family stories: oral history interviewing, consent and preservation, family folklore, and what you want to pass on." },
+  I: { name: "Home & domestic care", blurb: "Keeping a household running: cooking and meal planning, cleaning and upkeep, housing, bills and paperwork, and the small admin that makes everyday life easier." }
 };
 const CATS = { academic: "Academic resource", worksheet: "Therapy worksheet", reference: "Reference sheet / backgrounder", selfcare: "Self-care & bioregulation" };
 const LEVELS = { 1: "Preparatory", 2: "Intro", 3: "Advanced" };
@@ -136,7 +137,9 @@ function buildDigest() {
   items.sort((a, b) => (b.updated || 0) - (a.updated || 0));
   let mix = []; try { mix = weekMix().items.map(r => ({ id: r.id, title: r.title, theme: r.theme, done: isDone(r.id) })); } catch {}
   const themes = Object.keys(THEMES).map(k => ({ theme: k, name: THEMES[k].name, points: themeScore(k), intro: levelOpen(k, 2), advanced: levelOpen(k, 3) }));
-  return { written: new Date().toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, items: items.slice(0, 40), weekMix: mix, themes };
+  const goals = goalList().filter(g => !g.done || (g.at || 0) > Date.now() - 14 * 864e5).map(g => ({ id: g.id, title: String(g.t || "").slice(0, 300), theme: g.th, due: g.due || null, timeSensitive: !!g.soon, done: !!g.done, doneAt: g.at || null,
+    steps: (g.steps || []).map(x => ({ t: String(x.t || "").slice(0, 200), done: !!x.done })), note: String(g.note || "").slice(0, 500) }));
+  return { written: new Date().toISOString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, items: items.slice(0, 40), weekMix: mix, themes, goals: goals.slice(0, 80) };
 }
 let digestT = null;
 function queueDigest() {
@@ -155,7 +158,7 @@ function watchClaude() {
     const d = snap.docs.find(x => x.exists && x.id === "prefs"); S.prefs = d ? JSON.parse(JSON.stringify(d.data())) : {}; renderNotes();
   }, () => {});
 }
-const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#(theme-[A-H](-l[123])?|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
+const noteHref = h => { h = String(h || ""); if (/^#r-[a-z0-9-]+(~p\d+)?$/.test(h) && byId(h.slice(3).split("~")[0])) return h; if (/^#((theme|goals)-[A-I](-l[123])?|goals|week|random|library|achievements|journal)$/.test(h)) return h; return /^https:\/\//.test(h) ? h : ""; };
 function renderNotes() {
   const box = $("notes"); if (!box) return;
   $("notespause").hidden = !S.cloud;
@@ -233,6 +236,90 @@ function mergeCloud(snap, uploadLocal) {
   route(true);
 }
 
+
+/* ---------- goals ----------
+   Your own goals, each filed under a theme. Stored as one private record, data/users/<uid>/goals:
+   { goals: [ { id, t, th, due, note, soon, done, at, created, steps: [ { t, done, at } ] } ], updated, days }
+   Points: PTS.goal for a finished goal, PTS.step for each finished step. They count toward the theme's unlocks. */
+const GPTS = { goal: 40, step: 10 };
+const goalList = () => (Array.isArray(S.resp.goals?.goals) ? S.resp.goals.goals : []);
+const goalPts = g => (g.done ? GPTS.goal : 0) + (g.steps || []).filter(s => s.done).length * GPTS.step;
+const todayISO = () => new Date().toLocaleDateString("en-CA");
+S.gEdit = null; S.gShowDone = false;
+function saveGoals(list) {
+  const rec = S.resp.goals || (S.resp.goals = {});
+  rec.goals = list; rec.updated = Date.now(); tsCache = null;
+  const day = todayISO(); if (!(rec.days || []).includes(day)) rec.days = [...(rec.days || []), day].slice(-400);
+  lsSet("resp", S.resp);
+  clearTimeout(timers.goals); timers.goals = setTimeout(() => push("goals"), 700);
+  checkAch(true); renderGoals(); renderProgress(); renderLibrary(); renderAch();
+}
+const linkify = s => esc(s).replace(/https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+function dueChip(g) {
+  if (!g.due || g.done) return "";
+  const d = Math.round((Date.parse(g.due + "T12:00:00") - Date.parse(todayISO() + "T12:00:00")) / 864e5);
+  const txt = d < 0 ? `Overdue (${g.due})` : d === 0 ? "Due today" : d === 1 ? "Due tomorrow" : `Due ${new Date(g.due + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+  return `<span class="chip${d <= 1 ? " gdue" : ""}">${txt}</span>`;
+}
+function goalCard(g) {
+  const steps = g.steps || [], sd = steps.filter(s => s.done).length;
+  return `<li class="goal${g.done ? " gdone" : ""}" id="goal-${esc(g.id)}">
+    <label class="gmain"><input type="checkbox" data-gdone="${esc(g.id)}" ${g.done ? "checked" : ""}><span><b>${esc(g.t)}</b></span></label>
+    <div class="gmeta">${dueChip(g)}${g.soon && !g.done ? `<span class="chip" title="Time-sensitive"><span aria-hidden="true">⏱</span> Time-sensitive</span>` : ""}${steps.length ? `<span class="chip">${sd} of ${steps.length} steps</span>` : ""}<span class="chip">${goalPts(g)} / ${GPTS.goal + steps.length * GPTS.step} pts</span></div>
+    ${steps.length ? `<ul class="gsteps">${steps.map((s, i) => `<li><label><input type="checkbox" data-gstep="${esc(g.id)}" data-i="${i}" ${s.done ? "checked" : ""}><span>${linkify(s.t)}</span></label></li>`).join("")}</ul>` : ""}
+    ${g.note ? `<p class="small gnote">${linkify(g.note).replace(/\n/g, "<br>")}</p>` : ""}
+    <p class="gbtns"><button type="button" data-gedit="${esc(g.id)}">Edit</button> <button type="button" data-gdel="${esc(g.id)}">Delete</button></p></li>`;
+}
+function goalForm() {
+  const g = S.gEdit ? goalList().find(x => x.id === S.gEdit) : null;
+  return `<form id="gform" class="grid2"><label style="grid-column:1/-1">Goal<input type="text" id="g-t" required maxlength="300" value="${esc(g?.t || "")}"></label>
+    <label>Theme<select id="g-th">${Object.entries(THEMES).map(([k, t]) => `<option value="${k}" ${(g?.th || "I") === k ? "selected" : ""}>${k} · ${esc(t.name)}</option>`).join("")}</select></label>
+    <label>Due date (optional)<input type="date" id="g-due" value="${esc(g?.due || "")}"></label>
+    <label style="grid-column:1/-1">Steps (optional, one per line)<textarea id="g-steps" style="min-height:64px">${esc((g?.steps || []).map(s => s.t).join("\n"))}</textarea></label>
+    <label style="grid-column:1/-1">Notes or links (optional)<textarea id="g-note" style="min-height:56px">${esc(g?.note || "")}</textarea></label>
+    <label class="gchk"><input type="checkbox" id="g-soon" ${g?.soon ? "checked" : ""}> Time-sensitive</label>
+    <p style="grid-column:1/-1;margin:4px 0 0"><button type="submit" class="pri">${g ? "Save changes" : "Add goal"}</button>${g ? ` <button type="button" id="gcancel">Cancel</button>` : ""}</p></form>`;
+}
+function renderGoals() {
+  const box = $("goalsbox"); if (!box) return;
+  const list = goalList(), done = list.filter(g => g.done).length, pts = list.reduce((n, g) => n + goalPts(g), 0);
+  const order = g => [g.done ? 1 : 0, g.due ? 0 : 1, g.due || "", g.soon ? 0 : 1, g.created || 0];
+  const cmp = (a, b) => { const x = order(a), y = order(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; };
+  const groups = Object.entries(THEMES).map(([k, t]) => {
+    const gs = list.filter(g => g.th === k && (S.gShowDone || !g.done)).sort(cmp), all = list.filter(g => g.th === k);
+    if (!all.length) return "";
+    return `<div class="ggroup t${k}" id="goals-${k}"><h3><span class="tag">${k}</span>${esc(t.name)} <span class="small muted">${all.filter(g => g.done).length} of ${all.length} done</span></h3>${gs.length ? `<ul class="goals">${gs.map(goalCard).join("")}</ul>` : `<p class="small muted">All done here.</p>`}</div>`;
+  }).join("");
+  box.innerHTML = `<p class="gsum"><b>${done}</b> of <b>${list.length}</b> goals done · <b>${pts.toLocaleString()}</b> points from goals</p>
+    <details class="gadd" id="gadd"${S.gEdit ? " open" : ""}><summary>${S.gEdit ? "Edit goal" : "Add a goal"}</summary>${goalForm()}</details>
+    <p><label class="gchk"><input type="checkbox" id="g-showdone" ${S.gShowDone ? "checked" : ""}> Show finished goals</label></p>
+    ${groups || `<p class="muted">No goals yet. Add one above and file it under the theme it belongs to.</p>`}`;
+}
+function goalsByTheme(k) { const gs = goalList().filter(g => g.th === k); return gs.length ? `<p class="small lanegoals"><a href="#goals-${k}">${gs.filter(g => !g.done).length} open goal${gs.filter(g => !g.done).length === 1 ? "" : "s"}</a> · ${gs.filter(g => g.done).length} done</p>` : ""; }
+document.addEventListener("submit", e => {
+  if (e.target.id !== "gform") return; e.preventDefault();
+  const t = $("g-t").value.trim().slice(0, 300); if (!t) return;
+  const list = goalList().map(g => ({ ...g })), old = S.gEdit ? list.find(g => g.id === S.gEdit) : null;
+  const lines = $("g-steps").value.split("\n").map(s => s.trim().slice(0, 300)).filter(Boolean).slice(0, 30);
+  const oldSteps = old?.steps || [];
+  const steps = lines.map(s => { const p = oldSteps.find(x => x.t === s); return p ? { ...p } : { t: s, done: false }; });
+  const g = { ...(old || { id: "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), created: Date.now(), done: false }), t, th: THEMES[$("g-th").value] ? $("g-th").value : "I", due: /^\d{4}-\d{2}-\d{2}$/.test($("g-due").value) ? $("g-due").value : "", note: $("g-note").value.trim().slice(0, 4000), soon: $("g-soon").checked, steps };
+  if (old) list[list.indexOf(old)] = g; else list.push(g);
+  S.gEdit = null; saveGoals(list.slice(0, 500));
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.id === "g-showdone") { S.gShowDone = t.checked; renderGoals(); return; }
+  if (t.dataset?.gdone) { const list = goalList().map(g => g.id === t.dataset.gdone ? { ...g, done: t.checked, at: t.checked ? Date.now() : null } : g); saveGoals(list); return; }
+  if (t.dataset?.gstep) { const list = goalList().map(g => g.id === t.dataset.gstep ? { ...g, steps: (g.steps || []).map((s, i) => i === +t.dataset.i ? { ...s, done: t.checked, at: t.checked ? Date.now() : null } : s) } : g); saveGoals(list); }
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("button"); if (!b) return;
+  if (b.dataset.gedit) { S.gEdit = b.dataset.gedit; renderGoals(); $("g-t")?.focus(); $("gadd")?.scrollIntoView({ block: "nearest" }); return; }
+  if (b.id === "gcancel") { S.gEdit = null; renderGoals(); return; }
+  if (b.dataset.gdel) { if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Click again to delete"; return; } saveGoals(goalList().filter(g => g.id !== b.dataset.gdel)); }
+});
+
 /* ---------- weekly mix ---------- */
 function isoWeek(d) {
   const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -285,7 +372,7 @@ function resPoints(r) {
   return answered(r, a) * PTS.answer + chartPts(r, a) + qsOf(r).filter(q => q.type === "mc" && a[q.id] === q.answer).length * PTS.right + (v.done ? PTS.done[r.level] : 0);
 }
 function themeScore(t) {
-  if (!tsCache) { tsCache = {}; for (const r of all()) tsCache[r.theme] = (tsCache[r.theme] || 0) + resPoints(r); }
+  if (!tsCache) { tsCache = {}; for (const r of all()) tsCache[r.theme] = (tsCache[r.theme] || 0) + resPoints(r); for (const g of goalList()) tsCache[g.th] = (tsCache[g.th] || 0) + goalPts(g); }
   return tsCache[t] || 0;
 }
 S.unl = lsGet("unl", {});
@@ -327,6 +414,9 @@ function achStats() {
       if (v.doneAt) { const [y, w] = isoWeek(new Date(v.doneAt)); (weeks[y + "-" + w] ||= new Set()).add(r.theme); }
     }
   }
+  const gl = goalList(); st.goalsDone = gl.filter(g => g.done).length; st.goalPts = gl.reduce((n, g) => n + goalPts(g), 0);
+  for (const g of gl) if (g.done) st.themes.add(g.th);
+  (S.resp.goals?.days || []).forEach(d => st.days.add(d));
   st.weekThemes = Math.max(0, ...Object.values(weeks).map(s => s.size));
   const ds = [...st.days].map(dayNum).sort((a, b) => a - b);
   st.streak = 0; for (let i = 0, run = 0; i < ds.length; i++) { run = i && ds[i] === ds[i - 1] + 1 ? run + 1 : 1; st.streak = Math.max(st.streak, run); }
@@ -346,7 +436,10 @@ function achList(st) {
     L("steady", "done-50", "Devoted", "Finish 50 resources.", st.done, 50),
     L("steady", "done-all", "Completionist", "Finish every resource in the library.", st.done, st.lib.length),
     L("breadth", "themes-4", "Explorer", "Finish something in 4 different themes.", st.themes.size, 4),
-    L("breadth", "themes-all", "Well-rounded", "Finish something in every theme.", st.themes.size, Object.keys(THEMES).length),
+    L("start", "goal-1", "Goal getter", "Finish one of your own goals.", st.goalsDone, 1),
+    L("steady", "goals-10", "Follow-through", "Finish 10 of your own goals.", st.goalsDone, 10),
+    L("steady", "goals-25", "Closer", "Finish 25 of your own goals.", st.goalsDone, 25),
+    L("breadth", "themes-all", "Well-rounded", "Finish something (a resource or a goal) in every theme.", st.themes.size, Object.keys(THEMES).length),
     L("breadth", "cats-all", "Mixed bag", "Finish a reading, a worksheet, a reference sheet and a self-care practice.", Object.keys(CATS).filter(c => st.cats[c]).length, 4),
     L("breadth", "week-4", "Week well spent", "Finish resources from 4 themes in the same week.", st.weekThemes, 4),
     L("depth", "roots-15", "Roots", "Put 15 people on your family chart.", st.chartPeople, 15),
@@ -369,7 +462,7 @@ function achList(st) {
     L("habit", "days-30", "Month of practice", "Practise on 30 different days.", st.days.size, 30)
   ];
   for (const [k, t] of Object.entries(THEMES)) {
-    const n = st.lib.filter(r => r.theme === k).length;
+    const n = st.lib.filter(r => r.theme === k).length; if (!n) continue;
     out.push(L("themes", "theme-" + k, t.name, `Finish every resource in theme ${k}.`, st.byTheme[k] || 0, n));
   }
   return out;
@@ -380,7 +473,7 @@ const PTS = { answer: 5, right: 10, done: [0, 25, 40, 60], badge: 50 };
 function scoreOf(st, list) {
   const doneP = [1, 2, 3].reduce((n, l) => n + (st.levels[l] || 0) * PTS.done[l], 0);
   const parts = [["Questions answered", st.answers, st.answers * PTS.answer], ["Comprehension questions right", st.mcRight, st.mcRight * PTS.right],
-    ["Resources finished", st.done, doneP], ["Family chart entries", st.chartPeople, st.chart], ["Achievements", list.filter(a => S.ach[a.id]).length, list.filter(a => S.ach[a.id]).length * PTS.badge]];
+    ["Resources finished", st.done, doneP], ["Family chart entries", st.chartPeople, st.chart], ["Your goals", st.goalsDone, st.goalPts], ["Achievements", list.filter(a => S.ach[a.id]).length, list.filter(a => S.ach[a.id]).length * PTS.badge]];
   return { total: parts.reduce((n, p) => n + p[2], 0), parts };
 }
 let lastScore = null;
@@ -503,7 +596,7 @@ function renderLibrary() {
   }).join("")}</ol>`;
   $("themes").innerHTML = Object.entries(THEMES).map(([k, t]) => {
     const rs = all().filter(r => r.theme === k);
-    return `<div class="theme t${k}" id="theme-${k}"><header><span class="tag">${k}</span><h2 style="margin:0">${esc(t.name)}</h2><p class="muted">${esc(t.blurb)}</p></header>
+    return `<div class="theme t${k}" id="theme-${k}"><header><span class="tag">${k}</span><h2 style="margin:0">${esc(t.name)}</h2><p class="muted">${esc(t.blurb)}</p>${goalsByTheme(k)}</header>
     <div class="lanes">${[1,2,3].map(l => `<div class="lane" id="theme-${k}-l${l}"><h3>${lvBars(l)} ${LEVELS[l]}</h3>${l > 1 && !levelOpen(k, l) ? `<p class="lanelock small"><span aria-hidden="true">🔒</span> Unlocks at ${UNLOCK[l]} points in this theme: ${themeScore(k).toLocaleString()} so far<span class="abar" aria-hidden="true"><i style="width:${Math.min(100, themeScore(k) / UNLOCK[l] * 100)}%"></i></span></p>` : ""}<div class="cards">${
       rs.filter(r => r.level === l).map(card).join("") || `<p class="small muted">Nothing here yet.</p>`}</div></div>`).join("")}</div></div>`;
   }).join("");
@@ -521,7 +614,7 @@ function lockedHTML(r) {
       <h2><span aria-hidden="true">🔒</span> Locked for now</h2>
       <p>${LEVELS[r.level]} resources in <b>${esc(THEMES[r.theme].name)}</b> open once you've earned <b>${need} points</b> from this theme's resources. You have <b>${have.toLocaleString()}</b>.</p>
       <div class="prog" aria-hidden="true"><i style="width:${Math.min(100, have / need * 100)}%"></i></div>
-      <p class="small muted">Points: ${PTS.answer} per question answered, ${PTS.right} more for each comprehension question right, and ${PTS.done[1]}, ${PTS.done[2]} or ${PTS.done[3]} for finishing a preparatory, intro or advanced resource. Achievement points don't count toward unlocks.</p>
+      <p class="small muted">Points: ${PTS.answer} per question answered, ${PTS.right} more for each comprehension question right, and ${PTS.done[1]}, ${PTS.done[2]} or ${PTS.done[3]} for finishing a preparatory, intro or advanced resource; goals you file under this theme count too (${GPTS.goal} per goal, ${GPTS.step} per step). Achievement points don't count toward unlocks.</p>
       ${next.length ? `<h3>Earn points here</h3><div class="cards">${next.map(card).join("")}</div>` : ""}
     </div></div></article>`;
 }
@@ -790,7 +883,7 @@ function route(soft) {
   for (const v of ["home", "reader", "journal", "add"]) $(v).hidden = v !== view;
   if (view !== "reader") { stopPace(false); openId = null; if ($("score")) $("score").hidden = true; }
   document.querySelectorAll("#home nav a").forEach(a => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + h));
-  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderNotes(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (h === "claude-notes" && $("notesfold")) $("notesfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
+  if (view === "home") { renderWeek(); renderProgress(); renderAch(); renderNotes(); renderGoals(); renderPool(); renderLibrary(); if (h === "achievements" && $("achfold")) $("achfold").open = true; if (h === "claude-notes" && $("notesfold")) $("notesfold").open = true; if (!soft && h && $(h)) $(h).scrollIntoView(); else if (!soft) scrollTo(0, 0); }
   else if (view === "reader") {
     const [id, part] = h.slice(2).split("~");
     if (soft && openId === id) patchReaderFields(); else renderReader(id);

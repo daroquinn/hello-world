@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wellness hub</title>
-<meta name="claude:search" content="A library of mental wellness resources grouped by theme: motivational interviewing, metacognition, self-compassion, harm reduction, sleep and mental hygiene, values and meaning, learning and attention, and family and legacy (family oral history and keeping family stories). Each resource is rated by level (preparatory, intro, advanced) and strength of evidence, academic readings are split into short parts with comprehension questions you answer on the page, a weekly plan and a filtered random picker suggest what to do next, and reading guides can be rescanned against their original sources so Claude can flag and correct citation, data and wording errors. Like a self-paced course workbook or a therapy worksheet library.">
+<meta name="claude:search" content="A library of mental wellness resources grouped by theme: motivational interviewing, metacognition, self-compassion, harm reduction, sleep and mental hygiene, values and meaning, learning and attention, family and legacy (family oral history and keeping family stories), and home and domestic care. You can add your own goals under each theme and earn points for finishing them. Each resource is rated by level (preparatory, intro, advanced) and strength of evidence, academic readings are split into short parts with comprehension questions you answer on the page, a weekly plan and a filtered random picker suggest what to do next, and reading guides can be rescanned against their original sources so Claude can flag and correct citation, data and wording errors. Like a self-paced course workbook or a therapy worksheet library.">
 <script src="palette.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Figtree:wght@400;500;600;700&display=swap">
@@ -13,7 +13,7 @@
 --bg:light-dark(#ffffff,#0b1d22);--ink:light-dark(#14262b,#e9f1f2);--mute:light-dark(#4d6268,#a9bcc0);
 --band:light-dark(#0d4550,#0f3a43);--bandink:#f3fbfb;--soft:light-dark(#eef5f6,#12292f);--line:light-dark(#d3e1e4,#24434b);
 --acc:light-dark(#ff6a4d,#ff8a70);--card:light-dark(#ffffff,#10252b);
---A:light-dark(#c8462a,#ff8e72);--B:light-dark(#2759b8,#86aaf5);--C:light-dark(#b2336a,#f08ab5);--D:light-dark(#8a5c00,#e8b54a);--E:light-dark(#0b7a74,#4fd1c5);--F:light-dark(#6b3fa0,#c3a1f0);--G:light-dark(#4a6b12,#b3d66e);--H:light-dark(#46607a,#9cb8d6);
+--A:light-dark(#c8462a,#ff8e72);--B:light-dark(#2759b8,#86aaf5);--C:light-dark(#b2336a,#f08ab5);--D:light-dark(#8a5c00,#e8b54a);--E:light-dark(#0b7a74,#4fd1c5);--F:light-dark(#6b3fa0,#c3a1f0);--G:light-dark(#4a6b12,#b3d66e);--H:light-dark(#46607a,#9cb8d6);--I:light-dark(#76583f,#d8b48f);
 --ok:light-dark(#11795a,#5fd6a8);--bad:light-dark(#b3261e,#ff8a80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 /* the page's own light/dark choice wins over the theme Claude passes in */
@@ -56,7 +56,7 @@ nav a[aria-current]{background:var(--bandink);color:var(--band)}
 .wk .done{color:var(--ok);font-weight:700;font-size:14px}
 
 /* theme colours */
-.tA{--t:var(--A);--td:#b13d22}.tB{--t:var(--B);--td:#234fa3}.tC{--t:var(--C);--td:#9e2c5e}.tD{--t:var(--D);--td:#7a5200}.tE{--t:var(--E);--td:#0a6b66}.tF{--t:var(--F);--td:#5c3490}.tG{--t:var(--G);--td:#3e5a0e}.tH{--t:var(--H);--td:#3b5167}
+.tA{--t:var(--A);--td:#b13d22}.tB{--t:var(--B);--td:#234fa3}.tC{--t:var(--C);--td:#9e2c5e}.tD{--t:var(--D);--td:#7a5200}.tE{--t:var(--E);--td:#0a6b66}.tF{--t:var(--F);--td:#5c3490}.tG{--t:var(--G);--td:#3e5a0e}.tH{--t:var(--H);--td:#3b5167}.tI{--t:var(--I);--td:#644a35}
 .tag{background:var(--td)}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13.5px;font-weight:600;border:1.5px solid var(--line);white-space:nowrap}
 .chip.th{border-color:var(--t);color:var(--t)}
@@ -183,6 +183,18 @@ nav a.navth,.libtoc a,.badge,.medal{position:relative}
 .ftb b{font-size:14.5px;overflow-wrap:anywhere}.ftr,.fty{font-size:12px;opacity:.75}
 .ftmore{min-width:36px;padding:0;border-radius:10px}
 .ftnav{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gsum{font-size:17px}
+.gadd{background:var(--soft);border-radius:14px;padding:12px 16px;margin:10px 0}.gadd summary{cursor:pointer;font-weight:700}.gadd form{margin-top:10px}
+.gchk{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:600}
+.ggroup{margin-top:22px}.ggroup .tag{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;flex:none}.ggroup h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ul.goals{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+li.goal{background:var(--card);border:1.5px solid var(--line);border-left:5px solid var(--t);border-radius:12px;padding:12px 14px}
+li.goal.gdone{opacity:.7}li.goal.gdone .gmain b{text-decoration:line-through}
+.gmain{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.gmain input,.gsteps input{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--td)}
+.gmeta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.gmeta .chip{font-size:12.5px}.chip.gdue{border-color:var(--bad);color:var(--bad);font-weight:700}
+ul.gsteps{list-style:none;padding:0;margin:8px 0 0}ul.gsteps li{margin:4px 0}ul.gsteps label{display:flex;gap:8px;align-items:flex-start;font-size:14.5px;overflow-wrap:anywhere}
+.gnote{margin:8px 0 0;overflow-wrap:anywhere}.gbtns{margin:8px 0 0}.gbtns button{min-height:34px;font-size:13.5px;padding:0 12px}
+.lanegoals{margin:4px 0 0}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
 .grid2 label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:4px}
 .se{font-size:28px;font-weight:800;font-family:Fraunces,serif}
@@ -328,7 +340,7 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
     <h1>Wellness hub</h1>
     <p style="font-size:18px;max-width:34em">Worksheets, readings, reference sheets and self-care practices, grouped by theme and rated from preparatory to advanced. Answer questions right on the page; your responses are kept in your private journal.</p>
     <nav class="scroll" aria-label="Sections">
-      <a href="#week">This week</a><a href="#random">Random pick</a><a href="#library">Library</a><a href="#claude-notes">Notes from Claude</a><a href="#achievements">Achievements</a><a href="#journal">My journal</a><a href="#add">Add a resource</a>
+      <a href="#week">This week</a><a href="#random">Random pick</a><a href="#library">Library</a><a href="#goals">Goals</a><a href="#claude-notes">Notes from Claude</a><a href="#achievements">Achievements</a><a href="#journal">My journal</a><a href="#add">Add a resource</a>
     </nav>
     <div class="prg" id="prg" aria-label="Progress by theme"></div>
     <p class="achline" id="achline"></p>
@@ -351,6 +363,12 @@ nav a.navth .tag{width:32px;height:32px;border-radius:9px;display:grid;place-ite
     <div class="notes" id="notes"></div>
     <p><button type="button" id="notespause" hidden>Pause check-ins</button></p>
   </details>
+</div></section>
+
+<section class="band" id="goals"><div class="wrap">
+  <h2>My goals</h2>
+  <p class="muted" style="max-width:52em">Your own goals, each filed under the theme it belongs to. Finishing a goal earns 40 points and each finished step 10, and they count toward that theme's level unlocks. Dated and time-sensitive goals are what the scheduled check-ins remind you about.</p>
+  <div id="goalsbox"></div>
 </div></section>
 
 <section class="band" id="random"><div class="wrap pick">
