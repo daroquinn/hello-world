@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-21b'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-22'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -2192,10 +2192,15 @@
   async function mergeRecipeFile(data, opts = {}) {
     const list = Array.isArray(data.recipes) ? data.recipes : [];
     const have = new Set(state.recipes.map((r) => r.id));
-    let added = 0, skipped = 0, bad = 0;
+    let added = 0, skipped = 0, bad = 0, filled = 0;
     for (const raw of list) {
       if (!raw || typeof raw.id !== 'string' || !raw.id || typeof raw.title !== 'string' || !Array.isArray(raw.ingredients)) { bad++; continue; }
-      if (have.has(raw.id)) { skipped++; continue; }
+      if (have.has(raw.id)) {
+        // Already here: only fill in an author the recipe doesn't have yet (never overwrite yours).
+        const cur = state.recipes.find((x) => x.id === raw.id);
+        if (cur && raw.author && !cur.author && !cur.authorEdited) { cur.author = String(raw.author); await S.put('recipes', cur); filled++; }
+        skipped++; continue;
+      }
       const r = {
         id: raw.id, title: raw.title.slice(0, 300), filename: String(raw.filename || ''), addedAt: Date.now(),
         servings: +raw.servings > 0 ? +raw.servings : null, author: raw.author ? String(raw.author) : null,
@@ -2213,9 +2218,9 @@
     }
     state.recipes = await S.all('recipes');
     renderAll();
-    if (opts.quiet) return { added, skipped, bad };
-    $('#dataStatus').innerHTML = `Added ${added} recipe${added === 1 ? '' : 's'}${data.title ? ` from “${esc(data.title)}”` : ''}. Nothing else was changed.` +
-      (skipped ? ` ${skipped} ${skipped === 1 ? 'was' : 'were'} already here and left as ${skipped === 1 ? 'it is' : 'they are'}.` : '') +
+    if (opts.quiet) return { added, skipped, bad, filled };
+    $('#dataStatus').innerHTML = `Added ${added} recipe${added === 1 ? '' : 's'}${data.title ? ` from “${esc(data.title)}”` : ''}. ${filled ? '' : 'Nothing else was changed.'}` +
+      (skipped ? ` ${skipped} ${skipped === 1 ? 'was' : 'were'} already here and left as ${skipped === 1 ? 'it is' : 'they are'}${filled ? `, except that ${filled} got the author ${filled === 1 ? 'it was' : 'they were'} missing` : ''}.` : '') +
       (bad ? ` <span class="warn">${bad} entr${bad === 1 ? 'y' : 'ies'} couldn't be read.</span>` : '');
   }
   // A guide file ({ app: 'meal-planner', kind: 'guides', source, guides: [{ itemIds, names, sections }] })
