@@ -7,7 +7,8 @@
    spend:  weekly amount with month (×4) and year (×52) worked out
    log:    repeating entries with named fields → array of objects
    sum:    groups of amounts added up, or subtracted for a group with sign -1 → {"group-item": value}
-   (checks may carry `tally: {each, label, bands: [[min, text]]}`: each box left unticked scores `each`)
+   (checks may carry `tally: {each, label, bands: [[min, text]]}`: each box left unticked scores `each`,
+            or each ticked box when `ticked` is set; sum may carry `ratio`, see ratioText)
    Prompts and options in curated resources are trusted HTML; values typed by people are always escaped. */
 window.QT = (() => {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -60,9 +61,10 @@ window.QT = (() => {
   }
   function tallyText(q, v) {
     if (!Array.isArray(v)) return "Tick what applies, or tick and untick one box if none do, to see your score.";
-    const n = (q.options.length - v.length) * q.tally.each, band = q.tally.bands.find(([min]) => n >= min);
+    const n = tallyScore(q, v), band = q.tally.bands.find(([min]) => n >= min);
     return `<b>${q.tally.label}: ${n}.</b> ${band ? band[1] : ""}`;
   }
+  const tallyScore = (q, v) => (q.tally.ticked ? v.length : q.options.length - v.length) * q.tally.each;
   function sumTotals(q, v) {
     const val = v && typeof v === "object" ? v : {};
     const each = q.groups.map((g, gi) => g.items.reduce((s, _, i) => s + (+val[gi + "-" + i] || 0), 0));
@@ -71,7 +73,15 @@ window.QT = (() => {
   const signed = n => (n < 0 ? "−" : "") + money(Math.abs(n));
   function sumText(q, v) {
     const t = sumTotals(q, v);
-    return `${q.groups.map((g, i) => `${g.label}: <b>${signed(t.each[i])}</b>`).join("<br>")}<br>${q.total || "Total"}: <b style="white-space:nowrap">${signed(t.net)}</b>`;
+    const lines = q.groups.map((g, i) => `${g.label}: <b>${signed(t.each[i])}</b>`).join("<br>");
+    return `${lines}<br>${q.ratio ? ratioText(q, t) : `${q.total || "Total"}: <b style="white-space:nowrap">${signed(t.net)}</b>`}`;
+  }
+  /* A sum may instead show one group as a percentage of another: {of, to, label, bands: [[min, text]]}. */
+  function ratioText(q, t) {
+    const { of, to, label, bands = [] } = q.ratio;
+    if (!(t.each[to] > 0)) return `${label}: enter both amounts to see it.`;
+    const pct = Math.round(t.each[of] / t.each[to] * 1000) / 10, band = bands.find(([min]) => pct >= min);
+    return `${label}: <b>${pct}%</b>${band ? ". " + band[1] : ""}`;
   }
   function spendText(w) { return w > 0 ? `About <b>${money(w * 4)}</b> a month and <b>${money(w * 52)}</b> a year.` : "Enter a weekly amount to see the monthly and yearly totals."; }
   function fieldHTML(q, f) {
@@ -102,8 +112,8 @@ window.QT = (() => {
     return true;
   }
   function fmt(q, v) {
-    if (q.type === "checks") return (v || []).map(i => plain(q.options[i])).join("; ") + (q.tally && Array.isArray(v) ? `${v.length ? " · " : ""}${q.tally.label}: ${(q.options.length - v.length) * q.tally.each}` : "");
-    if (q.type === "sum") { const t = sumTotals(q, v); return q.groups.map((g, gi) => g.items.map((it, i) => v?.[gi + "-" + i] ? `${plain(it)}: ${v[gi + "-" + i]}` : "").filter(Boolean).join(", ")).filter(Boolean).join(" | ") + ` · ${q.total || "Total"}: ${signed(t.net)}`; }
+    if (q.type === "checks") return (v || []).map(i => plain(q.options[i])).join("; ") + (q.tally && Array.isArray(v) ? `${v.length ? " · " : ""}${q.tally.label}: ${tallyScore(q, v)}` : "");
+    if (q.type === "sum") { const t = sumTotals(q, v); return q.groups.map((g, gi) => g.items.map((it, i) => v?.[gi + "-" + i] ? `${plain(it)}: ${v[gi + "-" + i]}` : "").filter(Boolean).join(", ")).filter(Boolean).join(" | ") + ` · ${q.ratio ? plain(ratioText(q, t)) : `${q.total || "Total"}: ${signed(t.net)}`}`; }
     if (q.type === "choice") return plain(q.options[v] ?? "");
     if (q.type === "grid") return Object.entries(v || {}).map(([r, c]) => `${plain(q.rows[r])}: ${plain(q.cols[c])}${q.answers ? (q.answers[r] === c ? " (correct)" : " (should be " + plain(q.cols[q.answers[r]]) + ")") : ""}`).join("; ");
     if (q.type === "spend") return `$${v} a week (about ${money(v * 4)} a month, ${money(v * 52)} a year)`;
