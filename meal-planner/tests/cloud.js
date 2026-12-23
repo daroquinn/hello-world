@@ -190,6 +190,17 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
   ok(await B.page.evaluate(() => MP_STORE.get('recipes', 'photo-test-dal').then(Boolean)), 'the other device has them too');
   ok(await A.page.evaluate(() => MP_STORE.get('recipes', 'photo-test-dal').then((r) => r.tags.join(',') === 'Indian,vegan' && r.ingredients.length === 2)), 'tags and ingredient lines kept');
 
+  // 7c. Ingredient notes for Prices & pantry arrive the same way, and are added, not replaced.
+  cloud.docs.set('inbox/notes-1', { id: 'notes-1', t: Date.now(), file: { app: 'meal-planner', kind: 'guides', title: 'Test notes', source: 'Test book',
+    guides: [{ itemIds: ['leeks'], names: [], sections: [{ kind: 'store', label: 'Test: Store', text: 'Test leek storage note.' }] },
+      { itemIds: [], names: ['no such thing'], sections: [{ kind: 'other', text: 'x' }] }] } });
+  await A.page.waitForFunction(() => /Added 1 ingredient note to 1 item/.test(document.querySelector('#cloudNote').textContent), null, { timeout: 15000 });
+  console.log('   note:', (await A.page.textContent('#cloudNote')).replace(/\s+/g, ' ').trim());
+  await A.page.waitForTimeout(3000);
+  ok(!cloud.docs.has('inbox/notes-1'), 'notes inbox item removed once added');
+  ok(/1 matched no item/.test(await A.page.textContent('#cloudNote')), 'unmatched note entry reported');
+  ok([...cloud.docs].some(([p, b]) => p.startsWith('kv/guides') && JSON.stringify(b).includes('Test leek storage note.')), 'note saved to the cloud library');
+
   // 8. Phone width, and the status line.
   await A.page.setViewportSize({ width: 390, height: 860 });
   await A.page.click('[data-tab="recipes"]'); await A.page.waitForTimeout(400);

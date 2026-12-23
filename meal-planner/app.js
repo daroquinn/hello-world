@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-22c'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-23a'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -2246,7 +2246,7 @@
   // A guide file ({ app: 'meal-planner', kind: 'guides', source, guides: [{ itemIds, names, sections }] })
   // adds sections to the guides of the items it names (by id, or by an item's name or words),
   // after what's already there. Sections already in a guide aren't added twice.
-  async function mergeGuideFile(data) {
+  async function mergeGuideFile(data, opts = {}) {
     const list = Array.isArray(data.guides) ? data.guides : [];
     const KINDS = new Set(GL.KINDS.map((k) => k.key));
     const touched = new Map(); // itemId -> sections added
@@ -2277,6 +2277,7 @@
     for (const t of Object.keys(TAB_RENDER)) staleTabs.add(t);
     renderTabIfStale(activeTab());
     const nSec = [...touched.values()].reduce((a, b) => a + b, 0);
+    if (opts.quiet) return { sections: nSec, items: touched.size, unmatched };
     $('#dataStatus').innerHTML = `Added ${nSec} guide section${nSec === 1 ? '' : 's'} to ${touched.size} item${touched.size === 1 ? '' : 's'}${data.title ? ` from “${esc(data.title)}”` : ''}. Nothing else was changed.` +
       (unmatched ? ` <span class="warn">${unmatched} entr${unmatched === 1 ? 'y matches' : 'ies match'} no item in your price list and ${unmatched === 1 ? 'was' : 'were'} skipped.</span>` : '');
   }
@@ -2476,7 +2477,16 @@
     if (S.status().mode !== 'cloud' || !S.watchInbox) return;
     S.watchInbox(async (doc) => {
       const file = doc.file;
-      if (!file || file.app !== 'meal-planner' || file.kind !== 'recipes') return;
+      if (!file || file.app !== 'meal-planner') return;
+      if (file.kind === 'guides') {
+        // Ingredient notes for Prices & pantry, sent from chat; added like a guide file, never replacing what's there.
+        const g = await mergeGuideFile(file, { quiet: true });
+        const n = $('#cloudNote'); n.hidden = false;
+        n.innerHTML = `<span>Added ${g.sections} ingredient note${g.sections === 1 ? '' : 's'} to ${g.items} item${g.items === 1 ? '' : 's'} in Prices &amp; pantry from Claude${file.title ? `: ${esc(file.title)}` : ''}.` +
+          (g.unmatched ? ` <span class="warn">${g.unmatched} matched no item in your price list.</span>` : '') + `</span> <button type="button" class="btn small ghost" id="cloudMoveNo">OK</button>`;
+        return;
+      }
+      if (file.kind !== 'recipes') return;
       const r = await mergeRecipeFile(file, { quiet: true });
       const names = (file.recipes || []).filter((x) => x && typeof x.title === 'string').map((x) => x.title).slice(0, 6);
       const n = $('#cloudNote'); n.hidden = false;

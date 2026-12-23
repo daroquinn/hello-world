@@ -134,6 +134,9 @@
   add({ id: 'garlic_scapes', name: 'Garlic scapes', cat: 'Produce', base: 'g', pkg: { size: 113, label: '4 oz bunch', price: 3.0 }, conv: { cup: 100, each: 8 }, aliases: ['garlic scapes', 'garlic scape'], note: RARE });
   add({ id: 'horseradish', name: 'Horseradish root', cat: 'Produce', base: 'g', sold: 'weight', minBuy: 150, pkg: { size: 454, label: 'per lb', price: 4.98 }, conv: { tbsp: 7, inch: 15 }, aliases: ['horseradish root', 'fresh horseradish', 'horseradish'], perish: 0.3 });
   add({ id: 'jicama', name: 'Jicama', cat: 'Produce', base: 'g', sold: 'weight', minBuy: 500, pkg: { size: 454, label: 'per lb', price: 1.28 }, conv: { each: 700, cup: 130 }, aliases: ['jicama'], perish: 0.5 });
+  add({ id: 'avocado', name: 'Hass avocados', cat: 'Produce', base: 'each', unitLabel: 'avocados', pkg: { size: 1, label: 'each', price: 0.98 }, conv: { g: 1 / 170, cup: 1 / 1.2 }, aliases: ['avocados', 'avocado', 'hass avocados', 'ripe avocados'], perish: 0.8 });
+  add({ id: 'artichokes', name: 'Artichokes (globe)', cat: 'Produce', base: 'each', unitLabel: 'artichokes', pkg: { size: 1, label: 'each', price: 2.48 }, conv: { g: 1 / 300 }, aliases: ['artichokes', 'artichoke', 'globe artichokes', 'baby artichokes'], note: 'Best in spring.' });
+  add({ id: 'parsnips', name: 'Parsnips', cat: 'Produce', base: 'g', pkg: { size: 454, label: '1 lb bag', price: 2.48 }, conv: { each: 120, cup: 135 }, aliases: ['parsnips', 'parsnip'], perish: 0.4 });
   add({ id: 'kohlrabi', name: 'Kohlrabi', cat: 'Produce', base: 'each', pkg: { size: 1, label: 'each', price: 1.49 }, conv: { g: 1 / 250, cup: 1 / 1.5 }, aliases: ['kohlrabi'], note: 'Not always stocked.' });
   add({ id: 'leeks', name: 'Leeks', cat: 'Produce', base: 'each', unitLabel: 'leeks', pkg: { size: 1, label: 'each', price: 1.25 }, conv: { g: 1 / 250, cup: 1 / 1.5 }, aliases: ['leeks', 'leek'] });
   add({ id: 'shallots', name: 'Shallots', cat: 'Produce', base: 'each', unitLabel: 'shallots', pkg: { size: 1, label: 'each (loose)', price: 0.35 }, conv: { g: 1 / 40, tbsp: 1 / 3, cup: 3 }, aliases: ['shallots', 'shallot'], perish: 0.3 });
@@ -246,7 +249,7 @@
 
   // ---------- Pantry ----------
   add({ id: 'olive_oil', name: 'Extra virgin olive oil', cat: 'Pantry', base: 'ml', pkg: { size: 500, label: '16.9 oz bottle', price: 7.98 }, aliases: ['extra virgin olive oil', 'extra-virgin olive oil', 'olive oil'], staple: true, dflt: 30 });
-  add({ id: 'neutral_oil', name: 'Canola / neutral oil', cat: 'Pantry', base: 'ml', pkg: { size: 1420, label: '48 oz bottle', price: 4.98 }, aliases: ['neutral oil', 'canola oil', 'vegetable oil', 'vegetable or canola oil', 'canola or other neutral oil', 'canola', 'oil'], staple: true, dflt: 30 });
+  add({ id: 'neutral_oil', name: 'Canola / neutral oil', cat: 'Pantry', base: 'ml', pkg: { size: 1420, label: '48 oz bottle', price: 4.98 }, aliases: ['neutral oil', 'canola oil', 'vegetable oil', 'avocado oil', 'vegetable or canola oil', 'canola or other neutral oil', 'canola', 'oil'], staple: true, dflt: 30 });
   add({ id: 'coconut_oil', name: 'Coconut oil', cat: 'Pantry', base: 'ml', pkg: { size: 414, label: '14 oz jar', price: 5.98 }, aliases: ['coconut oil'] });
   add({ id: 'sesame_oil', name: 'Toasted sesame oil', cat: 'International', base: 'ml', pkg: { size: 148, label: '5 oz bottle', price: 3.98 }, aliases: ['sesame oil', 'toasted sesame oil'] });
   add({ id: 'salt', name: 'Salt', cat: 'Spices', base: 'g', pkg: { size: 737, label: '26 oz canister', price: 0.88 }, conv: { tsp: 5.7, pinch: 0.4 }, aliases: ['salt', 'sea salt', 'kosher salt', 'table salt', 'fine sea salt'], staple: true, dflt: 3 });
@@ -273,6 +276,7 @@
   add({ id: 'oyster_crackers', name: 'Oyster crackers', cat: 'Snacks', base: 'g', pkg: { size: 255, label: '9 oz bag', price: 2.98 }, aliases: ['oyster crackers'], perish: 0.1, dflt: 60 });
 
   // ---------- International aisle ----------
+  add({ id: 'miso', name: 'Miso (white / light)', cat: 'International', base: 'g', pkg: { size: 500, label: '17.6 oz tub', price: 6.98 }, conv: { tbsp: 18, cup: 275 }, aliases: ['miso', 'white miso', 'light miso', 'shiro miso', 'yellow miso', 'red miso', 'dark miso', 'miso paste'], perish: 0.1, note: 'Refrigerated, near the tofu or in the Asian aisle.' });
   add({ id: 'soy_sauce', name: 'Soy sauce / tamari', cat: 'International', base: 'ml', pkg: { size: 444, label: '15 oz bottle', price: 2.98 }, aliases: ['soy sauce', 'tamari', 'soy sauce or tamari', 'light soy sauce'] });
   add({ id: 'black_vinegar', name: 'Chinkiang black vinegar', cat: 'International', base: 'ml', pkg: { size: 550, label: '18.6 oz bottle', price: 3.98 }, aliases: ['black vinegar', 'chinkiang vinegar'], note: 'Not always carried. Check the Asian foods aisle or an Asian grocer.' });
   add({ id: 'gochujang', name: 'Gochujang', cat: 'International', base: 'g', pkg: { size: 500, label: '17.6 oz tub', price: 6.98 }, conv: { tbsp: 19 }, aliases: ['gochujang', 'gochujang paste'] });
