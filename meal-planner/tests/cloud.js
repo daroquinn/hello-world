@@ -82,6 +82,8 @@ const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!
   await ready(A.page);
   ok(await A.page.evaluate(() => MP_STORE.status().mode) === 'cloud', 'A uses the cloud library');
   ok(await A.page.isHidden('#cloudNote'), 'no move offer when this browser has nothing');
+  ok(await A.page.evaluate(() => document.querySelector('.tabs button.active').dataset.tab) === 'prices', 'the hosted page opens on Prices & pantry');
+  ok(await A.page.isVisible('#exportData'), 'the backup button is on screen when it opens');
   await A.page.click('[data-tab="prices"]');
   const t0 = Date.now();
   await A.page.setInputFiles('#importData', BACKUP);

@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-23a'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-23b'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -2559,6 +2559,9 @@
     rebuildCatalog();
     let tab = 'recipes';
     try { tab = localStorage.getItem('mp-tab') || tab; } catch (e) { /* ignore */ }
+    // The hosted page always opens on Prices & pantry, next to the backup buttons, so a backup is one tap away.
+    const startOnBackup = S.status().mode === 'cloud';
+    if (startOnBackup) tab = 'prices';
     { const v = loadView(); savedAuthor = v.fAuthor || ''; savedTag = v.fTag || ''; }
     // The price note starts open on wide screens and folded up on phones.
     $('#priceNotice').open = window.innerWidth > 640;
@@ -2566,6 +2569,7 @@
     renderSeasonNow();
     renderAll();
     renderBackupBar();
+    if (startOnBackup) requestAnimationFrame(() => { const b = $('#exportData'); if (b) b.scrollIntoView({ block: 'center' }); });
     if (backupFolder) { // back up on opening if allowed; otherwise show Reconnect
       backupAllowed(false).then((ok) => { backupNeedsPermission = !ok; renderBackupBar(); if (ok && Date.now() - lastBackup > 60 * 60 * 1000) runBackup(false); });
     }
