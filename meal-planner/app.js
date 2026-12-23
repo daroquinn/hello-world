@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-23b'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-23c'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -2286,7 +2286,16 @@
     try {
       const data = JSON.parse(await file.text());
       if (data && data.kind === 'tags') { await mergeTagFile(data); e.target.value = ''; return; }
-      if (data && data.kind === 'recipes') { await mergeRecipeFile(data); e.target.value = ''; return; }
+      if (data && data.kind === 'recipes') {
+        await mergeRecipeFile(data);
+        // A recipe file can also carry ingredient notes (a guide file's `guides` list), added the same way.
+        if (Array.isArray(data.guides) && data.guides.length) {
+          const g = await mergeGuideFile(data, { quiet: true });
+          $('#dataStatus').insertAdjacentHTML('beforeend', ` Added ${g.sections} ingredient note${g.sections === 1 ? '' : 's'} to ${g.items} item${g.items === 1 ? '' : 's'} in Prices &amp; pantry.` +
+            (g.unmatched ? ` <span class="warn">${g.unmatched} note entr${g.unmatched === 1 ? 'y matches' : 'ies match'} no item in your price list and ${g.unmatched === 1 ? 'was' : 'were'} skipped.</span>` : ''));
+        }
+        e.target.value = ''; return;
+      }
       if (data && data.kind === 'guides') { await mergeGuideFile(data); e.target.value = ''; return; }
       if (data && data.kind === 'weeks') { await loadWeeksFile(data); e.target.value = ''; return; }
       // A file from a newer version of the planner (a kind this copy doesn't know): say so, rather than "not a backup".
