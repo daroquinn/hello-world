@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-23e'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-23f'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -2241,6 +2241,15 @@
     $('#dataStatus').innerHTML = `Added ${added} tag${added === 1 ? '' : 's'} to ${changed} recipe${changed === 1 ? '' : 's'}.` +
       (missing ? ` <span class="warn">${missing} recipe${missing === 1 ? ' in the file isn’t' : 's in the file aren’t'} in this planner and ${missing === 1 ? 'was' : 'were'} skipped.</span>` : '');
   }
+  // Cookbooks whose recipes always get a set author: a recipe tagged with the book's name (or
+  // imported from it) gets that author unless you typed one yourself.
+  const BOOK_AUTHORS = [['Start Here', 'Sohla El-Waylly', 'start-here-']];
+  function bookAuthor(r) {
+    for (const [tag, name, idPrefix] of BOOK_AUTHORS) {
+      if (String(r.id || '').startsWith(idPrefix) || (r.tags || []).some((t) => P.fold(t) === P.fold(tag))) return name;
+    }
+    return null;
+  }
   // A recipe file ({ app: 'meal-planner', kind: 'recipes', recipes: [...] }) adds recipes
   // and leaves everything else alone. Recipes already in the planner (same id) are skipped,
   // so your edits to them are kept.
@@ -2254,6 +2263,7 @@
         // Already here: only fill in an author the recipe doesn't have yet (never overwrite yours).
         const cur = state.recipes.find((x) => x.id === raw.id);
         if (cur && raw.author && !cur.author && !cur.authorEdited) { cur.author = String(raw.author); await S.put('recipes', cur); filled++; }
+        else if (cur && !cur.authorEdited && bookAuthor(cur) && cur.author !== bookAuthor(cur)) { cur.author = bookAuthor(cur); await S.put('recipes', cur); filled++; }
         skipped++; continue;
       }
       const r = {
@@ -2268,6 +2278,7 @@
         tags: [],
       };
       for (const t of raw.tags || []) { const c = cleanTag(t); if (c && !r.tags.some((x) => P.fold(x) === P.fold(c))) r.tags.push(c); }
+      if (bookAuthor(r)) r.author = bookAuthor(r);
       await S.put('recipes', r);
       have.add(r.id); added++;
     }
@@ -2686,7 +2697,7 @@
       // load, so new rules reach recipes you already have. Authors you typed yourself are kept.
       for (const r of state.recipes) {
         if (r.authorEdited) continue;
-        const a = P.authorFromSource(r.text, r.filename, r.title, r.pdfTitle);
+        const a = bookAuthor(r) || P.authorFromSource(r.text, r.filename, r.title, r.pdfTitle);
         if (a && r.author !== a) { r.author = a; await S.put('recipes', r); }
       }
     } catch (e) { /* storage blocked; titles stay as they are */ }
