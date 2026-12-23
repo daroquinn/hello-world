@@ -199,6 +199,8 @@
         <span class="spacer"></span>
         <button id="exportData" class="btn">Back up data</button>
         <label class="btn">Restore backup<input type="file" id="importData" accept="application/json" hidden></label>
+        <label class="btn" title="Choose a folder of recipe PDFs and images. Each is attached to the recipes made from a file of the same name.">Attach originals (folder)<input type="file" id="attachFolder" webkitdirectory multiple hidden></label>
+        <label class="btn" title="Choose recipe PDFs and images. Each is attached to the recipes made from a file of the same name.">Attach originals (files)<input type="file" id="attachFiles" accept="application/pdf,.pdf,image/*" multiple hidden></label>
       </div>
       <div id="dataStatus" class="status" aria-live="polite"></div>
       <p id="appVersion" class="hint small"></p>

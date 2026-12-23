@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-23c'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-23d'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -2158,6 +2158,41 @@
   });
 
   // backup / restore (recipes + settings; PDFs themselves are not included)
+  // Attach original files (PDFs, images) to recipes that already exist: a file goes to every recipe
+  // whose saved file name matches (case and folder ignored), or whose id is in a backup-style name
+  // (…--<id>.pdf). Recipes that already have their original keep it. Nothing else is changed.
+  async function attachOriginals(list) {
+    const files = [...list].filter((f) => /\.(pdf|png|jpe?g|webp)$/i.test(f.name));
+    const st = $('#dataStatus');
+    if (!files.length) { st.innerHTML = '<span class="warn">No PDF or image files were chosen.</span>'; return; }
+    const norm = (n) => String(n || '').split(/[\\/]/).pop().normalize('NFC').trim().toLowerCase();
+    const byName = new Map();
+    for (const r of state.recipes) if (r.filename) { const k = norm(r.filename); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(r.id); }
+    const ids = new Set(state.recipes.map((r) => r.id));
+    let attached = 0, had = 0, unmatched = 0, failed = 0, done = 0;
+    for (const f of files) {
+      st.textContent = `Attaching originals: ${++done} of ${files.length}…`;
+      let targets = byName.get(norm(f.name)) || [];
+      if (!targets.length) { const m = ORIGINAL_RE.exec(f.name); if (m && ids.has(m[1])) targets = [m[1]]; }
+      if (!targets.length) { unmatched++; continue; }
+      const todo = targets.filter((id) => !state.hasFile.has(id));
+      had += targets.length - todo.length;
+      if (!todo.length) continue;
+      let buf;
+      try { buf = await f.arrayBuffer(); } catch (e) { failed += todo.length; continue; }
+      for (const id of todo) {
+        try { await S.put('files', { id, blob: new Blob([buf], { type: fileType(f) }) }); state.hasFile.add(id); attached++; } catch (e) { failed++; }
+      }
+    }
+    const missing = state.recipes.filter((r) => /\.(pdf|png|jpe?g|webp)$/i.test(r.filename || '') && !state.hasFile.has(r.id)).length;
+    renderAll();
+    st.innerHTML = `Attached ${attached} original file${attached === 1 ? '' : 's'} to recipes.` +
+      (had ? ` ${had} recipe${had === 1 ? ' already had its' : 's already had their'} original and ${had === 1 ? 'was' : 'were'} left as ${had === 1 ? 'it is' : 'they are'}.` : '') +
+      (unmatched ? ` ${unmatched} file${unmatched === 1 ? ' matches' : 's match'} no recipe and ${unmatched === 1 ? 'was' : 'were'} skipped.` : '') +
+      (failed ? ` <span class="warn">${failed} couldn’t be saved.</span>` : '') +
+      ` ${missing ? `${missing} recipe${missing === 1 ? ' still has' : 's still have'} no original file.` : 'Every recipe made from a file now has its original.'} Nothing else was changed.`;
+  }
+  ['#attachFolder', '#attachFiles'].forEach((sel) => $(sel).addEventListener('change', async (e) => { await attachOriginals(e.target.files); e.target.value = ''; }));
   $('#exportData').addEventListener('click', () => {
     const data = { version: 1, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, bought: state.bought, guides: state.guides, weeks: state.weeks };
     const json = JSON.stringify(data);
