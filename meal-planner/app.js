@@ -26,7 +26,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2026-12-23d'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2026-12-23e'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -2316,18 +2316,114 @@
     $('#dataStatus').innerHTML = `Added ${nSec} guide section${nSec === 1 ? '' : 's'} to ${touched.size} item${touched.size === 1 ? '' : 's'}${data.title ? ` from “${esc(data.title)}”` : ''}. Nothing else was changed.` +
       (unmatched ? ` <span class="warn">${unmatched} entr${unmatched === 1 ? 'y matches' : 'ies match'} no item in your price list and ${unmatched === 1 ? 'was' : 'were'} skipped.</span>` : '');
   }
+  // A recipe file can carry new Prices & pantry items ({ items: [{ id, name, cat, base, pkg, conv, aliases }] }).
+  // An item is skipped when its id is already in use or an item with the same name is already there,
+  // so loading the file twice (or after you've edited the item) changes nothing.
+  const CATS = new Set(CATALOG.map((it) => it.cat));
+  async function mergeItemFile(data) {
+    const list = Array.isArray(data.items) ? data.items : [];
+    const ids = new Set(state.catalog.map((it) => it.id));
+    const names = new Set(state.catalog.map((it) => P.fold(it.name)));
+    let added = 0, skipped = 0, widened = 0;
+    for (const raw of list) {
+      if (raw && raw.aliasesOnly && typeof raw.name === 'string') {
+        // Extra words for an item you already have (found by name): added to its words, nothing removed.
+        const cur = state.catalog.find((it) => P.fold(it.name) === P.fold(raw.name));
+        if (!cur) { skipped++; continue; }
+        const words = (raw.aliases || []).map((a) => String(a).toLowerCase().trim()).filter(Boolean);
+        const mine = state.custom.find((c) => c.id === cur.id);
+        const had = new Set((mine ? mine.aliases || [] : cur.aliases || []).map(P.fold));
+        const add = words.filter((w) => !had.has(P.fold(w)));
+        if (!add.length) continue;
+        if (mine) mine.aliases = [...(mine.aliases || []), ...add];
+        else state.overrides[cur.id] = { ...(state.overrides[cur.id] || {}), aliases: [...(cur.aliases || []), ...add] };
+        widened++; continue;
+      }
+      if (!raw || typeof raw.name !== 'string' || !raw.name.trim() || !raw.pkg || !(+raw.pkg.size > 0)) { skipped++; continue; }
+      const id = /^custom_[A-Za-z0-9_]+$/.test(raw.id || '') ? raw.id : 'custom_' + uid();
+      if (ids.has(id) || names.has(P.fold(raw.name))) { skipped++; continue; }
+      const base = ['g', 'ml', 'each'].includes(raw.base) ? raw.base : 'g';
+      const item = {
+        id, name: raw.name.trim().slice(0, 120), cat: CATS.has(raw.cat) ? raw.cat : 'Pantry', base,
+        pkg: { size: +raw.pkg.size, label: String(raw.pkg.label || `${raw.pkg.size} ${base}`), price: +raw.pkg.price || 0 },
+        aliases: [...new Set((raw.aliases || []).map((a) => String(a).toLowerCase().trim()).filter(Boolean))],
+        conv: raw.conv && typeof raw.conv === 'object' ? Object.fromEntries(Object.entries(raw.conv).filter(([, v]) => +v > 0).map(([k, v]) => [k, +v])) : {},
+      };
+      if (raw.note) item.note = String(raw.note).slice(0, 300);
+      if (raw.sold === 'weight') { item.sold = 'weight'; if (+raw.minBuy > 0) item.minBuy = +raw.minBuy; }
+      state.custom.push(item); ids.add(id); names.add(P.fold(item.name)); added++;
+    }
+    if (added || widened) { rebuildCatalog(); await savePrefs(); }
+    return { added, skipped, widened };
+  }
+  // A recipe file can carry the original photos of its recipes: { originals: { key: { type, data (base64) } } }
+  // and each recipe { originals: [key, …] }. A recipe that doesn't have an original yet gets its photos as its
+  // original file (several photos are stacked into one picture), so Show original opens them.
+  async function attachFileOriginals(data, onProgress) {
+    const pics = data.originals && typeof data.originals === 'object' ? data.originals : {};
+    const blobOf = new Map();
+    const getBlob = (k) => {
+      if (!blobOf.has(k)) {
+        const p = pics[k];
+        if (!p || typeof p.data !== 'string') return null;
+        const bin = atob(p.data); const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        blobOf.set(k, new Blob([bytes], { type: /^image\/(jpeg|png|webp)$/.test(p.type) ? p.type : 'image/jpeg' }));
+      }
+      return blobOf.get(k);
+    };
+    const have = new Set(state.recipes.map((r) => r.id));
+    const todo = (data.recipes || []).filter((r) => r && Array.isArray(r.originals) && r.originals.length && have.has(r.id) && !state.hasFile.has(r.id));
+    let attached = 0, failed = 0, n = 0;
+    for (const r of todo) {
+      if (onProgress && ++n % 10 === 0) onProgress(n, todo.length);
+      try {
+        const blobs = r.originals.map(getBlob).filter(Boolean);
+        if (!blobs.length) { failed++; continue; }
+        const blob = blobs.length === 1 ? blobs[0] : await stackImages(blobs);
+        await S.put('files', { id: r.id, blob });
+        state.hasFile.add(r.id); attached++;
+      } catch (e) { console.error(e); failed++; }
+    }
+    return { attached, failed, had: (data.recipes || []).filter((r) => r && Array.isArray(r.originals) && r.originals.length && have.has(r.id)).length - todo.length };
+  }
+  // Several photos, one under the other, as one JPEG (the width of the widest).
+  async function stackImages(blobs) {
+    const bms = [];
+    for (const b of blobs) bms.push(await createImageBitmap(b));
+    const w = Math.max(...bms.map((b) => b.width));
+    const gap = 16;
+    const hs = bms.map((b) => Math.round(b.height * (w / b.width)));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = hs.reduce((a, b) => a + b, 0) + gap * (bms.length - 1);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#3b3f42'; ctx.fillRect(0, 0, c.width, c.height);
+    let y = 0;
+    bms.forEach((b, i) => { ctx.drawImage(b, 0, y, w, hs[i]); y += hs[i] + gap; b.close && b.close(); });
+    return await new Promise((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('could not make the picture'))), 'image/jpeg', 0.85));
+  }
   $('#importData').addEventListener('change', async (e) => {
     const file = e.target.files[0]; if (!file) return;
     try {
       const data = JSON.parse(await file.text());
       if (data && data.kind === 'tags') { await mergeTagFile(data); e.target.value = ''; return; }
       if (data && data.kind === 'recipes') {
+        // New pantry items first, so the recipes and ingredient notes in the file can match them.
+        const it = Array.isArray(data.items) && data.items.length ? await mergeItemFile(data) : null;
         await mergeRecipeFile(data);
+        if (it) $('#dataStatus').insertAdjacentHTML('beforeend', ` Added ${it.added} new item${it.added === 1 ? '' : 's'} to Prices &amp; pantry${it.skipped ? ` (${it.skipped} ${it.skipped === 1 ? 'was' : 'were'} already there)` : ''}${it.widened ? ` and taught ${it.widened} of your items more recipe words` : ''}.${it.added ? ' New items’ prices are estimates; check them at the store.' : ''}`);
         // A recipe file can also carry ingredient notes (a guide file's `guides` list), added the same way.
         if (Array.isArray(data.guides) && data.guides.length) {
           const g = await mergeGuideFile(data, { quiet: true });
           $('#dataStatus').insertAdjacentHTML('beforeend', ` Added ${g.sections} ingredient note${g.sections === 1 ? '' : 's'} to ${g.items} item${g.items === 1 ? '' : 's'} in Prices &amp; pantry.` +
             (g.unmatched ? ` <span class="warn">${g.unmatched} note entr${g.unmatched === 1 ? 'y matches' : 'ies match'} no item in your price list and ${g.unmatched === 1 ? 'was' : 'were'} skipped.</span>` : ''));
+        }
+        // Photos last: they take the longest.
+        if (data.originals && typeof data.originals === 'object') {
+          const status = $('#dataStatus'), before = status.innerHTML;
+          const o = await attachFileOriginals(data, (d, t) => { status.innerHTML = `${before} Attaching original photos: ${d} of ${t}…`; });
+          status.innerHTML = before + ` Attached the original photos to ${o.attached} recipe${o.attached === 1 ? '' : 's'}${o.had ? ` (${o.had} already had ${o.had === 1 ? 'its' : 'their'} original)` : ''}; Show original opens them.` +
+            (o.failed ? ` <span class="warn">${o.failed} couldn’t be attached.</span>` : '');
         }
         e.target.value = ''; return;
       }
