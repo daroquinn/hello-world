@@ -2252,13 +2252,32 @@
   }
   // A recipe file ({ app: 'meal-planner', kind: 'recipes', recipes: [...] }) adds recipes
   // and leaves everything else alone. Recipes already in the planner (same id) are skipped,
-  // so your edits to them are kept.
+  // so your edits to them are kept, unless the file says "replace": true (a revisions file).
   async function mergeRecipeFile(data, opts = {}) {
     const list = Array.isArray(data.recipes) ? data.recipes : [];
     const have = new Set(state.recipes.map((r) => r.id));
-    let added = 0, skipped = 0, bad = 0, filled = 0;
+    let added = 0, skipped = 0, bad = 0, filled = 0, replaced = 0;
     for (const raw of list) {
       if (!raw || typeof raw.id !== 'string' || !raw.id || typeof raw.title !== 'string' || !Array.isArray(raw.ingredients)) { bad++; continue; }
+      if (have.has(raw.id) && data.replace === true) {
+        // A revisions file (from the online recipe editor) replaces the recipe's text, ingredients,
+        // title, servings and tags. Its id, plan entries, original file and settings stay.
+        const cur = state.recipes.find((x) => x.id === raw.id);
+        if (cur) {
+          cur.title = raw.title.slice(0, 300); cur.titleEdited = true;
+          cur.servings = +raw.servings > 0 ? +raw.servings : null;
+          if (raw.author) { cur.author = String(raw.author); cur.authorEdited = true; }
+          cur.text = String(raw.text || '');
+          cur.ingredients = raw.ingredients.filter((g) => g && typeof g.raw === 'string').map((g) => {
+            const q = g.header ? { raw: g.raw, header: true } : { ...P.parseIngredient(g.raw), ...(g.optional ? { optional: true } : {}) };
+            if (typeof g.itemId === 'string' && g.itemId) q.itemId = g.itemId;
+            return q;
+          });
+          if (Array.isArray(raw.tags)) { cur.tags = []; for (const t of raw.tags) { const c = cleanTag(t); if (c && !cur.tags.some((x) => P.fold(x) === P.fold(c))) cur.tags.push(c); } }
+          await S.put('recipes', cur); replaced++;
+        }
+        continue;
+      }
       if (have.has(raw.id)) {
         // Already here: only fill in an author the recipe doesn't have yet (never overwrite yours).
         const cur = state.recipes.find((x) => x.id === raw.id);
@@ -2284,8 +2303,8 @@
     }
     state.recipes = await S.all('recipes');
     renderAll();
-    if (opts.quiet) return { added, skipped, bad, filled };
-    $('#dataStatus').innerHTML = `Added ${added} recipe${added === 1 ? '' : 's'}${data.title ? ` from “${esc(data.title)}”` : ''}. ${filled ? '' : 'Nothing else was changed.'}` +
+    if (opts.quiet) return { added, skipped, bad, filled, replaced };
+    $('#dataStatus').innerHTML = `Added ${added} recipe${added === 1 ? '' : 's'}${data.title ? ` from “${esc(data.title)}”` : ''}.${replaced ? ` Updated ${replaced} recipe${replaced === 1 ? '' : 's'} with your revisions.` : ''} ${filled || replaced ? '' : 'Nothing else was changed.'}` +
       (skipped ? ` ${skipped} ${skipped === 1 ? 'was' : 'were'} already here and left as ${skipped === 1 ? 'it is' : 'they are'}${filled ? `, except that ${filled} got the author ${filled === 1 ? 'it was' : 'they were'} missing` : ''}.` : '') +
       (bad ? ` <span class="warn">${bad} entr${bad === 1 ? 'y' : 'ies'} couldn't be read.</span>` : '');
   }
