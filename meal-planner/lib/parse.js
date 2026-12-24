@@ -35,7 +35,7 @@
 
   // ---------- units ----------
   const MASS = { g: 1, gram: 1, grams: 1, gm: 1, kg: 1000, kilogram: 1000, oz: 28.35, ounce: 28.35, ounces: 28.35, lb: 453.6, lbs: 453.6, pound: 453.6, pounds: 453.6 };
-  const VOLUME = { tsp: 4.929, teaspoon: 4.929, teaspoons: 4.929, tbsp: 14.787, tbs: 14.787, tablespoon: 14.787, tablespoons: 14.787, cup: 236.6, cups: 236.6, ml: 1, millilitre: 1, milliliter: 1, millilitres: 1, milliliters: 1, l: 1000, litre: 1000, liter: 1000, litres: 1000, liters: 1000, quart: 946, quarts: 946, pint: 473, pints: 473 };
+  const VOLUME = { tsp: 4.929, teaspoon: 4.929, teaspoons: 4.929, tbsp: 14.787, tbs: 14.787, tablespoon: 14.787, tablespoons: 14.787, cup: 236.6, cups: 236.6, c: 236.6, ml: 1, millilitre: 1, milliliter: 1, millilitres: 1, milliliters: 1, l: 1000, litre: 1000, liter: 1000, litres: 1000, liters: 1000, quart: 946, quarts: 946, pint: 473, pints: 473 };
   const COUNT = {
     clove: 'clove', cloves: 'clove', can: 'can', cans: 'can', tin: 'can', tins: 'can', package: 'package', packages: 'package', packet: 'packet', packets: 'packet', pkg: 'package', pack: 'package',
     block: 'block', blocks: 'block', head: 'head', heads: 'head', bunch: 'bunch', bunches: 'bunch', stalk: 'stalk', stalks: 'stalk', rib: 'rib', ribs: 'rib', sprig: 'sprig', sprigs: 'sprig',
