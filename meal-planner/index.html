@@ -189,7 +189,7 @@
       <details class="notice" id="priceNotice">
         <summary><strong>About these prices.</strong> Estimates, not live H-E-B data.</summary>
         They're hand-entered estimates of typical H-E-B shelf prices in Austin. They don't come from heb.com and aren't checked against the Riverside Dr store's stock. H-E-B has no public price or inventory API.
-        Change any price below and your edits are saved in this browser. Under each price, <em>Estimate</em> means it's the built-in figure, and <em>✓ Your price</em> means you typed it in, with the date you last changed it. Each item's <em>H-E-B</em> link opens its product page on heb.com where one is known, or a search otherwise, so you can check the real price for your selected store. Items sold in several sizes have a row per size, and the shopping list buys the cheapest mix.
+        Change any price below and your edits are saved in this browser. Under each price, <em>Estimate</em> means it's the built-in figure, and <em>✓ Your price</em> means you typed it in, with the date you last changed it. Every price you type is also kept in a history for that item and package size: once an item has two prices, the change since the first shows under it (tap it for the full history), and the box above the list sums up inflation across everything you've tracked. Each item's <em>H-E-B</em> link opens its product page on heb.com where one is known, or a search otherwise, so you can check the real price for your selected store. Items sold in several sizes have a row per size, and the shopping list buys the cheapest mix.
       </details>
       <div class="toolbar">
         <input type="search" id="priceSearch" placeholder="Filter items…">
@@ -209,6 +209,7 @@
         <textarea id="backupText" rows="6" readonly></textarea>
         <div class="toolbar"><button id="copyBackup" class="btn">Copy backup</button><a id="downloadBackup" class="btn" download="meal-planner-backup.json">Download file</a><button id="closeBackup" class="btn ghost">Close</button></div>
       </div>
+      <div id="priceTrend" class="notice price-trend" aria-live="polite"></div>
       <div id="priceTable"></div>
       <details class="addItem">
         <summary>Add a new ingredient</summary>
@@ -308,6 +309,17 @@
     </form>
   </dialog>
 
+  <dialog id="histDialog" aria-labelledby="phTitle">
+    <form method="dialog">
+      <div class="dialog-head">
+        <h2 id="phTitle" style="flex:1;margin:0">Price history</h2>
+        <button class="btn ghost" value="close" aria-label="Close">✕</button>
+      </div>
+      <p id="phSummary"></p>
+      <div id="phBody"></div>
+      <p class="hint small">Each price you type is kept with its date, for this item in this package size. Remove an entry if it was a mistake; the current price in the list stays as it is.</p>
+    </form>
+  </dialog>
   <dialog id="guideDialog" aria-labelledby="gTitle">
     <div class="dialog-head">
       <h2 id="gTitle" style="flex:1;margin:0">Guide</h2>

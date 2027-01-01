@@ -19,6 +19,7 @@
     guides: {},        // itemId -> your guide (null = built-in guide deleted)
     weeks: null,       // a themed-weeks file you loaded: { title, weeks: [{ start, theme, anniversary, dinners }] }
     bought: [],        // [{ id, itemId, amount (base units), qty, unit, addedAt }] bought without a plan
+    priceLog: {},      // 'itemId|size' -> [[price, isoDate], ...]: every shelf price you typed, oldest first
     catalog: [],
     match: null,
   };
@@ -68,6 +69,7 @@
     // (a price edit keeps every remembered match). The matcher's answers are mapped to the
     // current version of each item, so prices are always up to date.
     state.byId = new Map(state.catalog.map((i) => [i.id, i]));
+    seedPriceLog();
     const words = state.catalog.map((i) => i.id + ':' + (i.aliases || []).join('|') + (i._userAliases ? '*' : '') + (i._userWords && i._userWords.size ? '+' + [...i._userWords].join('|') : '')).join(';');
     if (!rawMatch || words !== matchWords) { rawMatch = P.buildMatcher(state.catalog); matchWords = words; }
     state.match = (ing) => { const it = rawMatch(ing); return it ? state.byId.get(it.id) || null : null; };
@@ -92,6 +94,117 @@
     const when = src.at ? fmtDay(src.at).replace(/ /g, '\u00a0') : '';
     const full = src.at ? new Date(src.at).toLocaleString() : '';
     return `<div class="psrc mine" title="${src.at ? `You last set this price on ${esc(full)}` : 'You set this price (before the app kept dates)'}">✓ Your price${when ? ` · ${esc(when)}` : ''}</div>`;
+  }
+  // ---------- Price history (for tracking inflation) ----------
+  // Every price you type is kept with its date, per item and package size ("identical items":
+  // the same store item in the same size). Built-in estimates are never logged.
+  // Two entries on the same day keep only the later one, so a typo fixed at once leaves no trace.
+  const logKey = (id, size) => `${id}|${+(+size).toFixed(3)}`;
+  const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+  function logPrice(id, size, price, at) {
+    if (!(price >= 0) || !(size > 0)) return;
+    const k = logKey(id, size), L = (state.priceLog[k] = state.priceLog[k] || []);
+    const last = L[L.length - 1];
+    if (last && last[0] === price) return;
+    if (last && sameDay(last[1], at)) { L.pop(); const prev = L[L.length - 1]; if (prev && prev[0] === price) return; }
+    L.push([price, at]);
+  }
+  // Prices typed before the app kept a history: start each one's history with it.
+  function seedPriceLog() {
+    let n = 0;
+    for (const it of state.catalog) for (const p of it.pkgs || [it.pkg]) {
+      if (!p.priceAt || state.priceLog[logKey(it.id, p.size)]) continue;
+      state.priceLog[logKey(it.id, p.size)] = [[p.price, p.priceAt]]; n++;
+    }
+    return n;
+  }
+  function mergePriceLog(other) {
+    if (!other || typeof other !== 'object') return;
+    for (const [k, L] of Object.entries(other)) {
+      if (!Array.isArray(L)) continue;
+      const have = new Map((state.priceLog[k] || []).map((e) => [e[1], e]));
+      for (const e of L) if (Array.isArray(e) && typeof e[0] === 'number' && !isNaN(Date.parse(e[1]))) have.set(e[1], [e[0], e[1]]);
+      state.priceLog[k] = [...have.values()].sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
+    }
+  }
+  const DAY_MS = 864e5;
+  // Change from the first to the latest price, and the yearly rate once 4 weeks or more apart.
+  function priceChange(L) {
+    if (!L || L.length < 2) return null;
+    const [p0, t0] = L[0], [p1, t1] = L[L.length - 1], days = (Date.parse(t1) - Date.parse(t0)) / DAY_MS;
+    if (!(p0 > 0)) return null;
+    return { pct: p1 / p0 - 1, from: t0, to: t1, days, yearly: days >= 28 ? Math.pow(p1 / p0, 365 / days) - 1 : null, n: L.length };
+  }
+  const pctText = (x, digits = 1) => `${x > 0 ? '+' : x < 0 ? '−' : '±'}${Math.abs(x * 100).toFixed(digits)}%`;
+  function priceChangeHtml(item, p) {
+    const c = priceChange(state.priceLog[logKey(item.id, p.size)]);
+    if (!c) return '';
+    const dir = c.pct > 0.0005 ? 'up' : c.pct < -0.0005 ? 'down' : 'flat';
+    const arrow = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '=';
+    return `<button type="button" class="pchg ${dir}" data-phist="${esc(item.id)}" data-psize="${p.size}" title="${c.n} prices since ${esc(new Date(c.from).toLocaleDateString())}. Show the history">${arrow} ${pctText(c.pct)} since ${esc(fmtDay(c.from).replace(/ /g, ' '))}</button>`;
+  }
+  const median = (a) => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  function renderPriceTrend() {
+    const el = $('#priceTrend'); if (!el) return;
+    const rows = [];
+    for (const [k, L] of Object.entries(state.priceLog)) {
+      const c = priceChange(L); if (!c) continue;
+      const [id, size] = k.split('|'); const it = itemById(id); if (!it) continue;
+      const p = (it.pkgs || [it.pkg]).find((x) => logKey(id, x.size) === k);
+      rows.push({ it, label: p ? p.label : `${size} ${it.base}`, ...c });
+    }
+    const tracked = Object.values(state.priceLog).filter((L) => L.length).length;
+    if (!rows.length) {
+      el.innerHTML = `<strong>Price history.</strong> Every shelf price you type here is remembered with its date, for each item and package size${tracked ? ` (${tracked} so far)` : ''}. When you type a new price for the same item, the change shows under it, and a summary of inflation shows here.`;
+      return;
+    }
+    const yearly = rows.filter((r) => r.yearly != null);
+    const first = rows.reduce((a, r) => (Date.parse(r.from) < Date.parse(a) ? r.from : a), rows[0].from);
+    const up = [...rows].sort((a, b) => b.pct - a.pct).filter((r) => r.pct > 0.0005).slice(0, 3), down = [...rows].sort((a, b) => a.pct - b.pct).filter((r) => r.pct < -0.0005).slice(0, 2);
+    const name = (r) => `${esc(r.it.name)} <span class="small">(${esc(r.label)})</span> ${pctText(r.pct, 0)}`;
+    el.innerHTML = `<strong>Price history.</strong> ${rows.length} item${rows.length === 1 ? '' : 's'} with two or more prices, since ${esc(new Date(first).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }))}:
+      median change <strong>${pctText(median(rows.map((r) => r.pct)))}</strong>${yearly.length ? `, about <strong>${pctText(median(yearly.map((r) => r.yearly)))} a year</strong> <span class="small">(median of ${yearly.length} item${yearly.length === 1 ? '' : 's'} tracked 4 weeks or more)</span>` : ''}.
+      ${up.length ? `<br><span class="small">Biggest rises: ${up.map(name).join('; ')}.</span>` : ''}${down.length ? ` <span class="small">Cheaper: ${down.map(name).join('; ')}.</span>` : ''}
+      <button type="button" class="link-btn" id="priceCsv">Download price history (CSV)</button>`;
+  }
+  function priceHistoryCsv() {
+    const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    const out = [['date', 'item', 'section', 'package', 'size', 'unit', 'price'].join(',')];
+    const all = [];
+    for (const [k, L] of Object.entries(state.priceLog)) {
+      const [id, size] = k.split('|'); const it = itemById(id);
+      const p = it && (it.pkgs || [it.pkg]).find((x) => logKey(id, x.size) === k);
+      for (const [price, at] of L) all.push([at.slice(0, 10), it ? it.name : id, it ? it.cat : '', p ? p.label : '', size, it ? it.base : '', price.toFixed(2)]);
+    }
+    all.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+    return out.concat(all.map((r) => r.map((v, i) => (i >= 4 && i !== 5 ? v : q(v))).join(','))).join('\n');
+  }
+  let histKey = null;
+  function openPriceHistory(id, size) {
+    const it = itemById(id); if (!it) return;
+    histKey = logKey(id, size);
+    const p = (it.pkgs || [it.pkg]).find((x) => logKey(id, x.size) === histKey);
+    $('#phTitle').textContent = `${it.name}${p ? ' · ' + p.label : ''}`;
+    renderPriceHistory();
+    $('#histDialog').showModal();
+  }
+  function renderPriceHistory() {
+    const L = state.priceLog[histKey] || [], c = priceChange(L);
+    let chart = '';
+    if (L.length >= 2) {
+      const W = 560, H = 140, pad = 28, ts = L.map((e) => Date.parse(e[1])), ps = L.map((e) => e[0]);
+      const t0 = ts[0], t1 = Math.max(ts[ts.length - 1], t0 + DAY_MS), lo = Math.min(...ps) * 0.95, hi = Math.max(...ps) * 1.05 || 1;
+      const X = (t) => pad + (W - 2 * pad) * (t - t0) / (t1 - t0), Y = (v) => H - pad + (pad * 2 - H) * (v - lo) / (hi - lo || 1);
+      const pts = L.map((e, i) => [X(ts[i]), Y(ps[i])]);
+      // A price holds until the next one, so the line steps.
+      const path = pts.map(([x, y], i) => (i ? `H${x.toFixed(1)}V${y.toFixed(1)}` : `M${x.toFixed(1)} ${y.toFixed(1)}`)).join('');
+      chart = `<svg class="ph-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Price over time, from ${money(ps[0])} to ${money(ps[ps.length - 1])}">
+        <line x1="${pad}" x2="${W - pad}" y1="${H - pad}" y2="${H - pad}" class="ax"/><path d="${path}" class="ln"/>
+        ${pts.map(([x, y], i) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/><text x="${x.toFixed(1)}" y="${(y - 9).toFixed(1)}" text-anchor="${i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}">${money(ps[i])}</text>`).join('')}
+        <text x="${pad}" y="${H - 8}" class="dt">${esc(fmtDay(L[0][1]))}</text><text x="${W - pad}" y="${H - 8}" text-anchor="end" class="dt">${esc(fmtDay(L[L.length - 1][1]))}</text></svg>`;
+    }
+    $('#phSummary').innerHTML = c ? `${pctText(c.pct)} from ${money(L[0][0])} to ${money(L[L.length - 1][0])} over ${Math.max(1, Math.round(c.days))} day${Math.round(c.days) === 1 ? '' : 's'}${c.yearly != null ? `, about ${pctText(c.yearly)} a year` : ''}.` : L.length ? 'One price so far. Type the shelf price again when it changes.' : 'No prices typed yet.';
+    $('#phBody').innerHTML = chart + (L.length ? `<table class="ph-table"><thead><tr><th>Date</th><th class="num">Price</th><th class="num">Change</th><th></th></tr></thead><tbody>${L.map((e, i) => `<tr><td>${esc(new Date(e[1]).toLocaleDateString())}</td><td class="num">${money(e[0])}</td><td class="num small">${i ? pctText(e[0] / L[i - 1][0] - 1) : ''}</td><td class="num"><button type="button" class="btn small ghost" data-phdel="${i}" title="Remove this entry from the history (the current price stays)" aria-label="Remove the ${esc(new Date(e[1]).toLocaleDateString())} entry">✕</button></td></tr>`).reverse().join('')}</tbody></table>` : '');
   }
   const itemById = (id) => (state.byId ? state.byId.get(id) : state.catalog.find((i) => i.id === id));
   function itemFor(ing) {
@@ -129,6 +242,7 @@
       S.setKV('checked', [...state.checked]),
       S.setKV('includeOptional', state.includeOptional),
       S.setKV('bought', state.bought),
+      S.setKV('priceLog', state.priceLog),
       S.setKV('guides', state.guides),
       S.setKV('weeks', state.weeks),
     ]);
@@ -394,7 +508,7 @@
   const typeForName = (n) => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[(/\.([a-z]+)$/i.exec(n) || [])[1]?.toLowerCase()] || 'application/pdf');
   const ORIGINAL_RE = /--([A-Za-z0-9_]+)\.(pdf|png|jpe?g|webp)$/i;
   function backupData() {
-    return { app: 'meal-planner', version: 2, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, checked: [...state.checked], includeOptional: state.includeOptional, bought: state.bought, guides: state.guides, weeks: state.weeks };
+    return { app: 'meal-planner', version: 2, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, checked: [...state.checked], includeOptional: state.includeOptional, bought: state.bought, priceLog: state.priceLog, guides: state.guides, weeks: state.weeks };
   }
   async function writeFileTo(dir, name, data) {
     const fh = await dir.getFileHandle(name, { create: true });
@@ -542,6 +656,7 @@
     if (Array.isArray(data.checked)) state.checked = new Set(data.checked);
     if (typeof data.includeOptional === 'boolean') state.includeOptional = data.includeOptional;
     if (Array.isArray(data.bought)) state.bought = data.bought;
+    mergePriceLog(data.priceLog);
     if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
     if (data.weeks && Array.isArray(data.weeks.weeks)) state.weeks = cleanWeeks(data.weeks);
     await mergeChayote(true);
@@ -1346,6 +1461,7 @@
   }
 
   function renderPrices() {
+    renderPriceTrend();
     const q = P.fold($('#priceSearch').value);
     const onlyPantry = $('#pantryOnly').checked;
     const onlySeason = $('#seasonOnly').checked;
@@ -1383,7 +1499,7 @@
           <td class="p-item">${k ? '<span class="small">another size</span>' : `<span class="iname">${esc(i.name)}</span>${seasonTag(i)}${i.note ? `<div class="small warn">${esc(i.note)}</div>` : ''}${i.sold === 'weight' ? '<div class="small">sold by weight</div>' : ''}${sizes.length > 1 ? `<div class="small">${sizes.length} sizes: the list buys the cheapest mix</div>` : ''}${guideBtn(i)}`}</td>
           <td class="hide-sm small">${k ? '' : esc(i.cat)}</td>
           <td class="p-pkg"><input class="label-input" data-label="${i.id}" data-size="${k}" value="${esc(p.label)}" aria-label="Package description"></td>
-          <td class="num p-price">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" data-size="${k}" value="${p.price.toFixed(2)}" aria-label="Price">${priceSourceHtml(i, p)}</td>
+          <td class="num p-price">$<input class="price-input" type="number" step="0.01" min="0" data-price="${i.id}" data-size="${k}" value="${p.price.toFixed(2)}" aria-label="Price">${priceSourceHtml(i, p)}${priceChangeHtml(i, p)}</td>
           <td class="num p-act"><a class="heb small" href="${esc(hebLink(i, p))}" target="_blank" rel="noopener">H-E-B ↗</a>
             ${!k ? `<button class="btn small" data-edititem="${i.id}" title="Edit name, matching words, sizes and more">Edit</button>` : ''}
             ${!k && edited && !custom ? `<button class="btn small ghost" data-reset="${i.id}" title="Undo all your changes to this item">reset</button>` : ''}
@@ -1613,6 +1729,10 @@
       if (!old || old.price !== p.price) p.priceAt = now;
       else if (old.priceAt) p.priceAt = old.priceAt;
     });
+    const logged = pkgs.filter((p) => p.priceAt === now).map((p) => {
+      const old = before.find((b) => b.size === p.size);
+      return [p, old && old.priceAt && old.price !== p.price ? old : null];
+    });
     pkgs.sort((a, b) => a.size - b.size);
     const aliases = words.length ? words : [name.toLowerCase()];
     const cup = parseFloat(f.cup.value);
@@ -1630,6 +1750,10 @@
       delete state.overrides[editId];
     } else {
       state.overrides[editId] = { ...fields, pkgs };
+    }
+    for (const [p, old] of logged) {
+      if (old && !state.priceLog[logKey(editId, p.size)]) logPrice(editId, p.size, old.price, old.priceAt);
+      logPrice(editId, p.size, p.price, now);
     }
     rebuildCatalog(); await savePrefs(); renderAll();
     // Point out words another item also uses (yours will win, but it's worth knowing).
@@ -1721,6 +1845,25 @@
   }
   // When a dialog closes, bring the tab behind it up to date.
   ['recipeDialog', 'itemDialog'].forEach((id) => $('#' + id).addEventListener('close', () => renderTabIfStale(activeTab())));
+  // Price history: open an item's history, remove an entry, download everything as CSV.
+  document.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-phist],[data-phdel],#priceCsv');
+    if (!t) return;
+    if (t.id === 'priceCsv') {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([priceHistoryCsv()], { type: 'text/csv' }));
+      a.download = `price-history-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.append(a); a.click(); a.remove(); return;
+    }
+    if (t.dataset.phist) { openPriceHistory(t.dataset.phist, +t.dataset.psize); return; }
+    if (t.dataset.phdel != null && histKey) {
+      const L = state.priceLog[histKey] || [];
+      L.splice(+t.dataset.phdel, 1);
+      await savePrefs(); renderPriceHistory();
+      const id = histKey.split('|')[0];
+      if (activeTab() === 'prices') { renderPriceTrend(); updatePriceRows(id); }
+    }
+  });
   document.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort],[data-orig],[data-tagfilter],[data-guide]');
     if (!t) return;
@@ -1793,12 +1936,20 @@
       const top = (state.overrides[id] = state.overrides[id] || {});
       const o = Array.isArray(top.pkgs) ? top.pkgs[k] : k ? ((top.opts = top.opts || {})[k] = top.opts[k] || {}) : top;
       const cur = itemById(id);
-      if (d.price) { const v = parseFloat(t.value); if (!isNaN(v) && v >= 0) { o.price = v; o.priceAt = new Date().toISOString(); } }
+      if (d.price) {
+        const v = parseFloat(t.value);
+        if (!isNaN(v) && v >= 0) {
+          const old = (cur.pkgs || [cur.pkg])[k], now = new Date().toISOString();
+          // The first price you type for an item starts its history with the one before, if that was yours too.
+          if (old && old.priceAt && !state.priceLog[logKey(id, old.size)]) logPrice(id, old.size, old.price, old.priceAt);
+          o.price = v; o.priceAt = now; if (old) logPrice(id, old.size, v, now);
+        }
+      }
       else o.label = t.value.trim() || (cur.pkgs ? cur.pkgs[k] : cur.pkg).label;
       rebuildCatalog(); await savePrefs();
       // Only this item's rows change, unless the list is sorted by price (then the order may too).
       const sortedByIt = priceSort.key === 'price' || (priceSort.key === 'package' && d.label != null);
-      if (!sortedByIt && activeTab() === 'prices') { renderAll(true, true); updatePriceRows(id); } else renderAll();
+      if (!sortedByIt && activeTab() === 'prices') { renderAll(true, true); updatePriceRows(id); renderPriceTrend(); } else renderAll();
       return;
     }
     const r = state.recipes.find((x) => x.id === openId);
@@ -2194,7 +2345,7 @@
   }
   ['#attachFolder', '#attachFiles'].forEach((sel) => $(sel).addEventListener('change', async (e) => { await attachOriginals(e.target.files); e.target.value = ''; }));
   $('#exportData').addEventListener('click', () => {
-    const data = { version: 1, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, bought: state.bought, guides: state.guides, weeks: state.weeks };
+    const data = { version: 1, exportedAt: new Date().toISOString(), recipes: state.recipes, plan: state.plan, pantry: [...state.pantry], overrides: state.overrides, custom: state.custom, bought: state.bought, priceLog: state.priceLog, guides: state.guides, weeks: state.weeks };
     const json = JSON.stringify(data);
     $('#backupText').value = json;
     const a = $('#downloadBackup');
@@ -2466,6 +2617,7 @@
       await S.putMany('recipes', data.recipes, (d, t) => { $('#dataStatus').textContent = `Restoring recipes${S.status().mode === 'cloud' ? ' to your cloud library' : ''}: ${d} of ${t}…`; });
       state.recipes = await S.all('recipes');
       state.plan = data.plan || []; state.pantry = new Set(data.pantry || []); state.overrides = data.overrides || {}; state.custom = data.custom || [];
+      mergePriceLog(data.priceLog);
       if (data.guides && typeof data.guides === 'object') state.guides = data.guides;
     if (data.weeks && Array.isArray(data.weeks.weeks)) state.weeks = cleanWeeks(data.weeks);
       await mergeChayote(true);
@@ -2604,6 +2756,7 @@
     state.hasFile = new Set(await S.keys('files'));
     state.includeOptional = await S.getKV('includeOptional', true);
     state.bought = await S.getKV('bought', []);
+    state.priceLog = await S.getKV('priceLog', {}) || {};
     state.guides = await S.getKV('guides', {});
     state.weeks = await S.getKV('weeks', null);
     if (typeof factsCache !== 'undefined') factsCache.clear();
@@ -2686,6 +2839,7 @@
       state.hasFile = new Set(await S.keys('files'));
       state.includeOptional = await S.getKV('includeOptional', true);
       state.bought = await S.getKV('bought', []);
+      state.priceLog = await S.getKV('priceLog', {}) || {};
       state.guides = await S.getKV('guides', {});
       state.weeks = await S.getKV('weeks', null);
     } catch (e) {

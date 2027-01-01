@@ -406,3 +406,21 @@ textarea { width: 100%; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospac
   .wk-day { grid-template-columns: 1fr auto; }
   .wk-date { grid-column: 1 / -1; }
 }
+
+/* Price history */
+.price-trend { line-height: 1.5; }
+.price-trend .link-btn { margin-left: 4px; }
+.pchg { display: block; margin: 2px 0 0 auto; font: inherit; font-size: .74rem; line-height: 1.2; font-weight: 600; white-space: nowrap; background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline dotted; color: var(--muted); }
+.pchg.up { color: var(--warn); }
+.pchg.down { color: var(--good); }
+@media (max-width: 700px) { .price-table .p-price .pchg { flex-basis: 100%; text-align: right; white-space: normal; } }
+#histDialog { width: min(640px, calc(100vw - 24px)); }
+.ph-chart { width: 100%; height: auto; margin: 4px 0 8px; }
+.ph-chart .ax { stroke: var(--line); }
+.ph-chart .ln { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.ph-chart circle { fill: var(--accent); }
+.ph-chart text { font-size: 12px; fill: var(--ink); }
+.ph-chart text.dt { fill: var(--muted); }
+.ph-table { width: 100%; border-collapse: collapse; }
+.ph-table th, .ph-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.ph-table .num { text-align: right; }
