@@ -362,6 +362,7 @@
   const IMAGE_RE = /\.(png|jpe?g|webp)$/i;
   const isImage = (f) => /^image\/(png|jpeg|webp)$/i.test(f.type || '') || IMAGE_RE.test(f.name || '');
   const isPdf = (f) => /pdf$/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
+  const isJson = (f) => /json$/i.test(f.type || '') || /\.json$/i.test(f.name || '');
   const fileType = (f) => (isImage(f) ? (f.type || 'image/png') : 'application/pdf');
 
   async function ocrImage(blob, onStep) {
@@ -421,10 +422,25 @@
   async function importFiles(items, opt = {}) {
     const status = $('#uploadStatus');
     const all = [...items].map((x) => (x instanceof File ? { file: x, path: null, folder: null } : x));
+    // JSON files (recipe, guide, weeks or tag files, or a backup) chosen or dropped here are read like
+    // Data > Restore backup, except that a full backup only adds missing recipes. Folder checks skip them.
+    const jsons = opt.fromFolder ? [] : all.filter(({ file: f }) => isJson(f));
+    const jsonMsgs = [];
+    for (const [n, { file: f }] of jsons.entries()) {
+      status.textContent = `Reading ${jsons.length > 1 ? `${n + 1} of ${jsons.length}: ` : ''}${f.name}…`;
+      const before = $('#dataStatus').innerHTML;
+      try {
+        await importJsonData(JSON.parse(await f.text()), { addOnly: true });
+        const msg = $('#dataStatus').innerHTML;
+        jsonMsgs.push(`<strong>${esc(f.name)}:</strong> ${msg === before ? 'read.' : msg}`);
+      } catch (err) { jsonMsgs.push(`<strong>${esc(f.name)}:</strong> ${err instanceof SyntaxError ? '<span class="warn">that isn’t a readable JSON file.</span>' : jsonError(err)}`); }
+    }
+    const jsonHtml = jsonMsgs.join('<br>');
     const pdfs = all.filter(({ file: f }) => isPdf(f) || isImage(f));
+    if (jsons.length && !pdfs.length) { status.innerHTML = jsonHtml; renderAll(); return; }
     if (!pdfs.length) {
       if (opt.fromFolder) { status.textContent = `Checked ${opt.fromFolder}: no new recipes.`; renderAll(); }
-      else status.textContent = 'No PDFs or screenshots (PNG, JPG, WebP) were found there.';
+      else status.textContent = 'No PDFs, screenshots (PNG, JPG, WebP) or JSON files were found there.';
       return;
     }
     try { if (pdfs.some(({ file: f }) => isPdf(f))) await loadPdfjs(); } catch (e) {
@@ -479,7 +495,8 @@
       + (scanned ? ` ${scanned} ${scanned === 1 ? 'was an image or scan' : 'were images or scans'} read with text recognition, so check ${scanned === 1 ? 'it' : 'them'} carefully.` : '')
       + (problems.length ? ` <span class="warn">${problems.map(esc).join('; ')}</span>` : '')
       + (dupes.length ? ` <span class="warn">Possible duplicate${dupes.length === 1 ? '' : 's'}: ${dupes.map(esc).join('; ')}. Delete the copy you don't want in Review.</span>` : '')
-      + (ok ? ' Open a recipe to check its ingredients.' : '');
+      + (ok ? ' Open a recipe to check its ingredients.' : '')
+      + (jsonHtml ? '<br>' + jsonHtml : '');
     renderAll();
   }
 
@@ -2583,11 +2600,11 @@
     bms.forEach((b, i) => { ctx.drawImage(b, 0, y, w, hs[i]); y += hs[i] + gap; b.close && b.close(); });
     return await new Promise((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('could not make the picture'))), 'image/jpeg', 0.85));
   }
-  $('#importData').addEventListener('change', async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      if (data && data.kind === 'tags') { await mergeTagFile(data); e.target.value = ''; return; }
+  // Read one Meal Planner JSON file: a recipe, guide, tag or weeks file merges into what's here;
+  // a full backup replaces everything (Data tab), or, from the Recipes tab, only adds the recipes you
+  // don't have yet. Messages go to #dataStatus; errors are thrown for the caller to show.
+  async function importJsonData(data, opts = {}) {
+      if (data && data.kind === 'tags') { await mergeTagFile(data); return; }
       if (data && data.kind === 'recipes') {
         // New pantry items first, so the recipes and ingredient notes in the file can match them.
         const it = Array.isArray(data.items) && data.items.length ? await mergeItemFile(data) : null;
@@ -2606,13 +2623,23 @@
           status.innerHTML = before + ` Attached the original photos to ${o.attached} recipe${o.attached === 1 ? '' : 's'}${o.had ? ` (${o.had} already had ${o.had === 1 ? 'its' : 'their'} original)` : ''}; Show original opens them.` +
             (o.failed ? ` <span class="warn">${o.failed} couldn’t be attached.</span>` : '');
         }
-        e.target.value = ''; return;
+        return;
       }
-      if (data && data.kind === 'guides') { await mergeGuideFile(data); e.target.value = ''; return; }
-      if (data && data.kind === 'weeks') { await loadWeeksFile(data); e.target.value = ''; return; }
+      if (data && data.kind === 'guides') { await mergeGuideFile(data); return; }
+      if (data && data.kind === 'weeks') { await loadWeeksFile(data); return; }
       // A file from a newer version of the planner (a kind this copy doesn't know): say so, rather than "not a backup".
       if (data && data.app === 'meal-planner' && data.kind && !Array.isArray(data.recipes)) throw Object.assign(new Error('newer'), { newer: data.kind });
       if (!Array.isArray(data.recipes)) throw new Error('not a Meal Planner backup');
+      if (opts.addOnly) {
+        // A full backup dropped on the Recipes tab: add only the recipes that aren't here, as saved.
+        const have = new Set(state.recipes.map((r) => r.id));
+        const fresh = data.recipes.filter((r) => r && typeof r.id === 'string' && r.id && typeof r.title === 'string' && !have.has(r.id));
+        if (fresh.length) await S.putMany('recipes', fresh, (d, t) => { $('#dataStatus').textContent = `Adding recipes from the backup: ${d} of ${t}…`; });
+        state.recipes = await S.all('recipes'); rebuildCatalog(); renderAll();
+        const kept = data.recipes.length - fresh.length;
+        $('#dataStatus').innerHTML = `Added ${fresh.length} recipe${fresh.length === 1 ? '' : 's'} from the backup${kept ? ` (${kept} ${kept === 1 ? 'was' : 'were'} already here)` : ''}. Your plan, pantry, prices and settings weren’t changed; to restore all of them, use Restore backup on the Data tab.`;
+        return;
+      }
       $('#dataStatus').textContent = `Restoring ${data.recipes.length} recipes…`;
       await S.putMany('recipes', data.recipes, (d, t) => { $('#dataStatus').textContent = `Restoring recipes${S.status().mode === 'cloud' ? ' to your cloud library' : ''}: ${d} of ${t}…`; });
       state.recipes = await S.all('recipes');
@@ -2625,11 +2652,13 @@
       rebuildCatalog(); await savePrefs(); renderAll();
       await S.idle();
       $('#dataStatus').textContent = `Restored ${data.recipes.length} recipes and your settings${S.status().mode === 'cloud' ? ' to your cloud library' : ''}.`;
-    } catch (err) {
-      $('#dataStatus').innerHTML = err.newer
-        ? `<span class="warn">That's a “${esc(err.newer)}” file, made for a newer version of the planner than this one (${APP_VERSION}). Reload the page with Ctrl+Shift+R (Cmd+Shift+R on a Mac) to get the latest version, or replace your copy with the newest download, then try again.</span>`
-        : `<span class="warn">That file couldn't be restored: ${esc(err.message)}. Choose a backup saved from this app.</span>`;
-    }
+  }
+  const jsonError = (err) => (err.newer
+    ? `<span class="warn">That's a “${esc(err.newer)}” file, made for a newer version of the planner than this one (${APP_VERSION}). Reload the page with Ctrl+Shift+R (Cmd+Shift+R on a Mac) to get the latest version, or replace your copy with the newest download, then try again.</span>`
+    : `<span class="warn">That file couldn't be restored: ${esc(err.message)}. Choose a backup saved from this app.</span>`);
+  $('#importData').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try { await importJsonData(JSON.parse(await file.text())); } catch (err) { $('#dataStatus').innerHTML = jsonError(err); }
     e.target.value = '';
   });
 
