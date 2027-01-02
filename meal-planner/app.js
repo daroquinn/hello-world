@@ -27,7 +27,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2027-01-02'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2027-01-02b'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -1486,6 +1486,7 @@
     const items = state.catalog
       .filter((i) => (!q || P.fold(i.name + ' ' + (i.aliases || []).join(' ')).includes(q)) && (!onlyPantry || state.pantry.has(i.id)) && (!onlySeason || isInSeason(i)) && (!onlyGuide || guideFor(i.id)))
       .sort((a, b) => priceSort.dir * priceCompare(priceSort.key)(a, b));
+    $('#priceCount').textContent = items.length === state.catalog.length ? `(${items.length})` : `(${items.length} of ${state.catalog.length} shown)`;
     $('#priceTable').innerHTML = `<div class="table-wrap"><table class="price-table stack-sm"><thead><tr>${priceHeader()}</tr></thead><tbody>
       ${items.slice(0, PRICE_FIRST).map((i) => priceRowsHtml(i)).join('')}</tbody></table></div>`;
     // The first rows (a screenful and more) are drawn now; the rest follow in small batches
@@ -2032,6 +2033,13 @@
   $('#search').addEventListener('input', typingPause(renderRecipes));
   $('#searchIngredients').addEventListener('change', renderRecipes);
   $('#priceSearch').addEventListener('input', typingPause(renderPrices));
+  // The ingredients list folds away; the choice is remembered, and filtering opens it again.
+  {
+    const box = $('#priceListBox');
+    try { if (localStorage.getItem('mp-pricelist') === 'closed') box.open = false; } catch (e) { /* ignore */ }
+    box.addEventListener('toggle', () => { try { localStorage.setItem('mp-pricelist', box.open ? 'open' : 'closed'); } catch (e) { /* ignore */ } });
+    for (const id of ['priceSearch', 'pantryOnly', 'seasonOnly', 'guideOnly']) $('#' + id).addEventListener(id === 'priceSearch' ? 'input' : 'change', () => { box.open = true; });
+  }
   $('#pantryOnly').addEventListener('change', renderPrices);
   $('#seasonOnly').addEventListener('change', renderPrices);
   $('#needsSearch').addEventListener('input', typingPause(renderNeeds));
