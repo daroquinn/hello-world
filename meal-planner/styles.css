@@ -137,6 +137,12 @@ mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: in
 .plan-row .t { flex: 1; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
 .summary { margin-top: 12px; font-size: 1rem; }
 .summary strong { font-size: 1.3rem; }
+.servings-box { margin-top: 10px; font-size: 1rem; }
+.servings-box strong { font-size: 1.3rem; }
+.serv-meter { position: relative; height: 8px; margin: 6px 0 2px; max-width: 420px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.serv-meter span { display: block; height: 100%; background: var(--accent, #2e7d32); border-radius: 4px; }
+.serv-meter span.short { opacity: .55; }
+.servings-box .hint { margin: 4px 0 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { background: var(--chip); border-radius: 99px; padding: 2px 10px; font-size: .84rem; }
 .sugg { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; box-shadow: var(--shadow); }

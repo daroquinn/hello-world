@@ -27,7 +27,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2027-01-02b'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2027-01-02c'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -1129,6 +1129,7 @@
     }
     const po = planOpts();
     const res = PL.computeList(state.recipes, state.plan, state.catalog, po);
+    renderServings(recipeById);
     if (state.plan.length) {
       const nBought = res.lines.filter((l) => l.bought).length;
       $('#planSummary').innerHTML = `Estimated shopping cost: <strong>${money(res.total)}</strong> <span class="small">for ${res.lines.filter((l) => !l.have && !l.bought).length} items, not counting what you have at home${nBought ? ` or the ${nBought} you've already bought` : ''}</span>`;
@@ -1154,6 +1155,30 @@
             <button class="btn small primary" data-plan="${s.recipe.id}">Add</button>
           </div>
         </div>`).join('');
+  }
+
+  // ---------- Servings against a weekly baseline ----------
+  // Adds up each planned recipe's servings times its scale and compares the total with
+  // 28 a week (two meals a day for two people). Recipes that don't say how many they
+  // serve are counted as 4 and flagged, so the total is clearly an estimate.
+  const SERVINGS_BASELINE = 28, SERVINGS_GUESS = 4;
+  function renderServings(recipeById) {
+    const box = $('#planServings');
+    if (!state.plan.length) { box.innerHTML = ''; return; }
+    let known = 0, guessed = 0, nGuess = 0;
+    for (const p of state.plan) {
+      const r = recipeById[p.recipeId]; if (!r) continue;
+      const sc = +p.scale > 0 ? +p.scale : 1;
+      if (+r.servings > 0) known += +r.servings * sc; else { guessed += SERVINGS_GUESS * sc; nGuess++; }
+    }
+    const total = Math.round((known + guessed) * 10) / 10, diff = Math.round((total - SERVINGS_BASELINE) * 10) / 10;
+    const pct = Math.round(total / SERVINGS_BASELINE * 100);
+    const verdict = Math.abs(diff) < 1 ? 'right on the baseline'
+      : diff > 0 ? `${diff} more than the baseline (${pct}%)` : `${-diff} short of the baseline (${pct}%)`;
+    const fill = Math.min(100, total / SERVINGS_BASELINE * 100);
+    box.innerHTML = `Estimated servings: <strong>${total}</strong> <span class="small">against a baseline of ${SERVINGS_BASELINE} a week: ${verdict}</span>
+      <div class="serv-meter" role="img" aria-label="${total} of ${SERVINGS_BASELINE} servings"><span class="${diff < -0.5 ? 'short' : ''}" style="width:${fill}%"></span></div>
+      ${nGuess ? `<p class="hint small">${nGuess} recipe${nGuess === 1 ? " doesn't" : "s don't"} say how many ${nGuess === 1 ? 'it serves' : 'they serve'}, so ${nGuess === 1 ? "it's" : "they're"} counted as ${SERVINGS_GUESS} each. Set servings in the recipe to sharpen the estimate.</p>` : ''}`;
   }
 
   // ---------- Bought without a plan ----------
