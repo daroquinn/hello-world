@@ -269,13 +269,14 @@
       <button id="dReread" class="btn">Read file again</button>
       <button id="dDelete" class="btn danger">Delete recipe</button>
     </div>
-    <p class="hint">Check what was read from the PDF. Fix the text, pick the right store item, or remove a line. Changes save automatically.</p>
+    <p class="hint">Check what was read from the PDF. Fix the text, pick the right store item, or remove a line. Headings (like <em>For the sauce</em>) group the lines under them: add one below, move it with ▲ ▼, or turn a line into one with <strong>H</strong>. Changes save automatically.</p>
     <p id="dNote" class="hint" aria-live="polite"></p>
     <div id="dIngredients"></div>
     <div id="dPdf" class="pdf-box"></div>
     <div class="row-add">
-      <input id="dNewLine" placeholder="Add an ingredient, e.g. 2 cups baby spinach">
+      <input id="dNewLine" placeholder="Add an ingredient (2 cups baby spinach) or a heading (For the sauce)" aria-label="New ingredient or heading">
       <button id="dAddLine" class="btn">Add</button>
+      <button id="dAddHeading" class="btn" title="Add the text as a heading, then move it into place with ▲ ▼">Add as heading</button>
     </div>
   </dialog>
 

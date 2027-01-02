@@ -254,6 +254,9 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .ing-table input.raw { width: 100%; min-width: 220px; }
 .ing-table select { max-width: 210px; }
 .ing-table tr.hdr td { background: var(--chip); font-weight: 600; }
+.ing-table tr.hdr input.hdr-in { font-weight: 600; background: transparent; }
+.hdr-move { display: inline-flex; gap: 2px; white-space: nowrap; }
+.ing-table td.r-rm { white-space: nowrap; }
 textarea { width: 100%; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospace; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
 #backupBox, #copyBox { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
 .pdf-box { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
@@ -314,8 +317,7 @@ textarea { width: 100%; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospac
 
   /* Review: line on top, store item + amount, then optional + remove */
   .ing-table tr { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "raw raw" "item amt" "opt rm"; }
-  .ing-table tr.hdr { display: block; padding: 6px 10px; }
-  .ing-table tr.hdr td { display: inline; }
+  .ing-table tr.hdr { grid-template-areas: "raw raw" "opt rm"; background: var(--chip); }
   .ing-table .r-raw { grid-area: raw; }
   .ing-table .r-item { grid-area: item; }
   .ing-table .r-item select { width: 100%; max-width: none; }

@@ -27,7 +27,7 @@
   // ---------- helpers ----------
   const $ = (sel, el = document) => el.querySelector(sel);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const APP_VERSION = '2027-01-02c'; // shown under the backup buttons, so you can tell which copy you have
+  const APP_VERSION = '2027-01-02d'; // shown under the backup buttons, so you can tell which copy you have
   const money = (n) => `$${(Math.round(n * 100) / 100).toFixed(2)}`;
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   // Link to the exact product when we have one, otherwise an H-E-B search.
@@ -937,7 +937,10 @@
     $('#dFile').textContent = r.pdfTitle && P.fold(r.pdfTitle) !== P.fold(r.title) ? `File: ${r.filename} · Heading in the file: ${r.pdfTitle}` : `File: ${r.filename}`;
     const rows = r.ingredients.map((ing, idx) => {
       if (ing.removed) return '';
-      if (ing.header) return `<tr class="hdr"><td colspan="4">${esc(ing.raw)}</td><td><button class="btn small ghost" data-rm="${idx}" title="Remove">✕</button></td></tr>`;
+      if (ing.header) return `<tr class="hdr">
+        <td colspan="3" class="r-raw"><input class="raw hdr-in" data-raw="${idx}" value="${esc(ing.raw)}" aria-label="Heading"></td>
+        <td class="r-opt"><span class="hdr-move"><button class="btn small ghost" data-mv="${idx}" data-dir="-1" title="Move heading up" aria-label="Move heading up">▲</button><button class="btn small ghost" data-mv="${idx}" data-dir="1" title="Move heading down" aria-label="Move heading down">▼</button><button class="btn small ghost" data-unhdr="${idx}" title="Make this an ingredient line again" aria-label="Make this an ingredient line">Line</button></span></td>
+        <td class="r-rm"><button class="btn small ghost" data-rm="${idx}" title="Remove heading" aria-label="Remove heading">✕</button></td></tr>`;
       const auto = ing.free ? null : state.match(ing);
       const item = itemFor(ing);
       let amt = '';
@@ -951,7 +954,7 @@
         <td class="r-item"><select data-item="${idx}" data-lazy="1" aria-label="Store item">${itemOptions(ing.itemId, auto)}</select>${seasonTag(item)}</td>
         <td class="num r-amt">${amt}</td>
         <td class="r-opt"><label class="check" title="Optional ingredient"><input type="checkbox" data-opt="${idx}" ${ing.optional ? 'checked' : ''}> optional</label></td>
-        <td class="r-rm"><button class="btn small ghost" data-rm="${idx}" title="Remove this line" aria-label="Remove this line">✕</button></td>
+        <td class="r-rm"><button class="btn small ghost" data-tohdr="${idx}" title="Turn this line into a heading" aria-label="Turn this line into a heading">H</button><button class="btn small ghost" data-rm="${idx}" title="Remove this line" aria-label="Remove this line">✕</button></td>
       </tr>`;
     }).join('');
     $('#dIngredients').innerHTML = `<div class="table-wrap"><table class="ing-table stack-sm"><thead><tr><th>From the recipe</th><th>Store item</th><th class="num">Amount</th><th></th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="5">No ingredients found. Add them below.</td></tr>'}</tbody></table></div>`;
@@ -1908,7 +1911,7 @@
     }
   });
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort],[data-orig],[data-tagfilter],[data-guide]');
+    const t = e.target.closest('[data-tab],[data-open],[data-plan],[data-unplan],[data-have],[data-reset],[data-delitem],[data-rm],[data-mv],[data-tohdr],[data-unhdr],[data-psort],[data-newitem],[data-edititem],[data-ie-remove],[data-needsdel],#needsUndo,[data-nsort],[data-orig],[data-tagfilter],[data-guide]');
     if (!t) return;
     const d = t.dataset;
     if (d.guide) { openGuide(d.guide); return; }
@@ -1966,6 +1969,21 @@
       r.ingredients[+d.rm].removed = true;
       await saveOpen(); renderDialog(); return;
     }
+    if (d.mv != null || d.tohdr != null || d.unhdr != null) {
+      const r = state.recipes.find((x) => x.id === openId); if (!r) return;
+      const L = r.ingredients;
+      if (d.tohdr != null) { const i = +d.tohdr; L[i] = { raw: L[i].raw.trim(), header: true }; }
+      else if (d.unhdr != null) { const i = +d.unhdr; L[i] = P.parseIngredient(L[i].raw); }
+      else {
+        // Swap with the nearest line that's still shown, so removed lines don't eat a click.
+        const i = +d.mv, dir = +d.dir; let k = i + dir;
+        while (k >= 0 && k < L.length && L[k].removed) k += dir;
+        if (k < 0 || k >= L.length) return;
+        [L[i], L[k]] = [L[k], L[i]];
+        pendingFocus = `#dIngredients [data-mv="${k}"][data-dir="${dir}"]`;
+      }
+      await saveOpen(); renderDialog(); return;
+    }
   });
   document.addEventListener('change', async (e) => {
     const t = e.target; const d = t.dataset;
@@ -1998,6 +2016,11 @@
     const r = state.recipes.find((x) => x.id === openId);
     if (r && d.raw != null) {
       const old = r.ingredients[+d.raw];
+      if (old.header) {
+        const v = t.value.trim();
+        r.ingredients[+d.raw] = v ? { raw: v, header: true } : { ...old, removed: true };
+        await saveOpen(); renderDialog(); return;
+      }
       const p = P.parseIngredient(t.value);
       r.ingredients[+d.raw] = { ...p, itemId: old.itemId, optional: p.optional || old.optional };
       await saveOpen(); renderDialog(); return;
@@ -2153,6 +2176,12 @@
     const v = $('#dNewLine').value.trim(); if (!v) return;
     const r = state.recipes.find((x) => x.id === openId);
     r.ingredients.push(P.parseIngredient(v)); $('#dNewLine').value = '';
+    await saveOpen(); renderDialog();
+  });
+  $('#dAddHeading').addEventListener('click', async () => {
+    const v = $('#dNewLine').value.trim().replace(/:$/, ''); if (!v) { $('#dNewLine').focus(); return; }
+    const r = state.recipes.find((x) => x.id === openId);
+    r.ingredients.push({ raw: v, header: true }); $('#dNewLine').value = '';
     await saveOpen(); renderDialog();
   });
   $('#dNewLine').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#dAddLine').click(); } });
